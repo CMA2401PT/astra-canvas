@@ -1,0 +1,22 @@
+# Pearl-white ribs, shaded photovoltaic glass, dark steel and a blue beacon.
+newmtl pearl
+Kd 1 0.99 0.96
+
+newmtl sail
+Kd 0.86 0.88 0.94
+
+newmtl silver
+Kd 0.62 0.66 0.73
+
+newmtl slate
+Kd 0.29 0.32 0.41
+
+newmtl solar
+Kd 0.17 0.23 0.32
+d 0.94
+
+newmtl steel
+Kd 0.10 0.14 0.19
+
+newmtl lantern
+Kd 0.58 0.86 1

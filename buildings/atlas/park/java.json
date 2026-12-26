@@ -1,0 +1,6 @@
+{
+  "field": "minecraft:moss_block",
+  "sun": "minecraft:grass_block",
+  "flower": "minecraft:pink_petals[flower_amount=4]",
+  "paving": "minecraft:smooth_stone"
+}

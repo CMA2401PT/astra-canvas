@@ -1,0 +1,135 @@
+:root {
+  color-scheme: light;
+  --ink: #141d2d;
+  --navy: #102f63;
+  --blue: #163e7c;
+  --selected: #dbe8fd;
+  --hover: #e8effa;
+  --muted: #526279;
+  --line: #d5deec;
+  --field: #b5c3d6;
+  --panel: rgb(255 255 255 / 89%);
+  --shadow: 0 2px 8px rgb(9 24 46 / 20%);
+  --gap: 14px;
+  --bottom: calc(var(--gap) + env(safe-area-inset-bottom, 0px));
+  --dock: 48px;
+  --above: calc(var(--bottom) + var(--dock) + 12px);
+  --mono: "Maple Mono NF CN", ui-monospace, "SF Mono", Consolas, monospace;
+  font:
+    13px/1.5 system-ui,
+    "Noto Sans CJK SC",
+    "Microsoft YaHei",
+    sans-serif;
+  color: var(--ink);
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: #a6b7d0 transparent;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  user-select: none;
+  background: #d6e2ee;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  min-width: 0;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+button:hover:not(:disabled),
+#tree .row:hover {
+  background-color: var(--hover);
+  color: var(--navy);
+}
+button:active:not(:disabled),
+button.on,
+button.on:hover:not(:disabled),
+button[aria-expanded="true"],
+#tree .row.on,
+#tree .row.on:hover {
+  background-color: var(--selected);
+  color: var(--navy);
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 1px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.32;
+}
+svg {
+  vertical-align: middle;
+  flex: none;
+}
+[data-symbol] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.panel,
+dialog,
+#notice,
+.frame .tag,
+.frame .expand {
+  background: var(--panel);
+  backdrop-filter: blur(10px) saturate(1.4);
+  -webkit-backdrop-filter: blur(10px) saturate(1.4);
+  border: 2px solid var(--ink);
+  border-radius: 5px;
+  box-shadow: var(--shadow);
+  color: var(--ink);
+}
+.heading,
+.row,
+#dock,
+#modes,
+#actions,
+#context,
+#tools,
+.search,
+#stats,
+.item,
+.subhead,
+.attr,
+.inline,
+.file-path,
+.files-heading,
+#references {
+  display: flex;
+  align-items: center;
+}
+.divider {
+  height: 22px;
+  width: 1px;
+  background: #b9c5d4;
+  margin: 0 4px;
+  flex: none;
+}
+.spacer {
+  margin-left: auto;
+}

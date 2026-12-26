@@ -1,0 +1,12 @@
+{
+  "bayDeep": "minecraft:water",
+  "bayFrost": "minecraft:smooth_stone",
+  "bayLawns": "minecraft:grass_block",
+  "bayOcean": "minecraft:water",
+  "bayReef": "minecraft:light_blue_wool",
+  "bayRoad": "minecraft:gray_concrete",
+  "bayShore": "minecraft:prismarine_bricks",
+  "bayTide": "minecraft:water",
+  "bayWalk": "minecraft:polished_diorite",
+  "gold": "minecraft:yellow_concrete"
+}

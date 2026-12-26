@@ -1,0 +1,8 @@
+{
+  "turf": "minecraft:lime_concrete",
+  "field": "minecraft:grass_block",
+  "red": "minecraft:red_concrete",
+  "clay": "minecraft:cinnabar",
+  "shade": "minecraft:light_blue_terracotta",
+  "porcelain": "minecraft:snow_block"
+}

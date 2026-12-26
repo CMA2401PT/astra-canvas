@@ -1,0 +1,5 @@
+* text=auto
+*.ts text eol=lf
+astra-canvas text eol=lf
+*.cmd text eol=crlf
+*.png binary

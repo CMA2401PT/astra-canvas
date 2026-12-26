@@ -1,0 +1,9 @@
+{
+  "sand": "minecraft:smooth_sandstone",
+  "porcelain": "minecraft:smooth_quartz",
+  "lawn": "minecraft:moss_block",
+  "aqua": "minecraft:prismarine",
+  "pink": "minecraft:pink_wool",
+  "marble": "minecraft:calcite",
+  "bronze": "minecraft:red_terracotta"
+}

@@ -1,0 +1,9 @@
+{
+  "asphalt": "minecraft:deepslate",
+  "rail": "minecraft:iron_bars",
+  "foot": "minecraft:polished_andesite",
+  "line": "minecraft:white_concrete",
+  "amber": "minecraft:yellow_concrete",
+  "girder": "minecraft:gray_concrete",
+  "flood": "minecraft:ochre_froglight"
+}

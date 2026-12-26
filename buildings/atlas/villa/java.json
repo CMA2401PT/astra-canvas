@@ -1,0 +1,12 @@
+{
+  "timber": "minecraft:mangrove_wood",
+  "plaster": "minecraft:bone_block",
+  "sand": "minecraft:stripped_oak_wood",
+  "glass": "minecraft:cyan_stained_glass",
+  "light": "minecraft:ochre_froglight",
+  "brick": "minecraft:waxed_cut_copper",
+  "tile": "minecraft:polished_andesite",
+  "rust": "minecraft:terracotta",
+  "slate": "minecraft:stone_bricks",
+  "pine": "minecraft:waxed_oxidized_cut_copper"
+}

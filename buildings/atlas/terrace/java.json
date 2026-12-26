@@ -1,0 +1,9 @@
+{
+  "zinc": "minecraft:stone",
+  "ceramic": "minecraft:polished_diorite",
+  "deep": "minecraft:gray_concrete",
+  "pool": "minecraft:water",
+  "glass": "minecraft:light_blue_stained_glass",
+  "ocean": "minecraft:cyan_stained_glass",
+  "amber": "minecraft:ochre_froglight"
+}

@@ -1,0 +1,9 @@
+{
+  "bark": "minecraft:cherry_log",
+  "blossoms": "minecraft:cherry_leaves",
+  "blush": "minecraft:pink_stained_glass",
+  "pine": "minecraft:spruce_leaves",
+  "moss": "minecraft:birch_leaves",
+  "grass": "minecraft:oak_leaves",
+  "leaf": "minecraft:azalea_leaves"
+}

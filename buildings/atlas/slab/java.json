@@ -1,0 +1,12 @@
+{
+  "smoke": "minecraft:cyan_terracotta",
+  "sage": "minecraft:polished_andesite",
+  "clay": "minecraft:light_gray_terracotta",
+  "concrete": "minecraft:smooth_stone",
+  "slats": "minecraft:gray_concrete",
+  "sea": "minecraft:cyan_stained_glass",
+  "jade": "minecraft:cyan_stained_glass",
+  "azure": "minecraft:light_blue_stained_glass",
+  "light": "minecraft:ochre_froglight",
+  "lime": "minecraft:azalea_leaves"
+}

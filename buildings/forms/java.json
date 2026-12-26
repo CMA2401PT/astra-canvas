@@ -1,0 +1,11 @@
+{
+  "slate": "minecraft:polished_deepslate",
+  "marble": "minecraft:calcite",
+  "water": "minecraft:water",
+  "gold": "minecraft:gold_block",
+  "porcelain": "minecraft:smooth_quartz",
+  "graphite": "minecraft:polished_blackstone",
+  "patina": "minecraft:waxed_oxidized_cut_copper",
+  "brass": "minecraft:waxed_cut_copper",
+  "light": "minecraft:ochre_froglight"
+}

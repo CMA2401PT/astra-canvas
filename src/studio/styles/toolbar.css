@@ -1,0 +1,166 @@
+/* One floating strip. Menus never change the size of the WebGL viewport. */
+#dock {
+  position: fixed;
+  left: 50%;
+  bottom: var(--bottom);
+  transform: translateX(-50%);
+  max-width: calc(100% - 16px);
+  width: max-content;
+  height: var(--dock);
+  padding: 5px 7px;
+  gap: 4px;
+  white-space: nowrap;
+  z-index: 4;
+}
+.brand {
+  font:
+    800 17px/1 system-ui,
+    sans-serif;
+  color: var(--navy);
+  letter-spacing: -0.045em;
+  padding: 0 6px 1px 5px;
+}
+#dock button {
+  height: 34px;
+  padding: 6px 9px;
+  font-weight: 550;
+}
+#dock svg {
+  width: 19px;
+  height: 19px;
+  stroke-width: 1.8;
+}
+#dock #actions button,
+#dock #more {
+  width: 34px;
+  padding: 6px;
+}
+#dock #actions button span:last-child {
+  display: none;
+}
+#actions,
+#context {
+  gap: 2px;
+}
+#context strong {
+  font-size: 12px;
+  color: var(--navy);
+  padding: 0 4px;
+}
+#dock #context button {
+  padding: 4px 6px;
+  gap: 4px;
+  font-size: 12px;
+}
+#context button svg:last-child {
+  width: 13px;
+  height: 13px;
+}
+#more.paused::after {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #b23923;
+}
+body:has(#options:popover-open) #more {
+  background: var(--selected);
+  color: var(--navy);
+}
+#modes {
+  background: rgb(12 38 83 / 8%);
+  padding: 2px;
+  gap: 2px;
+  border-radius: 5px;
+}
+#modes button {
+  height: 30px;
+  padding-inline: 11px;
+  color: var(--muted);
+}
+#modes button[aria-pressed="true"],
+#tools .on,
+#context .on {
+  background: var(--blue);
+  color: white;
+  box-shadow: 0 1px 3px #08215c24;
+}
+#modes button[aria-pressed="false"]:hover {
+  background: #ffffffa6;
+  color: var(--navy);
+}
+#options,
+#creation {
+  margin: 0;
+  inset: auto;
+  position: fixed;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100dvh - var(--above));
+  padding: 5px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#options {
+  width: 242px;
+}
+#options button,
+#creation button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 8px 10px;
+  gap: 10px;
+}
+#options #actions {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+#options #actions .divider {
+  display: none;
+}
+#options kbd {
+  margin-left: auto;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+.summary {
+  border-top: 1px solid var(--line);
+  margin: 5px 0 0;
+  padding: 9px;
+  display: grid;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+#save,
+#stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--navy);
+}
+#stats .divider {
+  height: 14px;
+}
+#location {
+  font: 11px/1.6 var(--mono);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+#location:empty {
+  display: none;
+}
+#creation {
+  width: 210px;
+  max-height: calc(100dvh - var(--above) - 72px);
+}
+#creation h4,
+#sources h4 {
+  margin: 8px 9px 4px;
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 600;
+}

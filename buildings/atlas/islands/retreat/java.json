@@ -1,0 +1,10 @@
+{
+  "soil": "minecraft:moss_block",
+  "asphalt": "minecraft:smooth_basalt",
+  "silver": "minecraft:smooth_stone",
+  "graphite": "minecraft:gray_concrete",
+  "light": "minecraft:ochre_froglight",
+  "basalt": "minecraft:polished_blackstone",
+  "porcelain": "minecraft:smooth_quartz",
+  "marble": "minecraft:white_concrete"
+}

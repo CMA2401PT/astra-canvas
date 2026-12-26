@@ -1,0 +1,35 @@
+{
+  "name": "astra-canvas",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Model architecture and landscapes with procedural voxel fills, editable scenes and headless views.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./studio": "./src/index.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test tests_ts/*.test.ts",
+    "canvas": "node src/cli/main.ts",
+    "start": "node src/cli/main.ts studio",
+    "test:studio": "node --test tests_ts/studio-browser.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/three": "^0.188.0",
+    "typescript": "~5.9.3"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "lucide": "^1.96.0",
+    "playwright-core": "^1.66.1",
+    "three": "^0.188.0",
+    "three-bvh-csg": "^0.0.19",
+    "three-mesh-bvh": "^0.10.1"
+  }
+}

@@ -1,0 +1,189 @@
+@media (max-width: 1040px) {
+  #dock:has(#java-link:not([hidden])) .dock-label,
+  #context button span {
+    display: none;
+  }
+}
+@media (max-width: 730px) {
+  #java-progress,
+  #dock:has(#java-link:not([hidden])) #modes [data-symbol] {
+    display: none;
+  }
+}
+@media (max-width: 830px) {
+  #dock .dock-label,
+  #context button span {
+    display: none;
+  }
+  #dock > button {
+    padding: 6px;
+  }
+  #dock {
+    gap: 3px;
+  }
+}
+@media (max-width: 680px) {
+  #dock {
+    gap: 2px;
+    padding-inline: 5px;
+  }
+  #modes button {
+    padding-inline: 6px;
+  }
+  #dock #actions button {
+    width: 30px;
+  }
+  #workspace[open] {
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 24px);
+    grid-template-columns: 100%;
+    grid-template-rows: 42px 30% minmax(0, 1fr);
+  }
+  .file-list {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  #references:not(:empty) {
+    padding: 8px;
+    flex-wrap: wrap;
+  }
+  #references input {
+    width: 100%;
+  }
+  .file-path {
+    padding: 8px;
+  }
+}
+@media (max-width: 560px) {
+  :root {
+    --gap: 9px;
+    --dock: 44px;
+  }
+  .brand {
+    font-size: 15px;
+    padding-inline: 4px;
+  }
+  #dock svg {
+    width: 17px;
+    height: 17px;
+  }
+  #dock .divider {
+    margin: 0 2px;
+  }
+  #modes button {
+    font-size: 12px;
+  }
+  #dock #modes [data-symbol],
+  #java-link [data-symbol] {
+    display: none;
+  }
+  #dock #modes button {
+    padding-inline: 5px;
+  }
+  #dock > button {
+    padding-inline: 4px;
+  }
+  #context {
+    gap: 0;
+  }
+  #dock #context button {
+    gap: 0;
+    padding-inline: 4px;
+  }
+  #dock #context button + button {
+    margin-left: 2px;
+  }
+}
+@media (max-width: 440px) {
+  #dock .divider {
+    display: none;
+  }
+  #dock #context button svg:last-child {
+    display: none;
+  }
+  #dock {
+    gap: 1px;
+  }
+  #dock #more {
+    width: 27px;
+  }
+  #dock > button {
+    padding: 4px;
+  }
+  #context strong {
+    font-size: 10px;
+    padding: 0 2px;
+  }
+}
+@media (max-width: 410px) {
+  #dock .brand {
+    font-size: 13px;
+    padding-inline: 2px;
+  }
+  #dock #modes button {
+    padding-inline: 3px;
+  }
+  #dock > button {
+    padding-inline: 3px;
+  }
+  #dock:has(#context:not([hidden])) #new-camera {
+    display: none;
+  }
+  #dock:has(#context:not([hidden])) ~ #options [data-action="new-camera"] {
+    display: flex;
+  }
+}
+@media (max-width: 360px) {
+  #dock:has(#java-link:not([hidden])) #new-camera {
+    display: none;
+  }
+  #dock:has(#java-link:not([hidden])) ~ #options [data-action="new-camera"] {
+    display: flex;
+  }
+  #dock:has(#context:not([hidden])) .brand {
+    font-size: 13px;
+    padding-inline: 1px;
+  }
+  #dock {
+    padding-inline: 3px;
+  }
+  #dock #context button {
+    padding-inline: 2px;
+  }
+  #dock #more {
+    width: 22px;
+  }
+}
+@media (max-height: 540px) {
+  :root {
+    --gap: 7px;
+    --dock: 44px;
+  }
+  .heading {
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  .search {
+    margin-bottom: 4px;
+    height: 27px;
+  }
+  #tools {
+    padding-block: 4px;
+  }
+  #views {
+    max-height: 19%;
+    padding-bottom: 3px;
+  }
+  #left {
+    overflow-y: auto;
+  }
+  #tree {
+    min-height: 70px;
+  }
+}
+@media (pointer: coarse) {
+  .view-edge :is(.tag, .expand),
+  .grip {
+    opacity: 1;
+  }
+}

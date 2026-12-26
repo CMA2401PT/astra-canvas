@@ -1,0 +1,7 @@
+{
+  "lane": "minecraft:smooth_basalt",
+  "paving": "minecraft:polished_andesite",
+  "concrete": "minecraft:smooth_stone",
+  "yard": "minecraft:grass_block",
+  "shrub": "minecraft:oak_leaves"
+}

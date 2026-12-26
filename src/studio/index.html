@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>AstraCanvas</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/ui.css" />
+  </head>
+  <body>
+    <main id="stage" aria-label="建筑视图"></main>
+    <aside class="panel" id="left" aria-label="场景" hidden>
+      <div class="heading">
+        <span data-symbol="layers"></span>
+        <strong id="title"></strong>
+        <button id="files" title="工程文件" data-symbol="files"></button>
+        <button id="add" title="添加建筑或几何体" data-symbol="plus"></button>
+        <button id="close-left" title="收起场景" data-symbol="closeLeft"></button>
+      </div>
+      <div id="tools" role="group" aria-label="编辑工具"></div>
+      <label class="search">
+        <span data-symbol="search"></span>
+        <input id="query" type="search" placeholder="查找部件" aria-label="查找部件" autocomplete="off" />
+        <span id="count" title="部件总数"></span>
+      </label>
+      <div id="solo-bar" hidden></div>
+      <div id="tree"></div>
+      <div class="heading cameras">
+        <span data-symbol="camera"></span>视口<span class="spacer"></span>
+        <button id="layout" title="自动平铺" data-symbol="grid"></button>
+      </div>
+      <div id="views"></div>
+    </aside>
+    <aside class="panel" id="right" aria-label="属性" hidden>
+      <div class="heading">
+        <span data-symbol="sliders"></span>属性<span class="spacer"></span>
+        <button hidden id="remove" title="删除新增部件" data-symbol="trash"></button>
+        <button hidden id="reset" title="还原当前部件的修改" data-symbol="reset"></button>
+        <button id="close-right" title="收起属性" data-symbol="closeRight"></button>
+      </div>
+      <div id="properties"></div>
+    </aside>
+    <nav id="dock" class="panel" aria-label="画布工具">
+      <strong class="brand">AstraCanvas</strong>
+      <span class="divider"></span>
+      <button
+        id="open-project"
+        title="打开建筑或工程 · Ctrl O"
+        aria-label="打开建筑或工程"
+        aria-haspopup="dialog"
+        aria-controls="project-picker"
+      >
+        <span data-symbol="open"></span><span class="dock-label">打开</span>
+      </button>
+      <button id="open-left" title="展开场景" aria-controls="left" aria-expanded="false">
+        <span data-symbol="sidebar"></span><span class="dock-label">场景</span>
+      </button>
+      <div id="modes" role="group" aria-label="显示方式">
+        <button data-action="model" title="连续模型 · Tab" aria-label="模型" aria-pressed="false">
+          <span data-symbol="box"></span><span>模型</span>
+        </button>
+        <button data-action="voxel" title="方块效果 · Tab" aria-label="体素" aria-pressed="true">
+          <span data-symbol="voxel"></span><span>体素</span>
+        </button>
+        <button data-action="java" title="Java 方块预览" aria-label="Java" aria-pressed="false">
+          <span data-symbol="blocks"></span><span>Java</span>
+        </button>
+      </div>
+      <button
+        id="java-link"
+        data-action="bind-java"
+        hidden
+        title="按建筑绑定 Java 方块"
+        aria-label="绑定 Java 方块"
+        aria-haspopup="dialog"
+        aria-controls="java-picker"
+      >
+        <span data-symbol="swatch"></span><span>绑定</span><small id="java-progress"></small>
+      </button>
+      <button id="new-camera" aria-label="增加视口" title="增加视口，复制当前相机">
+        <span data-symbol="addView"></span><span class="dock-label">增加视口</span>
+      </button>
+      <div id="context" hidden></div>
+      <div id="actions">
+        <span class="divider"></span>
+        <button data-action="undo" title="撤销 · Ctrl Z" disabled>
+          <span data-symbol="undo"></span><span>撤销</span>
+        </button>
+        <button data-action="redo" title="重做 · Ctrl Shift Z" disabled>
+          <span data-symbol="redo"></span><span>重做</span>
+        </button>
+      </div>
+      <button id="more" title="更多" data-symbol="more" popovertarget="options"></button>
+    </nav>
+    <div id="notice" role="alert" hidden></div>
+    <div id="activity">
+      <div id="loading" class="panel" role="status">正在构建场景…</div>
+      <div id="schem-status" class="panel" role="status" hidden></div>
+    </div>
+    <div id="creation" class="panel" popover></div>
+    <div id="options" class="panel" popover>
+      <button data-action="new-camera"><span data-symbol="addView"></span>增加视口</button>
+      <button data-action="export"><span data-symbol="download"></span>导出当前视口 PNG</button>
+      <button data-action="export-schem" title="按当前场景的可见范围导出，未绑定的格子留空">
+        <span data-symbol="blocks"></span>导出 Java 建筑 .schem
+      </button>
+      <button data-action="bind-java"><span data-symbol="swatch"></span>绑定 Java 方块</button>
+      <button data-action="focus"><span data-symbol="focus"></span>聚焦所选<kbd>F</kbd></button>
+      <button data-action="maximize"><span data-symbol="expand"></span>最大化或还原视口</button>
+      <button data-action="layout"><span data-symbol="grid"></span>平铺所有视口</button>
+      <button id="help"><span data-symbol="help"></span>操作说明</button>
+      <div class="summary">
+        <div id="save" role="status"></div>
+        <div id="stats"></div>
+        <div id="location"></div>
+        <div id="hint"></div>
+      </div>
+    </div>
+    <dialog id="java-picker"></dialog>
+    <dialog id="project-picker"></dialog>
+    <dialog id="workspace">
+      <div class="files-heading">
+        <span data-symbol="files"></span>
+        <h2>工程文件</h2>
+        <span class="spacer"></span><button id="close-files" title="关闭" data-symbol="x"></button>
+      </div>
+      <div class="file-list">
+        <input id="filter-files" type="search" class="field" placeholder="搜索建筑或资源" />
+        <div id="sources"></div>
+      </div>
+      <div class="file-content">
+        <div class="file-path"><span id="filename"></span><small>只读</small></div>
+        <div id="references"></div>
+        <pre id="file-code"></pre>
+      </div>
+    </dialog>
+    <dialog id="guide">
+      <button data-symbol="x" title="关闭"></button>
+      <h2>画布操作</h2>
+      <dl>
+        <dt>打开 / Ctrl O</dt>
+        <dd>搜索工程或建筑，也可以输入本机目录或 scene.ts 路径</dd>
+        <dt>Java / 绑定</dt>
+        <dd>按建筑选择方块，未绑定的格子留空。绑定随建筑文件保存，同一建筑的所有实例共享。</dd>
+        <dt>导出 .schem</dt>
+        <dd>在「更多」中导出当前可见建筑的 Java 方块。按 S 只显示某个实例，即可单独导出它。</dd>
+        <dt>场景</dt>
+        <dd>展开左栏，点击部件、相机或绘制工具打开属性</dd>
+        <dt>左键点击 / 拖动</dt>
+        <dd>选取部件 / 环绕相机</dd>
+        <dt>右键拖动 / 滚轮</dt>
+        <dd>平移相机 / 缩放</dd>
+        <dt>双击空白处</dt>
+        <dd>最大化或还原视口</dd>
+        <dt>拖动相机名称 / 右下角</dt>
+        <dd>移到视口顶边显示名称，拖动可移动画框。右下角调整尺寸</dd>
+        <dt>场景 ＋ / 框地</dt>
+        <dd>选择建筑，拖动地面矩形生成街区或树林</dd>
+        <dt>拖动圆点</dt>
+        <dd>沿屏幕平面移动，按 Ctrl 吸附到整数</dd>
+        <dt>圆点上滚轮</dt>
+        <dd>沿视轴移动，按 Shift 微调</dd>
+        <dt>控制点工具</dt>
+        <dd>选点后在视口内滚轮调深度，Alt 缩放</dd>
+        <dt>画笔 / 橡皮</dt>
+        <dd>点击体素替换、贴面放置或擦除</dd>
+        <dt>S / Shift 点击眼睛</dt>
+        <dd>只显示所选实例，Esc 恢复场景和相机</dd>
+        <dt>Tab / F</dt>
+        <dd>切换模型与体素 / 对准选中部件</dd>
+        <dt>Ctrl Z / Ctrl Shift Z</dt>
+        <dd>撤销 / 重做</dd>
+        <dt>Esc</dt>
+        <dd>回到选择工具</dd>
+      </dl>
+      <p>修改自动保存在入口文件旁。修改建筑文件后，工作台会重新加载作品。</p>
+    </dialog>
+    <script type="module" src="/ui.js"></script>
+  </body>
+</html>

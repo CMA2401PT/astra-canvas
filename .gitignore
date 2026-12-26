@@ -1,0 +1,14 @@
+.astra/
+node_modules/
+*.tsbuildinfo
+*.log
+out/
+dist/
+build/
+
+# Rendered previews and local exports. Keep model sources, edits and block bindings.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.schem

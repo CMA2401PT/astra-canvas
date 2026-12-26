@@ -1,0 +1,14 @@
+{
+  "porcelain": "minecraft:smooth_quartz",
+  "marble": "minecraft:calcite",
+  "silver": "minecraft:clay",
+  "slate": "minecraft:polished_deepslate",
+  "graphite": "minecraft:deepslate_tiles",
+  "light": "minecraft:pearlescent_froglight",
+  "gold": "minecraft:gold_block",
+  "moss": "minecraft:moss_block",
+  "leaf": "minecraft:flowering_azalea_leaves",
+  "pine": "minecraft:spruce_leaves",
+  "blossom": "minecraft:cherry_leaves",
+  "daisy": "minecraft:oxeye_daisy"
+}

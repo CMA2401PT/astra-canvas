@@ -1,0 +1,19 @@
+{
+  "blossom": "minecraft:cherry_leaves",
+  "blue": "minecraft:water",
+  "cherry": "minecraft:pink_wool",
+  "cliff": "minecraft:smooth_basalt",
+  "cloud": "minecraft:quartz_bricks",
+  "cypress": "minecraft:mangrove_planks",
+  "fern": "minecraft:azalea_leaves",
+  "ink": "minecraft:polished_blackstone",
+  "lacquer": "minecraft:red_concrete",
+  "lake": "minecraft:dark_prismarine",
+  "lantern": "minecraft:ochre_froglight",
+  "masonry": "minecraft:polished_andesite",
+  "meadow": "minecraft:moss_block",
+  "mist": "minecraft:white_stained_glass",
+  "stone": "minecraft:andesite",
+  "trim": "minecraft:gold_block",
+  "turquoise": "minecraft:prismarine_bricks"
+}

@@ -1,0 +1,5 @@
+{
+  "chalk": "minecraft:cut_sandstone",
+  "side": "minecraft:dark_oak_leaves[persistent=true]",
+  "top": "minecraft:azalea_leaves[persistent=true]"
+}

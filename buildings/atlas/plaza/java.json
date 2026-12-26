@@ -1,0 +1,7 @@
+{
+  "lawn": "minecraft:grass_block",
+  "lake": "minecraft:water",
+  "shell": "minecraft:smooth_sandstone",
+  "stone": "minecraft:smooth_stone",
+  "blossom": "minecraft:cherry_leaves"
+}

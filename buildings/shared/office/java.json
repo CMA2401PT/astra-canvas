@@ -1,0 +1,19 @@
+{
+  "bayAmber": "minecraft:ochre_froglight",
+  "bayBlue": "minecraft:lapis_block",
+  "bayCoral": "minecraft:redstone_block",
+  "bayFrost": "minecraft:white_concrete",
+  "bayIvory": "minecraft:smooth_quartz",
+  "bayJade": "minecraft:dark_prismarine",
+  "bayLead": "minecraft:polished_blackstone",
+  "bayLinen": "minecraft:cut_sandstone",
+  "bayMarine": "minecraft:black_concrete",
+  "bayMist": "minecraft:light_blue_concrete",
+  "bayPool": "minecraft:cyan_concrete",
+  "bayRose": "minecraft:red_terracotta",
+  "baySky": "minecraft:blue_ice",
+  "bayTea": "minecraft:waxed_cut_copper",
+  "bayTurq": "minecraft:stripped_warped_hyphae",
+  "bayZinc": "minecraft:light_blue_terracotta",
+  "silver": "minecraft:iron_block"
+}

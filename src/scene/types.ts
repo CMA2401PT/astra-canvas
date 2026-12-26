@@ -1,0 +1,90 @@
+import type { Point, Transform } from "../geometry/math.ts"
+export type { Point, Transform }
+
+export interface Material {
+  name: string
+  color: string // #rrggbb
+  opacity?: number
+  pattern?: "grain" | "brick" | "plank" | "tile" | "glass" | "metal" | "leaf" | "water"
+  texture?: number // 0..1
+  shape?: "cube" | "flower" | "fence" | "slab"
+  glow?: number // 0..1
+}
+export type Palette = Record<string, Material>
+export type Sampling = "center" | "touch" | number // fraction 0..1
+export interface Common {
+  id: string // unique within the declaring building
+  seed?: number
+  name?: string
+  transform?: Transform
+  hidden?: boolean
+  fill?: string // name in fills or palette, inherited
+  params?: Record<string, number>
+  sampling?: Sampling
+}
+export type Shape =
+  | { kind: "point"; center: Point; radius?: number }
+  | { kind: "line"; points: Point[]; radius?: number; smooth?: boolean }
+  | { kind: "face"; points: Point[]; triangles?: [number, number, number][]; thickness?: number; solid?: boolean } // default fan
+  | { kind: "box"; center: Point; size: Point }
+  | { kind: "ellipsoid"; center: Point; radii: Point }
+  | { kind: "cylinder"; center: Point; radius: number; height: number; topRadius?: number }
+  | { kind: "ring"; center: Point; radius: number; tube: number } // in XZ
+export type Leaf = Common & Shape
+export type Group = Common & {
+  kind: "group"
+  children: Part[]
+  controls?: Record<string, number>
+}
+export type Part = Leaf | Group
+export interface Sample {
+  seed: number
+  cell: Point // integer
+  world: Point // center
+  local: Point // in leaf space
+  uvw: Point // normalized within local bounds
+  part: Leaf
+  params: Record<string, number>
+  coverage: number
+  along: number // distance along line
+  distance: number // to line / face / point
+  random(salt?: number): number
+}
+export interface Fill {
+  name: string
+  preview: string // palette key
+  params?: Record<string, number> // defaults
+  apply(s: Sample): string | undefined // undefined = skip, "air" = erase
+}
+export type Fills = Record<string, Fill>
+export interface Camera {
+  id: string
+  name: string
+  eye: Point
+  target: Point
+  fov: number // degrees
+  ortho?: number // vertical span
+  fitAspect?: number // preserve the orthographic composition in narrower panels
+  rect: [number, number, number, number] // x,y,w,h in fractions
+}
+export type Environment = "studio" | "coast"
+export interface Scene {
+  environment?: Environment
+  selection?: string
+  title: string
+  seed: number
+  parts: Part[]
+  cameras: Camera[]
+  edits?: Record<string, string> // "x,y,z" -> material key or air
+}
+export interface Project {
+  scene: Scene
+  palette: Palette
+  fills: Fills
+}
+export interface Voxels {
+  cells: Int32Array // [x,y,z,materialIndex,sourceIndex,...]
+  materials: string[]
+  sources: string[] // part ids, "" = edits
+  warnings: string[]
+}

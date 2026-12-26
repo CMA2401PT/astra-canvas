@@ -1,0 +1,8 @@
+{
+  "wall": "minecraft:stone",
+  "aqua": "minecraft:cyan_stained_glass",
+  "brick": "minecraft:bricks",
+  "frost": "minecraft:polished_diorite",
+  "roof": "minecraft:light_gray_stained_glass",
+  "snow": "minecraft:white_concrete"
+}

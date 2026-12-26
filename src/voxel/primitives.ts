@@ -1,0 +1,231 @@
+import { Box3, DoubleSide, Matrix4, Ray, Vector3 } from "three"
+import { MeshBVH } from "three-mesh-bvh"
+import { indexedSolid } from "../geometry/solid-mesh.ts"
+import { pathPoints } from "../geometry/curves.ts"
+import {
+  add,
+  map3,
+  clamp01,
+  cross,
+  dot,
+  finite,
+  ORIGIN,
+  point,
+  positive,
+  projectedRadius,
+  sub,
+  type Point,
+} from "../geometry/math.ts"
+import type { Leaf, Shape } from "../scene/types.ts"
+
+const length = (p: Point) => Math.hypot(...p)
+const near = (d: number, h: number) => Math.max(0, Math.abs(d) - h)
+
+function nonnegative(v: number, label: string): number {
+  if (finite(v, label) < 0) throw new Error(label + " 不能为负数")
+  return v
+}
+
+// 把长折线拆成段、网面拆成三角形。pad 是相对于几何骨架的局部外扩量。
+// hit(p, h) 以局部半宽 h 作保守判定；h = 0 时即精确的点内测试。
+export interface Primitive {
+  vertices: Point[]
+  pad: Point
+  thin?: boolean
+  exactBounds?: boolean
+  hit(p: Point, h: Point): boolean
+  distance(p: Point): number
+  along?(p: Point): number
+}
+
+type Face = Extract<Shape, { kind: "face" }>
+
+/**
+ * 面朝外。由点出发的射线第一次穿过背面时，点位于实体内部。
+ * 非轴向射线降低同时穿过多条棱或沿面传播的概率。BVH 同时加速内外、
+ * 盒相交和到最近三角面的距离查询，不在每个格子遍历整栋楼的三角形。
+ */
+function solidMesh(p: Face): Primitive {
+  const geometry = indexedSolid(p)
+  geometry.computeBoundingBox()
+  const bounds = geometry.boundingBox!
+  const bvh = new MeshBVH(geometry)
+  const ray = new Ray(new Vector3(), new Vector3(1, Math.SQRT2, Math.PI).normalize())
+  const box = new Box3(),
+    identity = new Matrix4()
+  const closest = { point: new Vector3(), distance: 0, faceIndex: 0 }
+  return {
+    vertices: [bounds.getCenter(new Vector3()).toArray()],
+    pad: bounds.getSize(new Vector3()).multiplyScalar(0.5).toArray(),
+    exactBounds: true,
+    hit(position, half) {
+      ray.origin.set(...position)
+      const hit = bvh.raycastFirst(ray, DoubleSide)
+      if (hit?.face && hit.face.normal.dot(ray.direction) > 0) return true
+      if (!half[0] && !half[1] && !half[2]) return false
+      // 与 span() 一致，恰好贴住单元格边缘时不在洞壁外多铺一层。
+      const inset = 1 - 1e-8
+      box.min.set(position[0] - inset * half[0], position[1] - inset * half[1], position[2] - inset * half[2])
+      box.max.set(position[0] + inset * half[0], position[1] + inset * half[1], position[2] + inset * half[2])
+      return bvh.intersectsBox(box, identity)
+    },
+    distance(position) {
+      return bvh.closestPointToPoint(ray.origin.set(...position), closest)!.distance
+    },
+  }
+}
+
+function segment(a: Point, b: Point) {
+  const d = sub(b, a),
+    d2 = dot(d, d)
+  const t = (p: Point) => (d2 ? clamp01(dot(sub(p, a), d) / d2) : 0)
+  return {
+    distance: (p: Point) => length(sub(p, add(a, d, t(p)))),
+    along: (p: Point) => Math.sqrt(d2) * t(p),
+  }
+}
+
+function triangle(a: Point, b: Point, c: Point, half: number): Primitive {
+  const vertices = [a, b, c]
+  const n = cross(sub(b, a), sub(c, a)),
+    size = positive(length(n), "三角形面积")
+  const normal = map3((i) => n[i] / size)
+  const edges = vertices.map((v, i) => {
+    const next = vertices[(i + 1) % 3],
+      inward = cross(normal, sub(next, v))
+    return { v, inward, ...segment(v, next) }
+  })
+  const inside = (p: Point, h: Point) =>
+    edges.every(({ v, inward }) => dot(inward, sub(p, v)) >= -projectedRadius(inward, h) - 1e-10)
+  const height = (p: Point) => Math.abs(dot(normal, sub(p, a)))
+  return {
+    vertices,
+    pad: map3((i) => Math.abs(normal[i]) * half),
+    thin: !half,
+    hit: (p, h) => height(p) <= half + projectedRadius(normal, h) && inside(p, h),
+    distance: (p) => (inside(p, ORIGIN) ? height(p) : Math.min(...edges.map((e) => e.distance(p)))),
+  }
+}
+
+export function primitives(part: Leaf): Primitive[] {
+  if (part.kind === "face" && part.solid) return [solidMesh(part)]
+  if (part.kind === "line" || part.kind === "face") {
+    const pts = (part.kind === "line" ? pathPoints(part) : part.points).map((p) => point(p, "points"))
+    if (part.kind === "line") {
+      if (pts.length < 2) throw new Error("折线至少需要两个点")
+      const r = nonnegative(part.radius ?? 0, "radius")
+      let total = 0
+      return pts.slice(1).map((b, i) => {
+        const a = pts[i],
+          edge = segment(a, b),
+          start = total
+        total += length(sub(a, b))
+        return {
+          vertices: [a, b],
+          pad: [r, r, r],
+          thin: !r,
+          hit: (p, h) => edge.distance(p) <= r + length(h),
+          distance: edge.distance,
+          along: (p) => start + edge.along(p),
+        }
+      })
+    }
+    if (pts.length < 3) throw new Error("面至少需要三个点")
+    const half = nonnegative(part.thickness ?? 0, "thickness") / 2
+    const triangles = part.triangles ?? pts.slice(2).map((_, i) => [0, i + 1, i + 2])
+    if (!triangles.length) throw new Error("三角形列表不能为空")
+    const faces: Primitive[] = []
+    for (const [a, b, c] of triangles) {
+      if (![a, b, c].every((i) => Number.isSafeInteger(i) && pts[i])) throw new Error("三角形顶点编号无效")
+      // Inserting an edge midpoint may temporarily leave a zero-area triangle in the fan.
+      if (!part.triangles && !length(cross(sub(pts[b], pts[a]), sub(pts[c], pts[a])))) continue
+      faces.push(triangle(pts[a], pts[b], pts[c], half))
+    }
+    if (!faces.length) throw new Error("三角形面积不能为 0")
+    return faces
+  }
+
+  const c = point(part.center, "center")
+  const base = { vertices: [c], exactBounds: true, distance: (p: Point) => length(sub(p, c)) }
+  switch (part.kind) {
+    case "box": {
+      const dim = point(part.size, "size"),
+        pad = map3((i) => positive(dim[i], "size") / 2)
+      return [
+        {
+          ...base,
+          pad,
+          hit: (p, h) =>
+            Math.abs(p[0] - c[0]) <= pad[0] + h[0] &&
+            Math.abs(p[1] - c[1]) <= pad[1] + h[1] &&
+            Math.abs(p[2] - c[2]) <= pad[2] + h[2],
+        },
+      ]
+    }
+    case "point": {
+      const r = nonnegative(part.radius ?? 0, "radius")
+      return [
+        {
+          ...base,
+          pad: [r, r, r],
+          thin: !r,
+          hit: (p, h) =>
+            near(p[0] - c[0], h[0]) ** 2 + near(p[1] - c[1], h[1]) ** 2 + near(p[2] - c[2], h[2]) ** 2 <=
+            r * r,
+        },
+      ]
+    }
+    case "ellipsoid": {
+      const pad = point(part.radii, "radii")
+      for (const r of pad) positive(r, "radii")
+      return [
+        {
+          ...base,
+          pad,
+          hit: (p, h) =>
+            (near(p[0] - c[0], h[0]) / pad[0]) ** 2 +
+              (near(p[1] - c[1], h[1]) / pad[1]) ** 2 +
+              (near(p[2] - c[2], h[2]) / pad[2]) ** 2 <=
+            1,
+        },
+      ]
+    }
+    case "cylinder": {
+      const a = nonnegative(part.radius, "radius"),
+        b = nonnegative(part.topRadius ?? a, "topRadius")
+      const r = positive(Math.max(a, b), "圆台半径"),
+        d = positive(part.height, "height") / 2
+      return [
+        {
+          ...base,
+          pad: [r, d, r],
+          hit(p, h) {
+            const y = p[1] - c[1]
+            if (Math.abs(y) > d + h[1]) return false
+            const t = clamp01((y + d + (b > a ? h[1] : -h[1])) / (2 * d))
+            return near(p[0] - c[0], h[0]) ** 2 + near(p[2] - c[2], h[2]) ** 2 <= (a + (b - a) * t) ** 2
+          },
+        },
+      ]
+    }
+    case "ring": {
+      const r = positive(part.radius, "radius"),
+        tube = positive(part.tube, "tube")
+      return [
+        {
+          ...base,
+          pad: [r + tube, tube, r + tube],
+          hit(p, h) {
+            const x = Math.abs(p[0] - c[0]),
+              z = Math.abs(p[2] - c[2])
+            const lo = Math.hypot(near(x, h[0]), near(z, h[2]))
+            const hi = Math.hypot(x + h[0], z + h[2])
+            return Math.max(0, lo - r, r - hi) ** 2 + near(p[1] - c[1], h[1]) ** 2 <= tube * tube
+          },
+        },
+      ]
+    }
+    default:
+      throw new Error("未知几何类型")
+  }
+}

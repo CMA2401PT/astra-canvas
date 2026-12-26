@@ -1,0 +1,8 @@
+{
+  "wood": "minecraft:cherry_log",
+  "dark": "minecraft:spruce_leaves[persistent=true]",
+  "sage": "minecraft:jungle_leaves[persistent=true]",
+  "fern": "minecraft:azalea_leaves[persistent=true]",
+  "rose": "minecraft:cherry_leaves[persistent=true]",
+  "snow": "minecraft:white_wool"
+}

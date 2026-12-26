@@ -1,0 +1,141 @@
+/* Help and source browser */
+dialog {
+  padding: 20px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 24px);
+  background: #f9fbfff5;
+}
+dialog::backdrop {
+  background: #0a1a3459;
+}
+dialog h2 {
+  margin: 0;
+  font-size: 16px;
+}
+#guide button {
+  float: right;
+}
+#guide dl {
+  display: grid;
+  grid-template-columns: minmax(110px, 30%) 1fr;
+  gap: 10px;
+}
+#guide dt {
+  color: var(--navy);
+  font-weight: 600;
+}
+#guide dd {
+  margin: 0;
+}
+#guide p {
+  color: var(--muted);
+  margin-bottom: 0;
+}
+#workspace[open] {
+  padding: 0;
+  display: grid;
+  grid-template-rows: 46px minmax(0, 1fr);
+  grid-template-columns: minmax(207px, 30%) minmax(0, 1fr);
+  width: min(1080px, 92vw);
+  height: min(730px, 87dvh);
+  overflow: hidden;
+}
+.files-heading,
+.file-path,
+#references {
+  gap: 8px;
+  border-bottom: 1px solid var(--line);
+}
+.files-heading {
+  grid-column: 1/-1;
+  padding: 0 12px;
+}
+.files-heading h2 {
+  font-size: 15px;
+}
+.file-list,
+.file-content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.file-list {
+  border-right: 1px solid var(--line);
+  padding: 10px;
+}
+#filter-files {
+  margin-bottom: 10px;
+  flex: none;
+}
+#sources {
+  flex: 1;
+}
+#sources button {
+  width: 100%;
+  text-align: left;
+  padding: 9px;
+  gap: 10px;
+  justify-content: flex-start;
+}
+#sources span {
+  flex: 1;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#sources small {
+  display: block;
+  font: 11px var(--mono);
+  color: var(--muted);
+  margin-top: 3px;
+}
+#sources b,
+.file-path small {
+  font-size: 11px;
+  color: var(--muted);
+  font-weight: 400;
+  flex: none;
+}
+.file-path {
+  padding: 12px 15px;
+  justify-content: space-between;
+  background: var(--hover);
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+#references:not(:empty) {
+  padding: 10px 15px;
+}
+#references input {
+  width: 30%;
+}
+#references select {
+  flex: 1;
+}
+#references button {
+  margin: 0;
+  color: var(--navy);
+}
+#file-code {
+  flex: 1;
+  user-select: text;
+  margin: 0;
+  padding: 14px 16px;
+  tab-size: 2;
+  font: 12px/1.7 var(--mono);
+  color: #122d52;
+  background: #ffffffb8;
+}
+
+/* Keep binding controls out of design modes. */
+#options [data-action="new-camera"] {
+  display: none;
+}
+#java-link {
+  color: var(--navy);
+  background: var(--selected);
+}
+#java-progress {
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+}

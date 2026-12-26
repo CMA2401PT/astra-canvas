@@ -1,0 +1,10 @@
+{
+  "porcelain": "minecraft:quartz_bricks",
+  "gold": "minecraft:gold_block",
+  "grass": "minecraft:grass_block",
+  "moss": "minecraft:moss_block",
+  "leaf": "minecraft:azalea_leaves",
+  "bluebell": "minecraft:blue_orchid",
+  "daisy": "minecraft:oxeye_daisy",
+  "poppy": "minecraft:poppy"
+}

@@ -1,0 +1,309 @@
+#java-picker[open] {
+  width: min(1060px, 95vw);
+  height: min(736px, 91dvh);
+  padding: 0;
+  display: grid;
+  grid-template: 46px minmax(0, 1fr) / minmax(250px, 29%) minmax(0, 1fr);
+  overflow: hidden;
+}
+#java-count,
+#java-results,
+#java-message,
+#java-picker small {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+#java-count {
+  margin-left: 4px;
+}
+#java-picker :is(.java-left, .java-right) {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+#java-picker .java-left {
+  border-right: 1px solid var(--line);
+}
+#java-picker :is(.java-filters, .java-actions),
+#java-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#java-picker .java-filters {
+  padding: 12px;
+  flex: none;
+}
+#java-picker .search {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+#java-picker .java-left .java-filters {
+  border-bottom: 1px solid var(--line);
+}
+#java-picker .java-filters label:last-child {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font-size: 12px;
+  cursor: pointer;
+}
+#java-missing {
+  accent-color: var(--blue);
+  margin: 0;
+}
+#java-shape {
+  width: 126px;
+}
+#java-materials,
+#java-picker .java-scroll {
+  padding: 0 9px 10px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+  min-height: 0;
+  color: var(--muted);
+}
+#java-materials h3 {
+  margin: 0;
+  padding: 10px 7px 6px;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+#java-materials button {
+  color: var(--ink);
+  width: 100%;
+  text-align: left;
+  padding: 7px;
+  gap: 9px;
+}
+#java-picker i {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #0a204225;
+  border-radius: 3px;
+  flex: none;
+}
+#java-materials span,
+#java-preview span,
+#java-blocks span,
+#java-picker small,
+#java-preview strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  display: block;
+}
+#java-materials span {
+  flex: 1;
+}
+#java-materials span small,
+#java-materials h3 small,
+#java-preview small {
+  font: 11px/1.55 var(--mono);
+}
+#java-materials span small {
+  margin-top: 1px;
+}
+#java-picker button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--navy);
+}
+#java-results {
+  margin: -2px 13px 8px;
+}
+#java-blocks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(108px, 1fr));
+  gap: 6px;
+}
+#java-blocks:not(:has(button)) {
+  display: block;
+  padding: 30px 10px;
+  text-align: center;
+}
+#java-blocks button {
+  flex-direction: column;
+  gap: 5px;
+  border: 1px solid var(--line);
+  background-color: #ffffffb5;
+  color: var(--ink);
+  padding: 8px 4px 6px;
+}
+#java-blocks button:hover {
+  border-color: var(--field);
+  background-color: var(--hover);
+}
+#java-blocks button[aria-pressed="true"] {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+  background-color: var(--selected);
+}
+#java-blocks span {
+  width: 100%;
+  font-size: 12px;
+}
+#java-picker img {
+  object-fit: contain;
+  width: 52px;
+  height: 52px;
+  image-rendering: pixelated;
+}
+#java-more {
+  width: 100%;
+  margin-top: 7px;
+  color: var(--navy);
+}
+#java-picker .java-selection {
+  padding: 10px 14px;
+  background: #ffffffba;
+  border-top: 1px solid var(--line);
+  max-height: 52%;
+  overflow: auto;
+}
+#java-preview {
+  font-size: 12px;
+  min-height: 42px;
+  color: var(--muted);
+}
+#java-preview strong {
+  font-size: 13px;
+  color: var(--ink);
+}
+#java-preview span:first-of-type {
+  max-width: 32%;
+}
+#java-preview span:last-child {
+  flex: 1;
+}
+#java-preview img {
+  width: 42px;
+  height: 42px;
+}
+#java-states:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 6px;
+}
+#java-states label {
+  flex: 1;
+  min-width: 104px;
+  max-width: 142px;
+  font: 11px/1.6 var(--mono);
+  color: var(--muted);
+}
+#java-states select {
+  display: block;
+  padding-inline: 4px;
+  font:
+    12px system-ui,
+    sans-serif;
+}
+#java-picker .java-actions {
+  margin-top: 10px;
+  font-size: 12px;
+}
+#java-message {
+  flex: 1;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+#java-message.error {
+  color: #952d22;
+}
+#java-picker .java-actions button {
+  padding: 6px 12px;
+  flex: none;
+}
+#java-unbind {
+  border: 1px solid var(--field);
+}
+#java-bind {
+  color: #fff;
+  background: var(--blue);
+  font-weight: 600;
+}
+#java-bind:hover:not(:disabled) {
+  background: var(--navy);
+}
+@media (max-width: 720px) {
+  #java-picker[open] {
+    width: calc(100vw - 20px);
+    height: calc(100dvh - 24px);
+    grid-template: 40px minmax(102px, 26%) minmax(0, 1fr) / 100%;
+  }
+  #java-picker .java-left {
+    border-right: none;
+    border-bottom: 1px solid var(--line);
+  }
+  #java-picker .java-filters,
+  #java-picker .java-selection {
+    padding: 8px;
+  }
+  #java-shape {
+    width: 92px;
+  }
+  #java-blocks {
+    grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
+    gap: 4px;
+  }
+  #java-blocks button {
+    padding: 4px;
+  }
+  #java-blocks img {
+    width: 41px;
+    height: 41px;
+  }
+  #java-materials button {
+    padding: 4px 6px;
+  }
+  #java-materials h3 {
+    padding-block: 4px;
+  }
+  #java-materials h3 small {
+    display: inline;
+    margin-left: 8px;
+  }
+  #java-preview,
+  #java-picker .java-actions {
+    gap: 5px;
+  }
+  #java-picker .java-actions button {
+    padding: 5px 8px;
+  }
+  #java-picker .java-selection {
+    max-height: 57%;
+  }
+  #java-states label {
+    min-width: 90px;
+  }
+}
+@media (max-height: 560px) {
+  #java-picker[open] {
+    height: calc(100dvh - 24px);
+    grid-template-rows: 36px minmax(0, 1fr);
+    grid-template-columns: minmax(185px, 33%) minmax(0, 1fr);
+  }
+  #java-picker .java-filters {
+    padding: 6px;
+  }
+  #java-results {
+    display: none;
+  }
+  #java-picker .java-selection {
+    padding: 5px;
+    max-height: 48%;
+  }
+  #java-picker .java-actions {
+    margin-top: 4px;
+  }
+  #java-message {
+    font-size: 11px;
+  }
+}

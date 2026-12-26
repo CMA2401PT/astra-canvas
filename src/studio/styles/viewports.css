@@ -1,0 +1,183 @@
+/* Full-bleed viewports, with camera controls revealed at the edges. */
+#stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  background: #142338;
+}
+canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.frame {
+  position: absolute;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+}
+.frame:active {
+  cursor: grabbing;
+}
+.marking .frame,
+.pointTool .frame {
+  cursor: crosshair;
+}
+.frame .tag,
+.frame .expand {
+  position: absolute;
+  top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink);
+  font-size: 12px;
+  opacity: 0;
+  height: 29px;
+  border-width: 1.5px;
+  border-radius: 4px;
+}
+.frame .tag {
+  left: 12px;
+  padding: 3px 8px;
+  cursor: move;
+  font-weight: 600;
+  max-width: calc(100% - 65px);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.frame .tag:hover,
+.frame .expand:hover {
+  background: #fff;
+  color: var(--blue);
+}
+.frame .expand {
+  right: 12px;
+  width: 29px;
+}
+.frame.active .tag {
+  background: var(--blue);
+  color: white;
+  border-color: var(--navy);
+}
+.view-edge {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 52px;
+}
+.view-edge:hover :is(.tag, .expand),
+.frame:focus-within :is(.tag, .expand),
+.frame:active :is(.tag, .expand),
+body:has(aside:not([hidden])) .frame :is(.tag, .expand) {
+  opacity: 1;
+}
+.grip {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  cursor: nwse-resize;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  background: linear-gradient(
+    135deg,
+    transparent 50%,
+    #fff 51% 55%,
+    var(--blue) 55% 60%,
+    transparent 60% 65%,
+    #fff 65% 69%,
+    var(--blue) 69% 74%,
+    transparent 74%
+  );
+}
+.grip:hover,
+.frame:active .grip,
+body:has(aside:not([hidden])) .grip {
+  opacity: 1;
+}
+.full .grip {
+  display: none;
+}
+.handles {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+#stage:not(.selected):not(.pointTool) .handles {
+  visibility: hidden;
+}
+.handles polyline {
+  stroke: var(--blue);
+  stroke-width: 1.6;
+  stroke-dasharray: 4 3;
+  fill: none;
+  filter: drop-shadow(0 0 2px white);
+}
+.dot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  background: var(--blue);
+  box-shadow:
+    0 0 0 1px var(--navy),
+    0 1px 4px #172b3ca6;
+  pointer-events: auto;
+  cursor: move;
+}
+.dot:hover,
+.dot.chosen {
+  background: #fff;
+  border-color: var(--blue);
+  box-shadow:
+    0 0 0 1px white,
+    0 0 0 5px #215bb563;
+}
+#activity,
+#notice {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 28px);
+  font-size: 12px;
+}
+#activity > div,
+#notice {
+  padding: 8px 13px;
+  overflow-wrap: anywhere;
+}
+#activity {
+  bottom: var(--above);
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+#notice {
+  top: var(--gap);
+  max-height: 42%;
+  overflow: auto;
+  user-select: text;
+  white-space: pre-wrap;
+}
+#schem-status.error,
+#notice[data-build-error],
+#notice[data-load-error] {
+  color: #892c21;
+}
+#notice button {
+  margin-left: 5px;
+  text-decoration: underline;
+  color: var(--blue);
+}
+.render :is(#dock, aside, #activity, #notice, .frame > *) {
+  display: none;
+}

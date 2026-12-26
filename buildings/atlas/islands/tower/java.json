@@ -1,0 +1,8 @@
+{
+  "bone": "minecraft:quartz_block",
+  "rib": "minecraft:smooth_stone",
+  "light": "minecraft:ochre_froglight",
+  "pane": "minecraft:cyan_stained_glass",
+  "graphite": "minecraft:gray_concrete",
+  "dark": "minecraft:black_concrete"
+}

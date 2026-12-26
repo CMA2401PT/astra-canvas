@@ -1,0 +1,21 @@
+{
+  "bayAmber": "minecraft:ochre_froglight",
+  "bayBlue": "minecraft:blue_stained_glass",
+  "bayDome": "minecraft:cyan_stained_glass",
+  "bayFrost": "minecraft:iron_block",
+  "bayIvory": "minecraft:smooth_quartz",
+  "bayJade": "minecraft:waxed_oxidized_cut_copper",
+  "bayLead": "minecraft:polished_blackstone",
+  "bayLight": "minecraft:sea_lantern",
+  "bayLinen": "minecraft:cut_sandstone",
+  "bayMarine": "minecraft:black_concrete",
+  "bayMint": "minecraft:prismarine_bricks",
+  "bayMist": "minecraft:light_blue_stained_glass",
+  "bayOak": "minecraft:oak_planks",
+  "baySky": "minecraft:white_stained_glass",
+  "bayTea": "minecraft:waxed_cut_copper",
+  "bayWalk": "minecraft:polished_diorite",
+  "gold": "minecraft:gold_block",
+  "moss": "minecraft:moss_block",
+  "porcelain": "minecraft:white_concrete"
+}

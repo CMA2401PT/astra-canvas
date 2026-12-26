@@ -1,0 +1,6 @@
+{
+  "hull": "minecraft:smooth_quartz",
+  "deck": "minecraft:oak_planks",
+  "canopy": "minecraft:light_blue_concrete",
+  "frame": "minecraft:gray_concrete"
+}

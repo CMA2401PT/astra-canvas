@@ -1,0 +1,10 @@
+{
+  "bayFrost": "minecraft:white_concrete",
+  "bayLawns": "minecraft:grass_block",
+  "bayLead": "minecraft:polished_blackstone",
+  "bayLight": "minecraft:sea_lantern",
+  "bayRoad": "minecraft:gray_concrete",
+  "bayWalk": "minecraft:polished_diorite",
+  "gold": "minecraft:yellow_concrete",
+  "porcelain": "minecraft:iron_bars"
+}

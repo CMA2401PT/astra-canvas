@@ -1,0 +1,12 @@
+{
+  "bayBlue": "minecraft:blue_concrete",
+  "bayCoral": "minecraft:red_concrete",
+  "bayIvory": "minecraft:smooth_quartz",
+  "bayLawns": "minecraft:grass_block",
+  "bayLead": "minecraft:polished_blackstone",
+  "bayLight": "minecraft:sea_lantern",
+  "bayLinen": "minecraft:cut_sandstone",
+  "bayMint": "minecraft:moss_block",
+  "bayTurq": "minecraft:cyan_concrete",
+  "porcelain": "minecraft:white_concrete"
+}

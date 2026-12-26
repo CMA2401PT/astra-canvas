@@ -1,0 +1,10 @@
+{
+  "slate": "minecraft:polished_deepslate",
+  "pearl": "minecraft:smooth_quartz",
+  "silver": "minecraft:iron_block",
+  "panel": "minecraft:cyan_stained_glass",
+  "ink": "minecraft:blue_stained_glass",
+  "rib": "minecraft:clay",
+  "light": "minecraft:ochre_froglight",
+  "aqua": "minecraft:sea_lantern"
+}
