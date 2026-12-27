@@ -8,8 +8,51 @@ export interface Bounds {
   size: Point
   center: Point
 }
-// Support in the pullback of a world axis. Bounding a rotated AABB again can
-// make a stack of nested rotations arbitrarily larger than the actual building.
+
+/** 叶节点局部坐标系下的轴对齐包围盒 `[min, max]`。 */
+export function localBounds(p: Leaf): [Point, Point] {
+  switch (p.kind) {
+    case "box":
+      return [map3((i) => p.center[i] - p.size[i] / 2), map3((i) => p.center[i] + p.size[i] / 2)]
+    case "ellipsoid":
+      return [map3((i) => p.center[i] - p.radii[i]), map3((i) => p.center[i] + p.radii[i])]
+    case "cylinder": {
+      const r = Math.max(p.radius, p.topRadius ?? 0),
+        h = p.height / 2
+      return [
+        [p.center[0] - r, p.center[1] - h, p.center[2] - r],
+        [p.center[0] + r, p.center[1] + h, p.center[2] + r],
+      ]
+    }
+    case "ring": {
+      const r = p.radius + p.tube
+      return [
+        [p.center[0] - r, p.center[1] - p.tube, p.center[2] - r],
+        [p.center[0] + r, p.center[1] + p.tube, p.center[2] + r],
+      ]
+    }
+    case "point": {
+      const r = p.radius ?? 0
+      return [map3((i) => p.center[i] - r), map3((i) => p.center[i] + r)]
+    }
+    case "line":
+    case "face": {
+      const lo = [Infinity, Infinity, Infinity],
+        hi = [-Infinity, -Infinity, -Infinity]
+      for (const q of p.points)
+        for (let i = 0; i < 3; i++) {
+          lo[i] = Math.min(lo[i], q[i])
+          hi[i] = Math.max(hi[i], q[i])
+        }
+      return [
+        [lo[0], lo[1], lo[2]],
+        [hi[0], hi[1], hi[2]],
+      ]
+    }
+  }
+}
+
+// 沿世界轴逆变换求支撑函数，避免多层旋转反复包 AABB 导致边界虚胖。
 function extent(p: Leaf, d: Point) {
   const [x, y, z] = d
   switch (p.kind) {

@@ -46,14 +46,14 @@ export async function loadDocument(
 ) {
   const layout = workspace(dir, inheritedLibrary)
   const { entry, layerPath } = layout
-  const [source, runtime] = await Promise.all([
+  const [browserBundle, nodeBundle] = await Promise.all([
     bundle(entry, undefined, layout),
     bundle(entry, threeModule, layout),
   ])
-  const module = await import("data:text/javascript;base64," + Buffer.from(runtime.text).toString("base64"))
-  const base: Source = module.default
+  const module = await import("data:text/javascript;base64," + Buffer.from(nodeBundle.text).toString("base64"))
+  const entrySource: Source = module.default
   const units: Units = module.__astraUnits
-  if (!base || (!isBuilding(base) && (!base.scene || !base.palette || !base.fills)))
+  if (!entrySource || (!isBuilding(entrySource) && (!entrySource.scene || !entrySource.palette || !entrySource.fills)))
     throw Error(entry + " 需要默认导出建筑定义")
   const raw = options.layer
     ? JSON.stringify(options.layer)
@@ -63,7 +63,7 @@ export async function loadDocument(
   let layer: Layer = JSON.parse(raw)
   if (options.subtree) layer = { branch: { path: options.subtree, context: layer } }
   if (options.seed !== undefined || options.params) {
-    if (!isBuilding(base)) throw Error("参数试验需要 defineBuilding 作品")
+    if (!isBuilding(entrySource)) throw Error("参数试验需要 defineBuilding 作品")
     const changes = (layer.changes ??= {})
     const root = changes[ROOT] ?? {}
     changes[ROOT] = {
@@ -72,20 +72,20 @@ export async function loadDocument(
       controls: { ...("controls" in root ? root.controls : {}), ...options.params },
     }
   }
-  const code = hash(source.text)
+  const code = hash(browserBundle.text)
   const snapshot = { code, revision: hash(code + raw), layer, solo: options.solo }
-  const files = [...source.files, layerPath, ...(layout.config ? [layout.config] : [])]
-  const sources = source.files.filter(
+  const files = [...browserBundle.files, layerPath, ...(layout.config ? [layout.config] : [])]
+  const projectFiles = browserBundle.files.filter(
     (file) => !file.split(sep).includes("node_modules") && !inside(join(app, "src"), file),
   )
   return {
-    base,
+    base: entrySource,
     units,
-    sources,
+    sources: projectFiles,
     layout,
-    ...isolate(composeProject(base, layer), layer, options.solo),
+    ...isolate(composeProject(entrySource, layer), layer, options.solo),
     snapshot,
-    js: source.text,
+    js: browserBundle.text,
     files,
     stamp: await stamps(files),
   }

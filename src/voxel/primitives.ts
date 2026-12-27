@@ -1,7 +1,7 @@
 import { Box3, DoubleSide, Matrix4, Ray, Vector3 } from "three"
 import { MeshBVH } from "three-mesh-bvh"
 import { indexedSolid } from "../geometry/solid-mesh.ts"
-import { pathPoints } from "../geometry/curves.ts"
+import { faceTriangles, pathPoints } from "../geometry/curves.ts"
 import {
   add,
   map3,
@@ -132,7 +132,7 @@ export function primitives(part: Leaf): Primitive[] {
     }
     if (pts.length < 3) throw new Error("面至少需要三个点")
     const half = nonnegative(part.thickness ?? 0, "thickness") / 2
-    const triangles = part.triangles ?? pts.slice(2).map((_, i) => [0, i + 1, i + 2])
+    const triangles = faceTriangles(part)
     if (!triangles.length) throw new Error("三角形列表不能为空")
     const faces: Primitive[] = []
     for (const [a, b, c] of triangles) {

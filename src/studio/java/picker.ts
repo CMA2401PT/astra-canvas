@@ -1,8 +1,9 @@
 import { escapeText as esc, icon, symbols } from "../symbols.ts"
-import { stateKey } from "../../java/bindings.ts"
+import { errorMessage } from "../dom.ts"
+import { stateKey, type BindingRow } from "../../java/bindings.ts"
 import { searchBlocks, type JavaItem } from "../../java/catalog.ts"
+import { blockPropertyValues, shortBlockId } from "../../java/color.ts"
 
-import type { BindingRow } from "../../java/bindings.ts"
 export interface PickerOptions {
   rows: BindingRow[]
   items: JavaItem[]
@@ -73,10 +74,8 @@ const valueNames: Record<string, string> = {
   left: "左",
   right: "右",
 }
-const short = (id: string) => id.replace(/^minecraft:/, "")
 
-// A lone fence post or the edge of an isolated pane hides its silhouette.
-// Only the thumbnail shows an example connection. No added states are saved.
+// 孤立栅栏柱或玻璃板看不清轮廓，缩略图里仅展示示例连接，不写入实际状态。
 function sampleModel(item: JavaItem, overrides: Record<string, string> = {}) {
   const state = { ...item.defaults }
   if (item.shape === "wall") state.east = state.west = "low"
@@ -194,20 +193,15 @@ export async function showJavaPicker(opts: PickerOptions) {
       .querySelectorAll<HTMLButtonElement>("button")
       .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.id === item?.id)))
     if (item) {
-      const values = new Map<string, Set<string>>()
-      for (const key of Object.keys(item.states)) {
-        for (const p of key.split(",")) {
-          const [name, value] = p.split("=")
-          if (!value) continue
-          if (!values.has(name)) values.set(name, new Set())
-          values.get(name)!.add(value)
-        }
-      }
+      const values = blockPropertyValues(item)
       const linked = ["fence", "pane", "wall"].includes(item.shape)
       const current = row?.block
       const saved =
-        current && short(current.split("[")[0]) === short(item.id) ? current.match(/\[(.+)\]/)?.[1] : undefined
-      for (const [name, options] of values) {
+        current && shortBlockId(current.split("[")[0]) === shortBlockId(item.id)
+          ? current.match(/\[(.+)\]/)?.[1]
+          : undefined
+      for (const [name, options] of Object.entries(values)) {
+        const optionSet = new Set(options)
         const field = document.createElement("label")
         field.textContent = propertyNames[name] ? propertyNames[name] + " · " + name : name
         const pick = document.createElement("select")
@@ -222,7 +216,7 @@ export async function showJavaPicker(opts: PickerOptions) {
           ?.split(",")
           .find((pair) => pair.startsWith(name + "="))
           ?.split("=")[1]
-        if (prior && options.has(prior)) props[name] = pick.value = prior
+        if (prior && optionSet.has(prior)) props[name] = pick.value = prior
         pick.onchange = () => {
           if (pick.value) props[name] = pick.value
           else delete props[name]
@@ -245,7 +239,7 @@ export async function showJavaPicker(opts: PickerOptions) {
       img.alt = ""
       img.src = opts.thumbnail(sampleModel(item))
       const name = document.createElement("span")
-      name.textContent = short(item.name)
+      name.textContent = shortBlockId(item.name)
       button.append(img, name)
       button.onclick = () => {
         message("")
@@ -305,7 +299,7 @@ export async function showJavaPicker(opts: PickerOptions) {
           "<span>" +
             esc(r.name) +
             "<small>" +
-            esc(r.block ? short(r.block) : "未绑定") +
+            esc(r.block ? shortBlockId(r.block) : "未绑定") +
             "</small></span><small>" +
             r.count.toLocaleString() +
             " 格</small>",
@@ -325,7 +319,7 @@ export async function showJavaPicker(opts: PickerOptions) {
   }
   function updateRow() {
     const id = row?.block?.split("[")[0]
-    select(id ? opts.items.find((b) => short(b.id) === short(id)) : undefined)
+    select(id ? opts.items.find((b) => shortBlockId(b.id) === shortBlockId(id)) : undefined)
     results()
     if (row?.error) message(row.error, true)
     else message(row?.block ? "同一建筑文件的实例共用绑定" : "未绑定的格子在 Java 视图中留空")
@@ -341,9 +335,9 @@ export async function showJavaPicker(opts: PickerOptions) {
       row.block = block
       delete row.error
       list()
-      message(block ? "已绑定 · " + short(block) : "已解除绑定")
+      message(block ? "已绑定 · " + shortBlockId(block) : "已解除绑定")
     } catch (error) {
-      message(error instanceof Error ? error.message : String(error), true)
+      message(errorMessage(error), true)
     } finally {
       dialog.inert = false
       saving = false

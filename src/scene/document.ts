@@ -1,10 +1,12 @@
-import { pathPoints } from "../geometry/curves.ts"
+import { faceTriangles, pathPoints } from "../geometry/curves.ts"
 import { Line3, Triangle, Vector3 } from "three"
-import { IDENTITY, compose, dot, inverse, map3, type Pose } from "../geometry/math.ts"
+import { IDENTITY, compose, map3, toLocal, toWorld, type Pose } from "../geometry/math.ts"
 import type { Source, Options } from "./building.ts"
-import { boundsOf, type Bounds } from "../geometry/bounds.ts"
+import { boundsOf, localBounds, type Bounds } from "../geometry/bounds.ts"
 import { assemble, subtree, type Expansion } from "./assembly.ts"
 import type { Camera, Leaf, Part, Point } from "./types.ts"
+
+export { toLocal, toWorld }
 
 export interface Mark {
   material: string
@@ -35,14 +37,6 @@ export interface Entry {
   fill?: string
 }
 
-export function toWorld(pose: Pose, p: Point): Point {
-  return map3((i) => pose.origin[i] + dot(pose.basis[i], p))
-}
-export function toLocal(pose: Pose, p: Point): Point {
-  const basis = inverse(pose.basis),
-    q = map3((i) => p[i] - pose.origin[i])
-  return map3((i) => dot(basis[i], q))
-}
 export function indexParts(parts: Part[]) {
   const index = new Map<string, Entry>()
   function visit(part: Part, parent?: Entry) {
@@ -64,39 +58,14 @@ export function indexParts(parts: Part[]) {
   return index
 }
 
-// Normalize against the local envelope, before rotating and composing parent transforms.
-// An attached mark can live outside the part (e.g. a lantern hanging below an arch).
+// 归一化到局部包围盒（旋转与父级变换前）；附着笔触允许落在部件外部。
 export function envelope(p: Leaf): [Point, Point] {
-  switch (p.kind) {
-    case "box":
-      return [p.center, p.size]
-    case "ellipsoid":
-      return [p.center, map3((i) => p.radii[i] * 2)]
-    case "cylinder": {
-      const d = 2 * Math.max(p.radius, p.topRadius ?? 0)
-      return [p.center, [d, p.height, d]]
-    }
-    case "ring": {
-      const d = 2 * (p.radius + p.tube)
-      return [p.center, [d, 2 * p.tube, d]]
-    }
-    case "point":
-      return [p.center, map3(() => (p.radius || 0.5) * 2)]
-    case "line":
-    case "face": {
-      const lo = [Infinity, Infinity, Infinity],
-        hi = [-Infinity, -Infinity, -Infinity]
-      for (const q of p.points)
-        for (let i = 0; i < 3; i++) {
-          lo[i] = Math.min(lo[i], q[i])
-          hi[i] = Math.max(hi[i], q[i])
-        }
-      return [map3((i) => (lo[i] + hi[i]) / 2), map3((i) => Math.max(1, hi[i] - lo[i]))]
-    }
-  }
+  if (p.kind === "point" && !p.radius) return [p.center, [1, 1, 1]]
+  const [lo, hi] = localBounds(p)
+  const minSize = p.kind === "line" || p.kind === "face" ? 1 : 0
+  return [map3((i) => (lo[i] + hi[i]) / 2), map3((i) => Math.max(minSize, hi[i] - lo[i]))]
 }
-// A normalized box cannot follow an interior control point. Bind a stroke to the nearest
-// segment or triangle at paint time, then interpolate the same vertices after each drag.
+// 仅靠包围盒归一化无法随内部控制点变形，落笔时绑定最近线段或三角形并记录权重。
 function bindVertices(p: Extract<Leaf, { kind: "line" | "face" }>, local: Point): Mark["binding"] {
   const pts = (p.kind === "line" ? pathPoints(p) : p.points).map((v) => new Vector3(...v))
   const q = new Vector3(...local)
@@ -116,7 +85,7 @@ function bindVertices(p: Extract<Leaf, { kind: "line" | "face" }>, local: Point)
       candidate([i - 1, i], [1 - t, t], line.at(t, new Vector3()))
     }
   } else {
-    for (const v of p.triangles ?? pts.slice(2).map((_, i) => [0, i + 1, i + 2])) {
+    for (const v of faceTriangles(p)) {
       const face = new Triangle(pts[v[0]], pts[v[1]], pts[v[2]])
       const closest = face.closestPointToPoint(q, new Vector3())
       const weights = face.getBarycoord(closest, new Vector3())

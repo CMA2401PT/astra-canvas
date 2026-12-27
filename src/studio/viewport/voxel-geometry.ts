@@ -1,3 +1,4 @@
+import { cornerAO } from "../../geometry/math.ts"
 import { patterns, noise, pixel, strength } from "./patterns.ts"
 import * as T from "three"
 import type { Material, Palette, Point, Voxels } from "../../scene/types.ts"
@@ -190,10 +191,7 @@ function occlusion(at: ReturnType<typeof neighbours>, p: number[], side: Side) {
     right = occupied(1, 0),
     bottom = occupied(0, -1),
     top = occupied(0, 1)
-  return corners.map(([a, b]) => {
-    const sides = (a ? right : left) + (b ? top : bottom)
-    return sides === 2 ? 0.44 : 1 - 0.23 * sides - 0.13 * occupied(2 * a - 1, 2 * b - 1)
-  })
+  return corners.map(([a, b]) => cornerAO(a ? right : left, b ? top : bottom, occupied(2 * a - 1, 2 * b - 1)))
 }
 
 const stem = new T.Color("#477333"),

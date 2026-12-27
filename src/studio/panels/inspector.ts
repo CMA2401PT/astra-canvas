@@ -2,7 +2,7 @@ import { pixel, strength } from "../viewport/patterns.ts"
 import type { Camera, Material, Part, Point, Project, Shape, Transform } from "../../scene/types.ts"
 import { type Entry, type Mark } from "../../scene/document.ts"
 import { icon, symbols, escapeText as esc, type SymbolName } from "../symbols.ts"
-import { round } from "../viewport/stage.ts"
+import { round } from "../viewport/camera.ts"
 
 export const kinds = {
   group: "组",
@@ -14,6 +14,7 @@ export const kinds = {
   face: "面",
   point: "点",
 }
+
 export function insertPart(kind: keyof typeof kinds, camera: Camera): Part {
   const center: Point = [0, 0, 0]
   const shapes: Record<Shape["kind"], Shape> = {
@@ -50,34 +51,46 @@ export function insertPart(kind: keyof typeof kinds, camera: Camera): Part {
   }
 }
 
-export function button(name: SymbolName, label: string, title: string, action: string, on = false) {
+export function button(
+  name: SymbolName,
+  label: string,
+  title: string,
+  action: string,
+  opts: boolean | { active?: boolean; className?: string } = false,
+) {
+  const active = typeof opts === "boolean" ? opts : Boolean(opts.active)
+  const classes = [typeof opts === "object" ? opts.className : "", active ? "on" : ""].filter(Boolean).join(" ")
   return (
     '<button data-action="' +
     esc(action) +
     '" title="' +
     esc(title) +
     '" class="' +
-    (on ? "on" : "") +
+    esc(classes) +
     '">' +
     icon(symbols[name]) +
     label +
     "</button>"
   )
 }
+
 export type Tool = "select" | "pointTool" | "brush" | "erase" | "pick"
+
 interface Controls {
   action(name: string): void
   change(prop: string, value: unknown): void
 }
+
 function bind(root: HTMLElement, events: Controls) {
   const filter = root.querySelector<HTMLInputElement>(".material-search")
-  if (filter)
+  if (filter) {
     filter.oninput = () => {
       const term = filter.value.trim().toLowerCase()
       root
         .querySelectorAll<HTMLButtonElement>(".palette button")
         .forEach((el) => (el.hidden = !el.title.toLowerCase().includes(term)))
     }
+  }
   root
     .querySelectorAll<HTMLButtonElement>("[data-action]")
     .forEach((el) => (el.onclick = () => events.action(el.dataset.action!)))
@@ -100,11 +113,13 @@ function bind(root: HTMLElement, events: Controls) {
     }
   })
 }
+
 function row(label: string, content: string, css = "") {
   return (
     '<div class="attr ' + css + '"><span title="' + esc(label) + '">' + esc(label) + "</span>" + content + "</div>"
   )
 }
+
 function num(key: string, value: number, min?: number, max?: number) {
   return (
     '<input required type="number" step="any" data-key="' +
@@ -117,6 +132,7 @@ function num(key: string, value: number, min?: number, max?: number) {
     ">"
   )
 }
+
 function vector(label: string, key: string, p: Point, selected = false, min?: number) {
   return row(
     label,
@@ -124,6 +140,7 @@ function vector(label: string, key: string, p: Point, selected = false, min?: nu
     "vector" + (selected ? " chosen" : ""),
   )
 }
+
 function select(key: string, options: Record<string, string>, value: string, css = "") {
   return (
     '<select class="' +
@@ -140,14 +157,17 @@ function select(key: string, options: Record<string, string>, value: string, css
     "</select>"
   )
 }
+
 function heading(name: SymbolName, title: string, extra = "") {
   return (
     '<div class="subhead">' + icon(symbols[name], 15) + title + '<span class="spacer"></span>' + extra + "</div>"
   )
 }
+
 function block(content: string) {
   return '<div class="block">' + content + "</div>"
 }
+
 function note(content: string) {
   return '<p class="fine">' + content + "</p>"
 }
@@ -173,15 +193,16 @@ export function cameraPanel(root: HTMLElement, events: Controls, c: Camera, remo
           .map((v, i) => row(["左侧", "顶部", "宽度", "高度"][i], num("rect." + i, 100 * v, i < 2 ? 0 : 1, 100)))
           .join("") +
         note("拖动视口左上角的名称移动相机画框，拖动右下角调整尺寸。") +
-        button("grid", "平铺所有相机", "重新排列视口", "layout").replace('class=""', 'class="linebutton"'),
+        button("grid", "平铺所有相机", "重新排列视口", "layout", { className: "linebutton" }),
     )
   bind(root, events)
 }
 
 function geometry(p: Part, selected: number) {
   let html = ""
-  if (p.kind === "group") html = note(p.children.length + " 个直接子部件 · 未单独指定填充的子部件会继承本组设置。")
-  else if ("points" in p) {
+  if (p.kind === "group") {
+    html = note(p.children.length + " 个直接子部件 · 未单独指定填充的子部件会继承本组设置。")
+  } else if ("points" in p) {
     if (p.kind === "face" && p.points.length > 96)
       return block(
         heading("box", p.solid ? "闭合实体" : "三角网面") +
@@ -218,6 +239,7 @@ function geometry(p: Part, selected: number) {
   }
   return block(heading("box", "几何形状") + html)
 }
+
 function transform(t: Transform = {}) {
   const s = t.scale ?? 1
   return block(
@@ -227,6 +249,7 @@ function transform(t: Transform = {}) {
       vector("缩放", "scale", typeof s === "number" ? [s, s, s] : s),
   )
 }
+
 const thumbnails = new Map<string, string>()
 function swatch(m: Material) {
   const amount = Math.round(strength(m) * 7) / 7
@@ -247,6 +270,7 @@ function swatch(m: Material) {
   }
   return thumbnails.get(key)!
 }
+
 function library(project: Project, selected: string, brush = false) {
   const style = project.palette[selected]
   const list = Object.entries(project.palette)
@@ -283,29 +307,35 @@ function library(project: Project, selected: string, brush = false) {
   )
 }
 
-export function partPanel(
-  root: HTMLElement,
-  events: Controls,
-  project: Project,
-  entry: Entry,
-  selected: number,
-  generator?: string,
-  dimensions?: Point,
-  owner?: string,
-  allowTrial = false,
-) {
+export interface PartPanelOptions {
+  project: Project
+  entry: Entry
+  selectedPoint: number
+  buildingName?: string
+  dimensions?: Point
+  owner?: string
+  sourcePath?: string
+  allowTrial?: boolean
+}
+
+export function partPanel(root: HTMLElement, events: Controls, opts: PartPanelOptions) {
+  const { entry, selectedPoint, buildingName, dimensions, owner, sourcePath, allowTrial = false } = opts
   const { part: p, fill } = entry
-  // The selected building's private definitions appear before shared assets.
-  const local = (key: string) => owner && key.startsWith(owner + "::")
+  // 当前建筑的私有素材优先排在共享素材之前。
+  const local = (key: string) => Boolean(owner && key.startsWith(owner + "::"))
   function visible<M>(all: Record<string, M>) {
     return Object.fromEntries(
       Object.entries(all)
         .filter(([k]) => !k.includes("::") || local(k) || k === fill)
-        .sort(([a], [b]) => Number(!!local(b)) - Number(!!local(a))),
+        .sort(([a], [b]) => Number(local(b)) - Number(local(a))),
     ) as Record<string, M>
   }
-  const fn = fill ? project.fills[fill] : undefined
-  project = { ...project, palette: visible(project.palette), fills: visible(project.fills) }
+  const fn = fill ? opts.project.fills[fill] : undefined
+  const project: Project = {
+    ...opts.project,
+    palette: visible(opts.project.palette),
+    fills: visible(opts.project.fills),
+  }
   const params = { ...fn?.params }
   function inherit(e: Entry) {
     if (e.parent) inherit(e.parent)
@@ -320,6 +350,15 @@ export function partPanel(
   let sampling = p.sampling
   for (let e = entry.parent; e && sampling == null; e = e.parent) sampling = e.part.sampling
   const key = fill ?? "-"
+  const sourceLink = sourcePath
+    ? '<button class="source-link" data-action="open-source:' +
+      esc(sourcePath) +
+      '" title="查看建筑源文件">' +
+      icon(symbols.code, 14) +
+      "<span>" +
+      esc(sourcePath) +
+      "</span></button>"
+    : ""
   root.innerHTML =
     block(
       '<div class="item"><span class="kind">' +
@@ -327,7 +366,7 @@ export function partPanel(
         "</span>" +
         esc(p.name ?? p.id) +
         "<small>" +
-        (generator ? "建筑" : kinds[p.kind]) +
+        (buildingName ? "建筑" : kinds[p.kind]) +
         "</small></div>" +
         '<span class="ident">' +
         esc(p.id) +
@@ -340,16 +379,16 @@ export function partPanel(
             button("go", "上一级", entry.parent.part.name ?? entry.parent.part.id, "parent") +
             button("focus", "聚焦", "对准本部件", "focus") +
             "</div>"
-          : ""),
+          : "") +
+        sourceLink,
     ) +
-    (p.kind === "group" && generator
+    (p.kind === "group" && buildingName
       ? block(
-          heading("spark", "生成参数", "<small>" + esc(generator) + "</small>") +
+          heading("spark", "生成参数", "<small>" + esc(buildingName) + "</small>") +
             (allowTrial && entry.parent
-              ? button("view", "单独试验", "用默认参数打开子树，试验不写回原稿", "inspect-branch").replace(
-                  'class=""',
-                  'class="linebutton trial"',
-                )
+              ? button("view", "单独试验", "用默认参数打开子树，试验不写回原稿", "inspect-branch", {
+                  className: "linebutton trial",
+                })
               : "") +
             row("种子", num("seed", p.seed ?? 1) + button("reset", "", "换一组种子", "reseed")) +
             Object.entries(p.controls ?? {})
@@ -373,7 +412,7 @@ export function partPanel(
         ) +
         (typeof sampling === "number" ? row("占比", num("fraction", sampling, 0, 1)) : ""),
     ) +
-    geometry(p, selected) +
+    geometry(p, selectedPoint) +
     transform(p.transform) +
     library(project, key)
   bind(root, events)

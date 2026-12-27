@@ -1,6 +1,7 @@
-import { open, readdir, stat } from "node:fs/promises"
+import { open, readdir } from "node:fs/promises"
 import { homedir } from "node:os"
 import { basename, dirname, join, relative, resolve } from "node:path"
+import { isDirectory, isFile } from "./fs.ts"
 import { app, buildings, inside, modulePath, shared, type Workspace } from "./paths.ts"
 
 export type ProjectGroup = "project" | "child" | "library" | "recent"
@@ -36,7 +37,7 @@ async function scan(rows: Map<string, ProjectGroup>, folder: string, group: Proj
 
 /** The CLI and picker traverse the same directories and never execute a work just to find it. */
 export async function listBuildings(root: string, library?: string, search?: string) {
-  if (!(await stat(root).catch(() => undefined))?.isDirectory()) throw Error("找不到建筑目录 " + root)
+  if (!(await isDirectory(root))) throw Error("找不到建筑目录 " + root)
   const rows = new Map<string, ProjectGroup>()
   await scan(rows, root, "project")
   const entries = [...rows.keys()].map((entry) => {
@@ -68,13 +69,7 @@ export async function projectList(layout: Workspace, sources: string[], opened: 
     )
       continue
     const root = join(app, dir.name)
-    if (
-      await stat(join(root, "scene.ts")).then(
-        (s) => s.isFile(),
-        () => false,
-      )
-    )
-      await scan(rows, root, "project")
+    if (await isFile(join(root, "scene.ts"))) await scan(rows, root, "project")
   }
   if (
     basename(layout.entry) === "scene.ts" &&
@@ -116,12 +111,6 @@ export async function projectEntry(input: unknown, layout: Workspace) {
       ? resolve(homedir(), path.slice(2))
       : resolve(path.startsWith("./") || path.startsWith("../") ? layout.root : app, path)
   const entry = file.endsWith(".ts") ? file : join(file, "scene.ts")
-  if (
-    !(await stat(entry).then(
-      (s) => s.isFile(),
-      () => false,
-    ))
-  )
-    throw Error("找不到建筑入口 " + entry)
+  if (!(await isFile(entry))) throw Error("找不到建筑入口 " + entry)
   return entry
 }

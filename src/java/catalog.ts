@@ -1,421 +1,11 @@
+import { shortBlockId, srgbToLinear } from "./color.ts"
+import { BLOCK_LABELS } from "./labels.ts"
 import type { JavaPack, JavaBlock } from "./models.ts"
 
 export type JavaItem = JavaBlock & { name: string; shape: string }
 
-// Compose names from recurring materials and shapes. Use an entire ID as the
-// fallback, so a new family can still be found and copied without mangling it.
-const labels: Record<string, string> = {
-  air: "空气",
-  white: "白色",
-  light_blue: "淡蓝色",
-  light_gray: "淡灰色",
-  gray: "灰色",
-  black: "黑色",
-  cyan: "青色",
-  blue: "蓝色",
-  green: "绿色",
-  lime: "黄绿色",
-  magenta: "品红色",
-  purple: "紫色",
-  pink: "粉色",
-  red: "红色",
-  orange: "橙色",
-  brown: "棕色",
-  yellow: "黄色",
-  oak: "橡木",
-  spruce: "云杉",
-  birch: "白桦",
-  jungle: "丛林",
-  acacia: "金合欢",
-  dark_oak: "深色橡木",
-  pale_oak: "苍白橡木",
-  mangrove: "红树",
-  cherry: "樱花",
-  poplar: "杨木",
-  bamboo: "竹",
-  crimson: "绯红",
-  warped: "诡异",
-  wood: "木",
-  planks: "木板",
-  log: "原木",
-  wooden: "木制",
-  stripped: "去皮",
-  stem: "菌柄",
-  hyphae: "菌核",
-  leaves: "树叶",
-  sapling: "树苗",
-  roots: "根",
-  azalea: "杜鹃",
-  flowering: "盛开",
-  mosaic: "马赛克",
-  iron: "铁",
-  gold: "金",
-  diamond: "钻石",
-  emerald: "绿宝石",
-  lapis: "青金石",
-  netherite: "下界合金",
-  copper: "铜",
-  quartz: "石英",
-  coal: "煤炭",
-  raw: "粗",
-  cobbled: "圆",
-  cobblestone: "圆石",
-  stone: "石头",
-  stone_brick: "石砖",
-  stone_bricks: "石砖",
-  blackstone: "黑石",
-  deepslate: "深板岩",
-  basalt: "玄武岩",
-  obsidian: "黑曜石",
-  crying: "哭泣",
-  andesite: "安山岩",
-  diorite: "闪长岩",
-  granite: "花岗岩",
-  sandstone: "砂岩",
-  sand: "沙子",
-  nether: "下界",
-  end: "末地",
-  prismarine: "海晶石",
-  purpur: "紫珀",
-  amethyst: "紫水晶",
-  tuff: "凝灰岩",
-  calcite: "方解石",
-  cinnabar: "朱砂",
-  sulfur: "硫磺",
-  mud: "泥",
-  packed: "压实",
-  dirt: "泥土",
-  grass_block: "草方块",
-  moss: "苔藓",
-  mossy: "苔",
-  soil: "土壤",
-  gravel: "沙砾",
-  clay: "黏土",
-  snow: "雪",
-  ice: "冰",
-  water: "水",
-  lava: "熔岩",
-  magma: "岩浆",
-  bedrock: "基岩",
-  soul: "灵魂",
-  flame: "火焰",
-  fire: "火",
-  grass: "草",
-  short_grass: "矮草",
-  tall_grass: "高草丛",
-  fern: "蕨",
-  vine: "藤蔓",
-  vines: "藤蔓",
-  lily_pad: "睡莲",
-  kelp: "海带",
-  cactus: "仙人掌",
-  hay_block: "干草块",
-  bush: "灌木",
-  polished: "磨制",
-  smooth: "平滑",
-  chiseled: "雕纹",
-  cracked: "裂纹",
-  cut: "切制",
-  oxidized: "氧化",
-  exposed: "斑驳",
-  weathered: "锈蚀",
-  waxed: "涂蜡",
-  dark: "暗",
-  bricks: "砖块",
-  brick: "砖",
-  dripstone: "滴水石",
-  pillar: "柱",
-  tiles: "瓦",
-  tile: "瓦",
-  block: "块",
-  ore: "矿石",
-  glass: "玻璃",
-  stained_glass: "染色玻璃",
-  tinted_glass: "遮光玻璃",
-  pane: "板",
-  iron_bars: "铁栏杆",
-  bars: "栏杆",
-  fence: "栅栏",
-  gate: "门",
-  wall: "墙",
-  slab: "台阶",
-  stairs: "楼梯",
-  door: "门",
-  trapdoor: "活板门",
-  button: "按钮",
-  pressure_plate: "压力板",
-  chain: "链",
-  grate: "格栅",
-  bulb: "灯",
-  rod: "棒",
-  concrete: "混凝土",
-  powder: "粉末",
-  terracotta: "陶瓦",
-  glazed: "带釉",
-  wool: "羊毛",
-  carpet: "地毯",
-  banner: "旗帜",
-  bed: "床",
-  hanging: "悬挂",
-  sign: "告示牌",
-  shelf: "置物架",
-  shulker_box: "潜影盒",
-  chest: "箱子",
-  torch: "火把",
-  lantern: "灯笼",
-  lamp: "灯",
-  campfire: "营火",
-  sea_lantern: "海晶灯",
-  glowstone: "荧石",
-  shroomlight: "菌光体",
-  candle: "蜡烛",
-  cake: "蛋糕",
-  rail: "铁轨",
-  redstone: "红石",
-  bookshelf: "书架",
-  ladder: "梯子",
-  barrel: "木桶",
-  furnace: "熔炉",
-  head: "头颅",
-  skull: "头骨",
-  dandelion: "蒲公英",
-  poppy: "虞美人",
-  blue_orchid: "兰花",
-  allium: "绒球葱",
-  azure_bluet: "蓝花美耳草",
-  tulip: "郁金香",
-  oxeye_daisy: "滨菊",
-  cornflower: "矢车菊",
-  lily_of_the_valley: "铃兰",
-  sunflower: "向日葵",
-  wither_rose: "凋零玫瑰",
-  rose_bush: "玫瑰丛",
-  peony: "牡丹",
-  lilac: "丁香",
-  pink_petals: "粉红色花簇",
-  potted: "盆栽",
-  flower_pot: "花盆",
-  flower: "花",
-  mushroom: "蘑菇",
-  coral: "珊瑚",
-  fan: "扇",
-  dead: "失活",
-  horn: "鹿角",
-  tube: "管",
-  bubble: "气泡",
-  brain: "脑纹",
-  pumpkin: "南瓜",
-  melon: "西瓜",
-  jack_o_lantern: "南瓜灯",
-  wheat: "小麦",
-  farmland: "耕地",
-  // Stone, copper, caves and geology.
-  amethyst_cluster: "紫水晶簇",
-  ancient_debris: "远古残骸",
-  bone_block: "骨块",
-  budding_amethyst: "紫水晶母岩",
-  cobbled_deepslate: "深板岩圆石",
-  coarse_dirt: "砂土",
-  copper_golem_statue: "铜傀儡像",
-  copper_bulb: "铜灯",
-  copper_grate: "铜格栅",
-  dirt_path: "土径",
-  end_stone: "末地石",
-  frosted_ice: "霜冰",
-  gilded_blackstone: "镶金黑石",
-  heavy_core: "沉重核心",
-  honey_block: "蜂蜜块",
-  honeycomb_block: "蜜脾块",
-  infested: "虫蚀",
-  large_amethyst_bud: "大型紫晶芽",
-  lightning_rod: "避雷针",
-  lodestone: "磁石",
-  medium_amethyst_bud: "中型紫晶芽",
-  muddy_mangrove_roots: "沾泥的红树根",
-  mycelium: "菌丝",
-  netherrack: "下界岩",
-  nylium: "菌岩",
-  packed_ice: "浮冰",
-  packed_mud: "泥坯",
-  pale: "苍白",
-  petrified_oak_slab: "石化橡木台阶",
-  podzol: "灰化土",
-  pointed_dripstone: "滴水石锥",
-  potent_sulfur: "强效硫磺",
-  powder_snow: "细雪",
-  red_nether_brick: "红色下界砖",
-  red_nether_bricks: "红色下界砖块",
-  red_sand: "红沙",
-  red_sandstone: "红砂岩",
-  reinforced_deepslate: "强化深板岩",
-  resin: "树脂",
-  resin_clump: "树脂团",
-  rooted_dirt: "缠根泥土",
-  slime_block: "黏液块",
-  small_amethyst_bud: "小型紫晶芽",
-  smooth_stone: "平滑石头",
-  soul_sand: "灵魂沙",
-  soul_soil: "灵魂土",
-  sponge: "海绵",
-  sulfur_spike: "硫磺锥",
-  suspicious: "可疑的",
-  wet_sponge: "湿海绵",
-  // Plants, decorations and creatures.
-  attached_melon_stem: "结果的西瓜茎",
-  attached_pumpkin_stem: "结果的南瓜茎",
-  bee_nest: "蜂巢",
-  beehive: "蜂箱",
-  beetroots: "甜菜根",
-  big_dripleaf_stem: "大型垂滴叶茎",
-  big_dripleaf: "大型垂滴叶",
-  bubble_column: "气泡柱",
-  carrots: "胡萝卜",
-  carved_pumpkin: "雕刻南瓜",
-  cave_vines: "洞穴藤蔓末端",
-  cave_vines_plant: "洞穴藤蔓",
-  chorus_flower: "紫颂花",
-  chorus_plant: "紫颂植株",
-  closed_eyeblossom: "闭合的眼眸花",
-  cobweb: "蜘蛛网",
-  cocoa: "可可果",
-  creaking_heart: "嘎枝之心",
-  creeper: "苦力怕",
-  dead_bush: "枯萎的灌木",
-  dragon: "龙",
-  dragon_egg: "龙蛋",
-  dried_ghast: "干涸的恶魂",
-  dried_kelp_block: "干海带块",
-  egg: "蛋",
-  firefly_bush: "萤火虫灌木丛",
-  frogspawn: "青蛙卵",
-  fungus: "菌",
-  glow_lichen: "发光地衣",
-  golden_dandelion: "金蒲公英",
-  kelp_plant: "海带植株",
-  large_fern: "大型蕨",
-  leaf_litter: "落叶",
-  mangrove_propagule: "红树胎生苗",
-  melon_stem: "西瓜茎",
-  nether_sprouts: "下界苗",
-  nether_wart: "下界疣",
-  nether_wart_block: "下界疣块",
-  ochre_froglight: "赭黄蛙明灯",
-  open_eyeblossom: "绽放的眼眸花",
-  pale_hanging_moss: "苍白垂须",
-  pearlescent_froglight: "珠光蛙明灯",
-  piglin: "猪灵",
-  pitcher_crop: "瓶子草植株",
-  pitcher_plant: "瓶子草",
-  player: "玩家",
-  potatoes: "马铃薯",
-  pumpkin_stem: "南瓜茎",
-  red_shrub: "红色灌木",
-  sea_pickle: "海泡菜",
-  seagrass: "海草",
-  shelf_mushroom: "层孔菌",
-  short_dry_grass: "矮枯草",
-  skeleton: "骷髅",
-  small_dripleaf: "小型垂滴叶",
-  sniffer_egg: "嗅探兽蛋",
-  spore_blossom: "孢子花",
-  straw_bed: "稻草床",
-  sugar_cane: "甘蔗",
-  sweet_berry_bush: "甜浆果丛",
-  tall_dry_grass: "高枯草丛",
-  tall_seagrass: "高海草",
-  torchflower: "火把花",
-  torchflower_crop: "火把花植株",
-  turtle_egg: "海龟蛋",
-  twisting_vines: "缠怨藤末端",
-  twisting_vines_plant: "缠怨藤",
-  verdant_froglight: "青翠蛙明灯",
-  warped_wart_block: "诡异疣块",
-  weeping_vines: "垂泪藤末端",
-  weeping_vines_plant: "垂泪藤",
-  wildflowers: "野花",
-  wither_skeleton: "凋灵骷髅",
-  zombie: "僵尸",
-  // Machinery, workstations, redstone and technical blocks.
-  activator_rail: "激活铁轨",
-  anvil: "铁砧",
-  beacon: "信标",
-  bell: "钟",
-  blast_furnace: "高炉",
-  brewing_stand: "酿造台",
-  calibrated_sculk_sensor: "校频幽匿感测体",
-  cartography_table: "制图台",
-  cauldron: "炼药锅",
-  chain_command_block: "连锁型命令方块",
-  chipped_anvil: "开裂的铁砧",
-  command_block: "命令方块",
-  comparator: "红石比较器",
-  composter: "堆肥桶",
-  conduit: "潮涌核心",
-  crafter: "合成器",
-  crafting_table: "工作台",
-  damaged_anvil: "损坏的铁砧",
-  daylight_detector: "阳光探测器",
-  decorated_pot: "饰纹陶罐",
-  detector_rail: "探测铁轨",
-  dispenser: "发射器",
-  dropper: "投掷器",
-  enchanting_table: "附魔台",
-  end_gateway: "末地折跃门",
-  end_portal: "末地传送门",
-  end_portal_frame: "末地传送门框架",
-  ender_chest: "末影箱",
-  fletching_table: "制箭台",
-  grindstone: "砂轮",
-  heavy_weighted_pressure_plate: "重质测重压力板",
-  hopper: "漏斗",
-  jigsaw: "拼图方块",
-  jukebox: "唱片机",
-  lectern: "讲台",
-  lever: "拉杆",
-  light_weighted_pressure_plate: "轻质测重压力板",
-  loom: "织布机",
-  nether_portal: "下界传送门",
-  note_block: "音符盒",
-  observer: "侦测器",
-  piston: "活塞",
-  piston_head: "活塞头",
-  powered_rail: "动力铁轨",
-  redstone_wire: "红石线",
-  repeater: "红石中继器",
-  repeating_command_block: "循环型命令方块",
-  respawn_anchor: "重生锚",
-  scaffolding: "脚手架",
-  sculk: "幽匿块",
-  sculk_catalyst: "幽匿催发体",
-  sculk_sensor: "幽匿感测体",
-  sculk_shrieker: "幽匿尖啸体",
-  sculk_vein: "幽匿脉络",
-  smithing_table: "锻造台",
-  smoker: "烟熏炉",
-  spawner: "刷怪笼",
-  sticky_piston: "黏性活塞",
-  stonecutter: "切石机",
-  structure_block: "结构方块",
-  target: "标靶",
-  test_block: "测试方块",
-  test_instance_block: "测试实例方块",
-  tnt: "炸药",
-  trapped_chest: "陷阱箱",
-  trial_spawner: "试炼刷怪笼",
-  tripwire: "绊线",
-  tripwire_hook: "绊线钩",
-  vault: "宝库",
-  wall_sign: "墙上告示牌",
-  wall_hanging_sign: "墙上悬挂式告示牌",
-  wall_banner: "墙上旗帜",
-  wall_torch: "墙上火把",
-  wall_head: "墙上头颅",
-  wall_skull: "墙上头颅",
-  wall_fan: "墙扇",
-}
-
-function name(id: string): string {
-  if (Object.hasOwn(labels, id)) return labels[id]
+function labelOf(id: string): string {
+  if (Object.hasOwn(BLOCK_LABELS, id)) return BLOCK_LABELS[id]
   const words = id.split("_")
   const woodProduct =
     /^(spruce|birch|jungle|acacia|mangrove|cherry)_(stairs|slab|door|trapdoor|button|pressure_plate|fence|shelf|sign|hanging_sign|wall_sign|wall_hanging_sign)/.test(
@@ -424,16 +14,16 @@ function name(id: string): string {
   const parts: string[] = []
   for (let i = 0; i < words.length; ) {
     let end = words.length
-    while (end > i + 1 && !Object.hasOwn(labels, words.slice(i, end).join("_"))) end--
+    while (end > i + 1 && !Object.hasOwn(BLOCK_LABELS, words.slice(i, end).join("_"))) end--
     const key = words.slice(i, end).join("_")
-    if (!Object.hasOwn(labels, key)) return id
-    parts.push(labels[key] + (!i && woodProduct ? "木" : ""))
+    if (!Object.hasOwn(BLOCK_LABELS, key)) return id
+    parts.push(BLOCK_LABELS[key] + (!i && woodProduct ? "木" : ""))
     i = end
   }
   return parts.join("").replace("木木", "木")
 }
 
-function shape(id: string, kind: number) {
+function shapeOf(id: string, kind: number): string {
   if (id.endsWith("_fence")) return "fence"
   if (id.endsWith("_pane") || id.endsWith("_bars")) return "pane"
   if (id.endsWith("_wall")) return "wall"
@@ -453,20 +43,18 @@ function shape(id: string, kind: number) {
     return "flower"
   return kind === 1 || kind === 3 ? "cube" : "other"
 }
+
 export function catalog(pack: JavaPack): JavaItem[] {
   return pack.blocks.map((b) => {
-    const id = b.id.slice("minecraft:".length)
-    return { ...b, name: name(id), shape: shape(id, pack.models.headers[b.model * 4]) }
+    const id = shortBlockId(b.id)
+    return { ...b, name: labelOf(id), shape: shapeOf(id, pack.models.headers[b.model * 4]) }
   })
 }
 
-// OKLab puts the comparison on roughly perceptual lightness and chroma axes.
-function lab(hex: string) {
+// OKLab 色彩空间更贴近人眼对明度与色差的感知。
+function toOklab(hex: string): [number, number, number] {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) throw Error("颜色需为 #rrggbb")
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255
-    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-  })
+  const [r, g, b] = [1, 3, 5].map((i) => srgbToLinear(parseInt(hex.slice(i, i + 2), 16) / 255))
   const l = Math.cbrt(0.41222147 * r + 0.53633254 * g + 0.05144599 * b),
     m = Math.cbrt(0.2119035 * r + 0.68069955 * g + 0.10739696 * b),
     s = Math.cbrt(0.08830246 * r + 0.28171884 * g + 0.6299787 * b)
@@ -476,6 +64,7 @@ function lab(hex: string) {
     0.02590404 * l + 0.78277177 * m - 0.80867577 * s,
   ]
 }
+
 const aliases: Record<string, string> = {
   cube: "方块 实心块 立方体",
   slab: "半砖 半块 半方块 台阶",
@@ -491,21 +80,18 @@ const aliases: Record<string, string> = {
   door: "门",
 }
 const technical = /command_block$|^test_|^structure_|^jigsaw$|^infested_|^suspicious_|spawner$|^piston_head$/
+
 export function searchBlocks(
   items: JavaItem[],
   opts: { query?: string; shape?: string; color?: string; preferShape?: string } = {},
 ): JavaItem[] {
-  const q =
-    opts.query
-      ?.trim()
-      .toLowerCase()
-      .replace(/^minecraft:/, "") ?? ""
+  const q = shortBlockId(opts.query?.trim().toLowerCase() ?? "")
   const query = q.split(/\s+/)
-  const target = opts.color ? lab(opts.color) : null
-  const scored = []
+  const target = opts.color ? toOklab(opts.color) : null
+  const scored: { item: JavaItem; rank: number }[] = []
   for (const item of items) {
     if (opts.shape && item.shape !== opts.shape) continue
-    const id = item.id.slice(10)
+    const id = shortBlockId(item.id)
     let relevance = technical.test(id) ? 2 : 0
     if (q) {
       const simple = item.name.replace("色染色", "色")
@@ -518,8 +104,8 @@ export function searchBlocks(
       if (q === id || q === item.name) relevance = -10
       else if (terms.includes(q)) relevance = -5
     }
-    const dist = target ? lab(item.color).reduce((d, k, i) => d + (target[i] - k) ** 2, 0) : 0
-    // A design fence may be a wooden railing or thin iron bars in Java.
+    const dist = target ? toOklab(item.color).reduce((d, k, i) => d + (target[i] - k) ** 2, 0) : 0
+    // 视觉护栏在 Java 中既可能是木栅栏，也可能是细铁栏杆。
     const preferred = item.shape === opts.preferShape || (opts.preferShape === "fence" && id.endsWith("_bars"))
     const rank = dist + relevance + (opts.preferShape && !preferred ? 4 : 0)
     scored.push({ item, rank })

@@ -1,6 +1,6 @@
 import type { Composition, Layer } from "../../scene/document.ts"
 import { sourceFile, type Units } from "../../workspace/sources.ts"
-import { JavaView, readJavaPack, readMappings } from "./view.ts"
+import { fetchBindings, JavaView, readJavaPack, saveBinding } from "./view.ts"
 import { showJavaPicker } from "./picker.ts"
 import { thumbnailer } from "./thumbnail.ts"
 
@@ -26,7 +26,7 @@ export class JavaStudio {
         this.resources = undefined
         throw e
       })),
-      readMappings(),
+      fetchBindings(),
     ])
     if (!active()) return
     this.signature = JSON.stringify(bindings)
@@ -36,7 +36,7 @@ export class JavaStudio {
   async changed() {
     if (!this.signature || document.querySelector("dialog[open]")) return false
     const signature = this.signature
-    const next = await readMappings()
+    const next = await fetchBindings()
     return signature === this.signature && signature !== JSON.stringify(next)
   }
   hit(id: string, material: string) {
@@ -65,7 +65,7 @@ export class JavaStudio {
       selectedKey,
       thumbnail: this.thumbnails.thumbnail,
       async bind(row, block) {
-        await readMappings({ file: row.file, key: row.key, block, previous: row.block, code })
+        await saveBinding({ file: row.file, key: row.key, block, previous: row.block, code })
         saved = true
       },
     })

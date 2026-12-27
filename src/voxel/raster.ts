@@ -3,10 +3,11 @@ import {
   map3,
   clamp01,
   compose,
-  dot,
   finite,
   IDENTITY,
   inverse,
+  mixHash,
+  mulMatrix,
   ORIGIN,
   projectedRadius,
   sub,
@@ -19,8 +20,6 @@ import type { Leaf, Part, Project, Sampling, Voxels } from "../scene/types.ts"
 export const MAX_CELLS = 9_000_000,
   MAX_TESTS = 100_000_000,
   MAX_LEAF_TESTS = 40_000_000
-
-const mul = (m: Matrix, p: Point): Point => [dot(m[0], p), dot(m[1], p), dot(m[2], p)]
 
 // 用格层裁剪线段和三角形，避免斜线、斜面遍历整个三维包围盒。
 function clip(poly: Point[], i: number, limit: number, sign: number): Point[] {
@@ -112,7 +111,7 @@ function candidates(
   visit: (cell: Point, active: Slice[]) => void,
 ): void {
   const layers = gs.map((shape) => {
-    const poly = shape.vertices.map((v) => add(pose.origin, mul(pose.basis, v)))
+    const poly = shape.vertices.map((v) => add(pose.origin, mulMatrix(pose.basis, v)))
     const pad = map3((i) => projectedRadius(pose.basis[i], shape.pad))
     const [lo, hi] = span(poly, 1, pad[1])
     let count = hi - lo + 1
@@ -145,13 +144,13 @@ function coverage(mask: number): number {
 function sampler(inv: Matrix, mode: Sampling) {
   const aligned = inv.every((row) => row.filter((n) => n !== 0).length === 1)
   const half = map3((i) => projectedRadius(inv[i], [0.5, 0.5, 0.5]))
-  const bias = mul(inv, [1.7e-9, 1.3e-9, 0.9e-9])
-  const samples = offsets.map((v) => add(mul(inv, v), bias))
+  const bias = mulMatrix(inv, [1.7e-9, 1.3e-9, 0.9e-9])
+  const samples = offsets.map((v) => add(mulMatrix(inv, v), bias))
   const octants: Point[] = []
   for (const x of [-0.25, 0.25])
     for (const y of [-0.25, 0.25])
       for (const z of [-0.25, 0.25]) {
-        octants.push(mul(inv, [x, y, z]))
+        octants.push(mulMatrix(inv, [x, y, z]))
       }
 
   // 轴对齐的体可直接判断相交。旋转、错切、胶囊及三棱柱用区间细分，
@@ -187,12 +186,6 @@ function key([x, y, z]: Point): Key {
     : x + "," + y + "," + z
 }
 
-function hash(n: number): number {
-  n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
-  n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
-  return (n ^ (n >>> 16)) >>> 0
-}
-
 interface Style {
   fill?: string
   seed?: number
@@ -218,8 +211,7 @@ export interface Report {
 type Write = (cell: Point, material: number) => void // -1 = erase
 type Consume = (plan: RasterPlan, render: (put: Write) => Report) => Report
 
-// Both the CLI and the worker use the same sampler. Its only output is the ordered
-// stream of occupied cells and erasures produced by one leaf.
+// 命令行和 Worker 共用同一采样器，输出单个叶节点的写入与擦除流。
 function sampleLeaf(
   plan: RasterPlan,
   fn: Project["fills"][string] | undefined,
@@ -239,16 +231,16 @@ function sampleLeaf(
         low[i] = Math.min(low[i], p[i] - g.pad[i])
         high[i] = Math.max(high[i], p[i] + g.pad[i])
       }
-  let salt = hash(seed)
+  let salt = mixHash(seed)
   const localId = seeded ? part.id.slice(part.id.lastIndexOf("/") + 1) : part.id
-  for (let i = 0; i < localId.length; i++) salt = hash(salt ^ localId.charCodeAt(i))
+  for (let i = 0; i < localId.length; i++) salt = mixHash(salt ^ localId.charCodeAt(i))
   let touched = false
   const cost = typeof sampling === "number" && sampling > 0 && !gs[0].thin ? 27 : 1
   candidates(gs, pose, budget / cost, (cell, active) => {
     budget -= cost * active.length
     if (budget < 0) overBudget()
     const world = add(cell, [0.5, 0.5, 0.5]),
-      local = mul(inv, sub(world, pose.origin))
+      local = mulMatrix(inv, sub(world, pose.origin))
     let mask = 0,
       distance = Infinity,
       along = 0
@@ -270,9 +262,9 @@ function sampleLeaf(
     touched = true
     if (!fn) return put(cell, fill)
     const uvw = map3((i) => (high[i] === low[i] ? 0.5 : clamp01((local[i] - low[i]) / (high[i] - low[i]))))
-    // A named building with an explicit seed can be moved or repeated without changing its pattern.
+    // 显式指定种子的建筑按局部格坐标取值，平移或复制时保留纹样。
     const xyz = seeded ? map3((i) => Math.floor(local[i] + 1e-9)) : cell
-    const base = hash(hash(hash(salt ^ xyz[0]) ^ xyz[1]) ^ xyz[2])
+    const base = mixHash(mixHash(mixHash(salt ^ xyz[0]) ^ xyz[1]) ^ xyz[2])
     const material = fn.apply({
       seed,
       part,
@@ -284,15 +276,14 @@ function sampleLeaf(
       along,
       coverage: ratio,
       world,
-      random: (s = 0) => hash(base ^ s) / 4294967296,
+      random: (s = 0) => mixHash(base ^ s) / 4294967296,
     })
     if (material !== undefined) put(cell, material)
   })
   return { tests: remaining - budget, touched }
 }
 
-// Inherited values are resolved before cache lookup. Even reused leaves account for
-// their original sample count, so a cache hit can never bypass the scene budget.
+// 缓存查询前先解析继承属性，命中缓存时仍扣除原采样预算。
 export function visitRaster(
   { scene, palette, fills }: Project,
   consume: Consume,

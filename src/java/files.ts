@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto"
-import { readFile, rename, writeFile, unlink } from "node:fs/promises"
+import { readFile, writeFile, unlink } from "node:fs/promises"
 import { basename, dirname, join } from "node:path"
+import { atomicWrite } from "../workspace/fs.ts"
 import type { LoadedDocument } from "../workspace/load.ts"
 import { address } from "../workspace/paths.ts"
 import { palette } from "../scene/builtins.ts"
@@ -66,8 +66,7 @@ export async function writeBinding(doc: LoadedDocument, change: Change) {
   const id = block === undefined ? undefined : resolveBlock(catalog((await javaResources()).pack), block).id
   const path = bindingPath(src)
   const lock = path + ".lock"
-  const tmp = path + "." + randomUUID() + ".tmp"
-  // A library can be shared by separate studio processes and command-line agents.
+  // 共享建筑库可能被多个工作台进程与命令行同时写入，用锁文件串行化更新。
   await writeFile(lock, String(process.pid), { flag: "wx" }).catch((e) => {
     if (e.code === "EEXIST") throw Error("其他窗口正在保存绑定，请重试。" + lock)
     throw e
@@ -77,11 +76,9 @@ export async function writeBinding(doc: LoadedDocument, change: Change) {
     if (data[key] !== previous) throw Error("此绑定已被修改。请重新打开绑定面板")
     if (id === undefined) delete data[key]
     else data[key] = id
-    await writeFile(tmp, JSON.stringify(data, null, 2) + "\n", { flag: "wx" })
-    await rename(tmp, path)
+    await atomicWrite(path, JSON.stringify(data, null, 2) + "\n")
     return { file, key, block: id, path }
   } finally {
-    await unlink(tmp).catch(() => {})
     await unlink(lock)
   }
 }

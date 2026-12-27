@@ -1,8 +1,8 @@
 # 在大场景里做局部修改
 
-打开[镜潮湾](../buildings/harbor/scene.ts)，把 `block-0-0/lot-0-0` 的 `floors` 设为 22。工作台会重新展开城市的建筑树，随后只采样参数、几何或位置发生变化的叶子。手修一格时，可以直接复用全部建筑的采样结果。
+AstraCanvas 在常驻 Worker 中维护两层增量缓存：**叶子稀疏写入流** 与 **32³ 空间块网格**（原理见[架构说明](architecture.md#5-双层增量缓存srcvoxelchunkstssrcstudioviewportpreviewts)）。修改单栋楼的参数或手修一格时，无需重建整座城市。
 
-在浏览器的体素视图更新后，打开开发者工具，在控制台执行 `JSON.parse(document.body.dataset.stats)` 查看最近一次计算。移动摄像机只触发绘制，统计仍对应上次体素更新。
+在[镜潮湾](../buildings/harbor/scene.ts)中将 `block-0-0/lot-0-0` 的 `floors` 改为 22 后，可在浏览器控制台执行 `JSON.parse(document.body.dataset.stats)` 查看本次增量统计（移动摄像机不触发体素更新）：
 
 | 字段 | 说明 |
 | --- | --- |

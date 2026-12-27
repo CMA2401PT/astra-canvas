@@ -1,8 +1,8 @@
 # 在形体上画方块
 
-画花圃时，圆柱决定花圃占地，填充函数决定每格放草、花还是留空。拖动圆柱、修改半径或调高花朵密度，都能用同一份 `scene.ts` 重新生成。
+几何形体决定“占地在哪里”，填充函数 `Fill.apply(sample)` 决定“每一格放什么材质或是否留空”。拖动形体、调整参数或修改密度，都会用同一份 `scene.ts` 重新光栅化。
 
-在仓库根目录试一下[山麓花园](../buildings/garden/scene.ts)。
+可以先用[山麓花园](../buildings/garden/scene.ts)体会一次查询：
 
 ```sh
 ./astra-canvas studio "@/garden" --web

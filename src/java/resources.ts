@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises"
 import { existsSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
+import { linearToSrgb, SRGB_TO_LINEAR_LUT, srgbToLinear } from "./color.ts"
 import { app } from "../workspace/paths.ts"
 import { decodeModels, modelFiles, type JavaBlock, type JavaModels, type JavaPack } from "./models.ts"
 
@@ -57,16 +58,9 @@ function stateKey(properties: string) {
   return properties.slice(1, -1).replaceAll('"', "").split(",").sort().join(",")
 }
 
-function linear(v: number) {
-  return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
-}
-const pixels = Float32Array.from({ length: 256 }, (_, i) => linear(i / 255))
-function srgb(v: number) {
-  return Math.round(255 * (v < 0.0031308 ? v * 12.92 : 1.055 * Math.min(1, v) ** (1 / 2.4) - 0.055))
-}
+const encodeByte = (v: number) => Math.round(255 * linearToSrgb(v))
 
-// Some R3 packs apply the generic green foliage tint to already colored leaves.
-// Restore these faces from the original pixels, for both rendering and search.
+// 部分 R3 资源包会给自带彩色的树叶叠加通用绿色滤镜，这里用原始像素还原。
 function intrinsicLeaves({ headers, fast, info, surfaces }: JavaModels, model: number) {
   if (headers[model * 4] !== 3) return
   const size = info.side ** 2 * 4
@@ -79,19 +73,18 @@ function intrinsicLeaves({ headers, fast, info, surfaces }: JavaModels, model: n
     const rgb = [0, 0, 0]
     for (let i = start; i < start + size; i += 4) {
       if (surfaces[i + 3] < 26) continue
-      for (let c = 0; c < 3; c++) rgb[c] += pixels[surfaces[i + c]]
+      for (let c = 0; c < 3; c++) rgb[c] += SRGB_TO_LINEAR_LUT[surfaces[i + c]]
       n++
     }
     if (!n) continue
     for (let c = 0; c < 3; c++) {
       fast[p + 8 + c] = 1
-      fast[p + 12 + c] = srgb(rgb[c] / n) / 255
+      fast[p + 12 + c] = encodeByte(rgb[c] / n) / 255
     }
   }
 }
 
-// Fast faces have baked sRGB swatches. For general meshes sample the texture
-// rectangle in linear light, ignoring transparent texels, applying biome tints.
+// 简化面已烘焙 sRGB 代表色；通用网格按线性光加权采样贴图区域并忽略透明像素。
 function swatch(models: JavaModels, model: number) {
   const { headers, fast, quads, refs, atlas, info } = models
   const { atlasWidth: w, atlasHeight: h } = info
@@ -104,7 +97,7 @@ function swatch(models: JavaModels, model: number) {
     if (!mesh) {
       if (face === 2) continue
       const p = offset * 4 + face * 16
-      for (let c = 0; c < 3; c++) rgb[c] += linear(fast[p + 12 + c])
+      for (let c = 0; c < 3; c++) rgb[c] += srgbToLinear(fast[p + 12 + c])
       weight++
       continue
     }
@@ -118,7 +111,7 @@ function swatch(models: JavaModels, model: number) {
         const p = (y * w + x) * 4
         const alpha = atlas[p + 3] / 255
         if (!alpha) continue
-        for (let c = 0; c < 3; c++) rgb[c] += pixels[atlas[p + c]] * quads[q + 20 + c] * alpha
+        for (let c = 0; c < 3; c++) rgb[c] += SRGB_TO_LINEAR_LUT[atlas[p + c]] * quads[q + 20 + c] * alpha
         weight += alpha
       }
   }
@@ -126,7 +119,7 @@ function swatch(models: JavaModels, model: number) {
     "#" +
     rgb
       .map((v) =>
-        srgb(v / (weight || 1))
+        encodeByte(v / (weight || 1))
           .toString(16)
           .padStart(2, "0"),
       )

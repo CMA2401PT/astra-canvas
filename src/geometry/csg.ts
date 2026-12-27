@@ -15,7 +15,7 @@ import {
   SUBTRACTION,
   type CSGOperation,
 } from "three-bvh-csg/src/index.js"
-import { compose, IDENTITY, point, positive } from "./math.ts"
+import { compose, IDENTITY, point, poseElements, positive } from "./math.ts"
 import { indexedSolid } from "./solid-mesh.ts"
 import type { MeshForm } from "./forms.ts"
 import type { Shape, Transform } from "../scene/types.ts"
@@ -52,11 +52,7 @@ function body(s: Operand): BufferGeometry {
 
 function brush(s: Operand) {
   const geo = body(s)
-  const {
-    basis: [a, b, c],
-    origin: [x, y, z],
-  } = compose(IDENTITY, s.transform ?? {})
-  const matrix = new Matrix4().set(...a, x, ...b, y, ...c, z, 0, 0, 0, 1)
+  const matrix = new Matrix4().set(...poseElements(compose(IDENTITY, s.transform ?? {})))
   geo.applyMatrix4(matrix)
   // 镜像后的网格需要反转三角形绕序，保持朝外法向。
   const index = geo.getIndex()!

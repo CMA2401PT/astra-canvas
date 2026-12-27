@@ -1,3 +1,5 @@
+import { localBounds } from "../geometry/bounds.ts"
+import { clamp01 } from "../geometry/math.ts"
 import type { Fills, Palette, Sample } from "./types.ts"
 
 // 材质名只标记视觉意图。作品可合并自己的颜色和规则，底层无需认识游戏方块 ID。
@@ -75,30 +77,13 @@ export const palette: Palette = {
 // 本地包围盒的跨度。面取顶点的 X、Z 范围，便于道路绘制等宽边线。
 function span(s: Sample, axis: 0 | 1 | 2) {
   const p = s.part
-  switch (p.kind) {
-    case "box":
-      return p.size[axis]
-    case "ellipsoid":
-      return 2 * p.radii[axis]
-    case "cylinder":
-      return axis === 1 ? p.height : 2 * Math.max(p.radius, p.topRadius ?? 0)
-    case "point":
-      return 2 * (p.radius ?? 0.5)
-    case "ring":
-      return 2 * (axis === 1 ? p.tube : p.radius + p.tube)
-    default: {
-      let lo = Infinity,
-        hi = -Infinity
-      for (const v of p.points) {
-        lo = Math.min(lo, v[axis])
-        hi = Math.max(hi, v[axis])
-      }
-      return hi - lo || (p.kind === "face" ? p.thickness : undefined) || 1
-    }
-  }
+  if (p.kind === "point") return 2 * (p.radius ?? 0.5)
+  const [lo, hi] = localBounds(p)
+  const size = hi[axis] - lo[axis]
+  if (p.kind === "face") return size || p.thickness || 1
+  if (p.kind === "line") return size || 1
+  return size
 }
-
-const saturate = (v: number) => Math.max(0, Math.min(1, v))
 
 // 整数高度既用于体素着色，也用于放置树根，避免先造地再逐格扫描树位。
 export function terrainHeight(u: number, w: number, height: number, relief = 1) {
@@ -108,8 +93,8 @@ export function terrainHeight(u: number, w: number, height: number, relief = 1) 
     0.16 * Math.cos(w * 13 - u * 3) +
     0.11 * Math.cos(u * 16 + w * 20) +
     0.035 * Math.sin(u * 32 - w * 43)
-  const falloff = Math.sin(Math.PI * saturate(u)) ** 0.8 * Math.sin(Math.PI * saturate(w)) ** 0.65
-  return 1 + Math.floor(Math.max(0, height - 1) * saturate(ridge * falloff * relief))
+  const falloff = Math.sin(Math.PI * clamp01(u)) ** 0.8 * Math.sin(Math.PI * clamp01(w)) ** 0.65
+  return 1 + Math.floor(Math.max(0, height - 1) * clamp01(ridge * falloff * relief))
 }
 
 export const fills: Fills = {

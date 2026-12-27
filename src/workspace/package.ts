@@ -1,6 +1,7 @@
 import { bindingPath, buildingFiles } from "../java/files.ts"
-import { constants, copyFile, mkdir, mkdtemp, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
+import { constants, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve } from "node:path"
+import { isFile, pathExists } from "./fs.ts"
 import { address, inside, modulePath, resolveInput } from "./paths.ts"
 import { loadDocument, type LoadedDocument } from "./load.ts"
 
@@ -30,14 +31,7 @@ async function createDirectory(
   verify?: (doc: LoadedDocument, dir: string) => void,
 ) {
   const dir = resolveInput(destination)
-  const exists = await stat(dir).then(
-    () => true,
-    (e: NodeJS.ErrnoException) => {
-      if (e.code !== "ENOENT") throw e
-      return false
-    },
-  )
-  if (exists) throw Error("目标目录已存在，请使用新的目录 " + dir)
+  if (await pathExists(dir)) throw Error("目标目录已存在，请使用新的目录 " + dir)
   await mkdir(dirname(dir), { recursive: true })
   const tmp = await mkdtemp(join(dirname(dir), ".astra-"))
   try {
@@ -67,15 +61,9 @@ export async function importModel(
     for (const line of text.split(/\r?\n/)) {
       const spec = /^mtllib\s+(.+)$/i.exec(line.split("#")[0].trim())?.[1]?.replaceAll("\\", "/")
       if (!spec) continue
-      // Exporters use both a literal file name with spaces and a list of libraries.
+      // 导出器既可能写带空格的单文件名，也可能写空格分隔的多文件列表。
       const literal = resolve(dirname(obj), spec)
-      if (
-        await stat(literal).then(
-          (s) => s.isFile(),
-          () => false,
-        )
-      )
-        files.add(literal)
+      if (await isFile(literal)) files.add(literal)
       else
         for (const file of spec.match(/"[^"]+"|\S+/g) ?? [])
           files.add(resolve(dirname(obj), file.replace(/^"(.*)"$/, "$1")))

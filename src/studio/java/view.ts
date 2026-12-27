@@ -16,13 +16,19 @@ export async function readJavaPack() {
   return { pack, items: catalog(pack) }
 }
 
-export async function readMappings(change?: object): Promise<Bindings> {
-  const res = await fetch(
-    change ? "java/bind" : "java/bindings",
-    change
-      ? { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(change) }
-      : {},
-  )
+export async function fetchBindings(): Promise<Bindings> {
+  const res = await fetch("java/bindings")
+  const data = await res.json()
+  if (!res.ok) throw Error(data.error ?? "无法加载 Java 绑定")
+  return data
+}
+
+export async function saveBinding(change: object): Promise<Bindings> {
+  const res = await fetch("java/bind", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(change),
+  })
   const data = await res.json()
   if (!res.ok) throw Error(data.error ?? "无法加载 Java 绑定")
   return data

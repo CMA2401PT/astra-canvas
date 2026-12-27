@@ -1,3 +1,4 @@
+import { mixHash } from "../geometry/math.ts"
 import type { Bounds } from "../geometry/bounds.ts"
 import type { Camera, Common, Environment, Fills, Leaf, Palette, Transform, Project } from "./types.ts"
 
@@ -59,14 +60,12 @@ export function place(
   return { ...options, id, building, kind: "instance" }
 }
 
-// A key identifies a decision, independent of the number/order of adjacent decisions.
+// 用键名派生种子，增删相邻决策不会影响其余位置的随机结果。
 export function seedFor(seed: number, key: string | number) {
   let h = seed | 0
   const label = String(key)
   for (let i = 0; i < label.length; i++) h = Math.imul(h ^ label.charCodeAt(i), 0x01000193)
-  h = Math.imul(h ^ (h >>> 16), 0x7feb352d)
-  h = Math.imul(h ^ (h >>> 15), 0x846ca68b)
-  return (h ^ (h >>> 16)) >>> 0
+  return mixHash(h)
 }
 
 export function parameters(defaults: Parameters = {}, values: Parameters = {}, path = ""): Parameters {

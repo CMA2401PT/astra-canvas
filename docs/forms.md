@@ -1,6 +1,6 @@
 # 从截面、曲面到格子
 
-[镜池莲灯](../buildings/forms/scene.ts) 可以整座打开，也可以单独试做一片莲瓣、一棵樱树或一座拱门。弯曲的白肋来自塔身的截面顶点，金边来自屋顶曲面的两条边，门洞贯穿整段墙。修改塔身扭转角或莲瓣上翘高度时，这些细节会跟着动。
+`loft`、`patch` 与布尔运算（`union`、`difference`、`intersection`）返回的都是标准 `face` 网格，连续模型预览与体素光栅化共用同一份顶点和三角形索引。完整示例见[镜池莲灯](../buildings/forms/scene.ts)。
 
 ```sh
 ./astra-canvas studio "@/forms" --web

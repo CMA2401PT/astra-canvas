@@ -1,993 +1,1089 @@
-import { bindCreationMenu, isBrush, renderStats, renderTools, renderViews } from "./panels/toolbar.ts"
-import { renderTree } from "./panels/tree.ts"
-import { JavaStudio } from "./java/studio.ts"
-import { downloadSchem } from "./java/download.ts"
-import { bindProjectPicker } from "./panels/project-picker.ts"
-import { bindWorkbench, clearSpace, inspectSelection } from "./panels/workbench.ts"
-import { showFiles } from "./panels/files.ts"
-import { locatePart, type Units } from "../workspace/sources.ts"
 import { map3 } from "../geometry/math.ts"
 import { namespace } from "../scene/assets.ts"
-import { VoxelPreview } from "./viewport/preview.ts"
-import { type Source } from "../scene/building.ts"
-import type { Camera, Part, Point } from "../scene/types.ts"
+import type { Source } from "../scene/building.ts"
 import {
-  composeProject,
-  isolate,
-  validateCameras,
   changeTable,
   changesAt,
+  composeProject,
+  isolate,
   makeMark,
+  validateCameras,
   type Composition,
   type Layer,
 } from "../scene/document.ts"
+import type { Camera, Part, Point } from "../scene/types.ts"
+import { locatePart, type Units } from "../workspace/sources.ts"
+import { byId, downloadUrl, errorMessage } from "./dom.ts"
+import { downloadSchem } from "./java/download.ts"
+import { JavaStudio } from "./java/studio.ts"
+import { showFiles } from "./panels/files.ts"
+import { brushPanel, cameraPanel, insertPart, kinds, partPanel, type Tool } from "./panels/inspector.ts"
+import { bindProjectPicker } from "./panels/project-picker.ts"
+import { bindCreationMenu, isBrush, renderStats, renderTools, renderViews } from "./panels/toolbar.ts"
+import { renderTree } from "./panels/tree.ts"
+import { bindWorkbench, clearSpace, inspectSelection } from "./panels/workbench.ts"
+import { icon, symbols, type SymbolName } from "./symbols.ts"
+import { SyncClient } from "./sync.ts"
+import { frameCamera, localHandle, round, tileCameras, wholeHandle } from "./viewport/camera.ts"
 import { buildModel, type Pick, type ViewScene } from "./viewport/graphics.ts"
-import { Stage, frameCamera, localHandle, round, wholeHandle } from "./viewport/stage.ts"
-import { escapeText as esc, icon, symbols, type SymbolName } from "./symbols.ts"
-import { partPanel, brushPanel, cameraPanel, insertPart, kinds, type Tool } from "./panels/inspector.ts"
+import { VoxelPreview, type Frame } from "./viewport/preview.ts"
+import { Stage } from "./viewport/stage.ts"
 
-const byId = (id: string) => document.getElementById(id)!
-const params = new URLSearchParams(location.search)
-const rendering = params.get("render")
-const trial = params.get("subtree")
-const host = byId("stage"),
-  panel = byId("properties"),
-  notice = byId("notice")
-const search = byId("query") as HTMLInputElement
-const expanded = new Set<string>()
-const history: Layer[] = [],
-  redo: Layer[] = []
-type Snapshot = { revision: string; code: string; layer: Layer; solo?: string }
-let stage: Stage,
-  source: Source,
-  units: Units,
-  doc: Composition,
-  rendered: Composition,
-  solo: string | undefined,
-  layer: Layer,
-  revision = "",
-  code = ""
-let latestSave = Promise.resolve()
-let showProjects: ReturnType<typeof bindProjectPicker>
-let dirty = false,
-  writing = false,
-  paused = false,
-  refreshing = false
-let selected = "",
-  point = -1,
-  tool: Tool = "select",
-  inspecting = false
-let material = "gold",
-  attached = true,
-  extrude = false
-let mode = params.get("mode") === "java" ? "java" : params.get("mode") === "model" ? "model" : "voxel"
-const java = new JavaStudio()
-let bindingRequested = false
-async function pickJava() {
-  if ((await java.pick(rendered, units, selected, code)) && mode === "java") rebuild(false)
+type Mode = "model" | "voxel" | "java"
+interface CachedFullFrame {
+  project: Composition["project"]
+  scene: ViewScene
+  count: number
+  warnings: string[]
+  stats: Frame["stats"]
 }
-const preview = new VoxelPreview()
-// Isolating a single tree must not evict an entire city's mesh cache.
-const soloPreview = new VoxelPreview()
-let fullFrame: { project: Composition["project"]; scene: ViewScene; count: number; warnings: string[] } | undefined
-window.addEventListener("pagehide", (event) => {
-  if (!event.persisted) {
-    preview.dispose()
-    soloPreview.dispose()
-    java.dispose()
-  }
-})
-let computing = false,
-  request = 0
-let model: ViewScene | undefined, blocks: ViewScene | undefined
-let lastWarnings: string[] = [],
-  count = 0,
-  snooze = 0
 
-function errorMessage(e: unknown) {
-  return e instanceof Error ? e.message : String(e)
-}
-function warn(message: string, sticky = false) {
-  if (rendering) {
-    document.body.dataset.result = message
-    return
+const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
+
+class StudioApp {
+  private readonly params = new URLSearchParams(location.search)
+  private readonly rendering = this.params.get("render")
+  private readonly trial = this.params.get("subtree")
+  private readonly host = byId("stage")
+  private readonly panel = byId("properties")
+  private readonly notice = byId("notice")
+  private readonly search = byId<HTMLInputElement>("query")
+  private readonly expanded = new Set<string>()
+  private readonly history: Layer[] = []
+  private readonly redo: Layer[] = []
+  private readonly java = new JavaStudio()
+  private readonly preview = new VoxelPreview()
+  // 单独显示单个部件时使用独立缓存，避免冲掉整座城市的网格。
+  private readonly soloPreview = new VoxelPreview()
+  private readonly sync: SyncClient
+
+  private stage!: Stage
+  private showProjects!: ReturnType<typeof bindProjectPicker>
+  private source?: Source
+  private units!: Units
+  private doc!: Composition
+  private rendered!: Composition
+  private solo?: string
+  private layer: Layer = {}
+  private fullFrame?: CachedFullFrame
+
+  private refreshing = false
+  private selected = ""
+  private point = -1
+  private tool: Tool = "select"
+  private inspecting = false
+  private material = "gold"
+  private attached = true
+  private extrude = false
+  private mode: Mode
+  private bindingRequested = false
+  private computing = false
+  private request = 0
+  private model?: ViewScene
+  private blocks?: ViewScene
+  private lastWarnings: string[] = []
+  private count = 0
+  private snooze = 0
+  private revealSelected = () => {}
+
+  constructor() {
+    const initialMode = this.params.get("mode")
+    this.mode = initialMode === "java" ? "java" : initialMode === "model" ? "model" : "voxel"
+    this.sync = new SyncClient({
+      onStatus: () => this.renderSaveStatus(),
+      onError: (message, backupLayer) => {
+        this.warn(message, true)
+        if (!backupLayer) return
+        const backup = document.createElement("button")
+        backup.textContent = "下载修改"
+        backup.onclick = () =>
+          downloadUrl(
+            "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupLayer, null, 2)),
+            "edits.local.json",
+          )
+        this.notice.append(backup)
+      },
+    })
   }
-  notice.hidden = !message
-  notice.textContent = message
-  clearTimeout(snooze)
-  if (message && !sticky) snooze = window.setTimeout(() => (notice.hidden = true), 5500)
-}
-function fail(e: unknown) {
-  byId("loading").hidden = true
-  warn(errorMessage(e), true)
-  console.error(e)
-}
-function download(href: string, name: string) {
-  const el = document.createElement("a")
-  el.href = href
-  el.download = name
-  el.click()
-}
-function saveStatus() {
-  byId("more").classList.toggle("paused", paused)
-  if (trial) {
-    byId("save").textContent = "子树试验 · 修改不保存"
-    return
-  }
-  byId("save").innerHTML = paused ? "保存暂停" : dirty || writing ? "保存中…" : icon(symbols.check, 13) + "已同步"
-}
-async function read(url: string, init?: RequestInit): Promise<Snapshot> {
-  const response = await fetch(url, init),
-    value = await response.json()
-  if (!response.ok) throw Error(value.error ?? "读取作品失败")
-  return value
-}
-async function save() {
-  if (writing || paused || !dirty || rendering) return
-  writing = true
-  saveStatus()
-  try {
-    while (dirty) {
-      dirty = false
-      const res = await read("save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ revision, layer }),
-      })
-      revision = res.revision
-    }
-  } catch (e) {
-    paused = true
-    dirty = true
-    warn(errorMessage(e) + "。请先下载本地修改，再重新载入。", true)
-    const backup = document.createElement("button")
-    backup.textContent = "下载修改"
-    backup.onclick = () =>
-      download(
-        "data:application/json;charset=utf-8," + encodeURIComponent(JSON.stringify(layer, null, 2)),
-        "edits.local.json",
-      )
-    notice.append(backup)
-  } finally {
-    writing = false
-    saveStatus()
-  }
-}
-function busy() {
-  return dirty || writing || stage.pending || document.activeElement?.matches("input,select")
-}
-async function refresh() {
-  if (refreshing || busy() || document.querySelector("#java-picker[open]")) return
-  refreshing = true
-  const current = revision
-  try {
-    const snapshot = await read("snapshot")
-    if (current !== revision || busy()) return
-    if (snapshot.revision === revision) {
-      const frame = request
-      if (mode === "java" && !computing && (await java.changed()) && frame === request) rebuild(false)
-      if (notice.dataset.loadError) {
-        delete notice.dataset.loadError
-        warn("")
+
+  async start() {
+    window.addEventListener("pagehide", (event) => {
+      if (!event.persisted) {
+        this.preview.dispose()
+        this.soloPreview.dispose()
+        this.java.dispose()
       }
-      return
-    }
-    const module = await import(new URL(snapshot.code + ".js", location.href).href)
-    const next: Source = module.default
-    if (trial) snapshot.layer = { branch: { path: trial, context: snapshot.layer } }
-    const composed = composeProject(next, snapshot.layer)
-    if (current !== revision || busy()) return
-    delete notice.dataset.loadError
-    stage.parcel = undefined
-    const first = !source
-    source = next
-    units = module.__astraUnits
-    code = snapshot.code
-    revision = snapshot.revision
-    doc = composed
-    layer = snapshot.layer
-    if (rendering) solo = snapshot.solo
-    else if (first) solo = params.get("solo") ?? undefined
-    if (solo && !doc.index.has(solo)) solo = undefined
-    rendered = isolate(doc, layer, solo)
-    history.length = redo.length = 0
-    if (first) {
-      selected =
-        (
-          doc.index.get(solo ?? doc.project.scene.selection ?? "") ??
-          [...doc.index.values()].find((e) => e.part.kind !== "group")
-        )?.part.id ?? ""
-      material = Object.hasOwn(doc.project.palette, "gold") ? "gold" : Object.keys(doc.project.palette)[0]
-      expanded.add("$root")
-      reveal()
-    }
-    document.title = doc.project.scene.title + " · AstraCanvas"
-    byId("title").textContent = doc.project.scene.title
-    const cameras = doc.project.scene.cameras
-    stage.setCameras(
-      rendering && rendering !== "all"
-        ? cameras.filter((c) => c.id === rendering).map((c) => ({ ...c, rect: [0, 0, 1, 1] }))
-        : cameras,
-    )
-    if (solo) focus(true)
-    warn("")
-    update()
-    if (first && solo) revealSelected()
-    rebuild()
-    if (!first) warn("已载入外部修改")
-  } catch (e) {
-    notice.dataset.loadError = "1"
-    fail(e)
-  } finally {
-    refreshing = false
-  }
-}
-function display(scene: ViewScene) {
-  stage.scene = scene
-  stage.paint()
-  byId("loading").hidden = true
-  const warnings = rendered.warnings.concat(mode !== "model" ? lastWarnings : [])
-  document.body.dataset.warnings = warnings.join("\n")
-  if (rendering && params.has("pick")) {
-    const [u, v] = params.get("pick")!.split(",").map(Number)
-    const hit = stage.sample(u, v)
-    if (hit) {
-      const i = hit.cell && rendered.marks.get(hit.cell.join(","))
-      const id = hit.id || (i != null ? layer.marks?.[i].owner : undefined)
-      const part = id && doc.index.get(id)
-      document.body.dataset.pick = JSON.stringify({
-        ...hit,
-        ...(id && locatePart(doc, units, id)),
-        id,
-        mark: i,
-        fill: part && part.fill,
-        parent: part && part.parent?.part.id,
-      })
-    }
-  }
-  document.body.dataset.result = "ok"
-  if (rendering) return
-  if (!paused && !warnings.length && notice.dataset.buildError) {
-    delete notice.dataset.buildError
-    warn("")
-  }
-  if (warnings.length && !paused) warn(warnings.slice(0, 4).join("\n"))
-  info()
-}
-function rebuild(invalidate = true) {
-  const ticket = ++request
-  computing = false
-  if (invalidate) {
-    model?.dispose()
-    model = blocks = stage.scene = undefined
-  }
-  try {
-    if (mode === "model") return display((model ??= buildModel(rendered.project)))
-    if (mode === "java") blocks = undefined
-    if (blocks) return display(blocks)
-    byId("loading").hidden = false
-    computing = true
-    if (mode !== "java" && !solo && fullFrame?.project === rendered.project) {
-      blocks = fullFrame.scene
-      count = fullFrame.count
-      lastWarnings = fullFrame.warnings
-      computing = false
-      const stats = JSON.parse(document.body.dataset.fullStats ?? "{}")
-      document.body.dataset.stats = JSON.stringify({ ...stats, recomputed: 0, changed: 0, meshed: 0 })
-      return display(blocks)
-    }
-    const cache = solo ? soloPreview : preview
-    if (!solo) fullFrame = undefined
-    const prepare =
-      mode === "java"
-        ? java.prepare(rendered, units, layer, solo, () => ticket === request)
-        : Promise.resolve(undefined)
-    prepare
-      .then((projection) =>
-        ticket === request ? cache.update(code, rendered.project, layer, solo, projection) : undefined,
-      )
-      .then((frame) => {
-        if (ticket !== request || !frame) return
-        computing = false
-        count = frame.count
-        lastWarnings = frame.warnings
-        document.body.dataset.stats = JSON.stringify(frame.stats)
-        if (!solo && mode !== "java") {
-          fullFrame = { project: rendered.project, scene: frame.scene, count, warnings: lastWarnings }
-          document.body.dataset.fullStats = document.body.dataset.stats
-        }
-        if (mode === "java") {
-          java.progress(true)
-          const rows = java.rows
-          const total = rows.reduce((n, r) => n + r.count, 0)
-          const missing = total - count
-          const stats = { ...frame.stats, bound: count, unbound: missing, materials: rows.length }
-          document.body.dataset.stats = JSON.stringify(stats)
-          if (missing)
-            lastWarnings = [
-              ...lastWarnings,
-              missing.toLocaleString() +
-                " 格未绑定，已留空。" +
-                (rendering ? "" : "点底部「绑定」选择 Java 方块。"),
-            ]
-          if (!paused && !rendering) warn("")
-          display(frame.scene)
-          if (bindingRequested) {
-            bindingRequested = false
-            void pickJava().catch((e) => warn(errorMessage(e)))
+    })
+    if (this.rendering) document.body.classList.add("render")
+    else this.bindEvents()
+
+    this.stage = new Stage(
+      this.host,
+      {
+        clearSpace: (el) => (this.solo && !this.rendering ? clearSpace(el) : undefined),
+        pick: (hit) => this.onHit(hit),
+        handle: (i, world, done, selectOnly) => this.onHandle(i, world, done, selectOnly),
+        save: (list) => this.changeCameras(list, false),
+        camera: (_id, show) => {
+          if (show) {
+            this.inspecting = true
+            this.tool = "select"
+            this.panel.scrollTop = 0
+            this.update()
+          } else {
+            renderViews(this.stage)
+            if (this.inspecting) this.renderProps()
           }
-        } else {
-          blocks = frame.scene
-          display(blocks)
-        }
-      })
-      .catch((e) => {
-        if (ticket !== request) return
-        computing = false
-        bindingRequested = false
-        notice.dataset.buildError = "1"
-        fail(e)
-      })
-  } catch (e) {
-    fail(e)
-  }
-}
-function install(next: Layer, cameraOnly = false, syncCameras = false) {
-  if (cameraOnly && next.cameras) {
-    validateCameras(next.cameras)
-    doc.project.scene.cameras = structuredClone(next.cameras)
-  } else doc = composeProject(source, next)
-  layer = next
-  if (solo && !doc.index.has(solo)) {
-    solo = undefined
-    syncCameras = true
-  }
-  rendered = isolate(doc, layer, solo)
-  if (syncCameras && !solo) stage.setCameras(doc.project.scene.cameras)
-  update()
-  if (!cameraOnly) rebuild()
-  if (!trial) {
-    dirty = true
-    if (!writing) latestSave = save()
-  }
-}
-function commit(fn: (draft: Layer) => void, cameraOnly = false, sync = false) {
-  const prev = layer,
-    next = structuredClone(prev)
-  try {
-    fn(next)
-    if (JSON.stringify(next) === JSON.stringify(prev)) return
-    install(next, cameraOnly, sync)
-    history.push(prev)
-    if (history.length > 80) history.shift()
-    redo.length = 0
-    actions()
-  } catch (e) {
-    warn(errorMessage(e))
-    props()
-  }
-}
-function patch(values: Partial<Part>) {
-  if (!selected) return
-  commit((draft) => {
-    const changes = changeTable(draft, doc.index.get(selected)?.variant)
-    const prev = changes[selected]
-    if ("controls" in values)
-      values.controls = { ...(prev && "controls" in prev ? prev.controls : {}), ...values.controls }
-    if (values.transform) values.transform = { ...prev?.transform, ...values.transform }
-    if (values.params) values.params = { ...prev?.params, ...values.params }
-    changes[selected] = { ...prev, ...values } as Partial<Part>
-  })
-}
-function changeCameras(list: Camera[], sync = true) {
-  if (solo) {
-    validateCameras(list)
-    if (sync) stage.setCameras(list)
-    update()
-    return
-  }
-  commit((draft) => (draft.cameras = structuredClone(list)), true, sync)
-}
-function undo(reverse = false) {
-  const a = reverse ? redo : history,
-    b = reverse ? history : redo
-  const last = a.pop()
-  if (!last) return
-  b.push(layer)
-  install(last, false, true)
-}
-function reveal() {
-  for (let e = doc.index.get(selected)?.parent; e; e = e.parent) expanded.add(e.part.id)
-}
-function choose(id: string) {
-  host.classList.toggle("selected", !!id)
-  selected = id
-  inspecting = false
-  if (isBrush(tool)) tool = "select"
-  reveal()
-  point = -1
-  panel.scrollTop = 0
-  update()
-  revealSelected()
-}
-function selectTool(next: Tool) {
-  if (stage.parcel) {
-    stage.parcel = undefined
-    warn("")
-  }
-  tool = next
-  inspecting = false
-  if (isBrush(tool) && mode !== "voxel") {
-    if (mode === "java") {
-      java.leave()
-      bindingRequested = false
-      if (!paused) warn("")
-    }
-    mode = "voxel"
-    rebuild(false)
-  }
-  update()
-}
-function onHit(hit?: Pick) {
-  if (!hit) {
-    if (!isBrush(tool)) choose("")
-    return
-  }
-  const cell = hit.cell
-  const previous = cell && rendered.marks.get(cell.join(","))
-  const owner = hit.id || (previous != null ? layer.marks?.[previous].owner : undefined)
-  const original = mode === "java" && cell ? (solo ? soloPreview : preview).materialAt(cell) : hit.material
-  if (original && owner) java.hit(owner, original)
-  byId("location").textContent = [owner, hit.material, cell?.join("  ")].filter(Boolean).join("  ·  ")
-  if (!isBrush(tool)) return choose(owner ?? "")
-  if (!cell || computing) return
-  if (tool === "pick") {
-    material = hit.material!
-    return selectTool("brush")
-  }
-  const n = hit.normal.toArray()
-  const axis = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)))
-  const dest = extrude && tool === "brush" ? map3((i) => cell[i] + (i === axis ? Math.sign(n[i]) : 0)) : cell
-  const mark = makeMark(
-    tool === "erase" ? "air" : material,
-    dest,
-    attached && owner ? doc.index.get(owner) : undefined,
-  )
-  if (solo && !mark.owner) mark.scope = solo
-  const existing = rendered.marks.get(dest.join(","))
-  commit((draft) => {
-    const marks = (draft.marks ??= [])
-    if (existing != null) marks.splice(existing, 1)
-    marks.push(mark)
-  })
-}
-function handle(i: number, world: Point, done: boolean, selectOnly = false) {
-  const entry = doc.index.get(selected)
-  if (!entry) return
-  point = wholeHandle(entry.part) ? -1 : i
-  byId("location").textContent = "XYZ  " + world.join("  ")
-  if (selectOnly) return props()
-  const p = entry.part,
-    value = localHandle(entry, world)
-  if (!done) {
-    if (p.kind !== "group" && !wholeHandle(p) && mode === "model") {
-      stage.scene?.preview?.(
-        "points" in p ? { ...p, points: p.points.map((v, j) => (j === i ? value : v)) } : { ...p, center: value },
-      )
-    }
-    return
-  }
-  if (p.kind === "group" || wholeHandle(p)) patch({ transform: { translate: value } })
-  else if ("points" in p) patch({ points: p.points.map((v, j) => (j === i ? value : v)) })
-  else patch({ center: value })
-  stage.select(rendered.index.get(selected), i)
-}
-let revealSelected = () => {}
-function tree() {
-  revealSelected = renderTree({ doc, rendered, solo, selected: inspecting ? undefined : selected, filter: search.value, expanded })
-}
-function files(path?: string) {
-  void showFiles(
-    doc,
-    units,
-    path,
-    (id, only) => {
-      search.value = ""
-      if (only && solo !== id) showOnly(id)
-      else {
-        if (!only && solo) showOnly()
-        choose(id)
-      }
-    },
-    showProjects,
-  ).catch((e) => warn(errorMessage(e)))
-}
-function props() {
-  const entry = doc.index.get(selected)
-  stage.pointTool = tool === "pointTool"
-  stage.select(inspecting || isBrush(tool) ? undefined : rendered.index.get(selected), point)
-  if (byId("right").hidden) return
-  const events = { action, change }
-  if (inspecting) cameraPanel(panel, events, stage.current().camera, stage.frames.length > 1)
-  else if (isBrush(tool)) brushPanel(panel, events, doc.project, tool, material, attached, extrude, layer.marks ?? [])
-  else if (entry) {
-    const location = locatePart(doc, units, selected)
-    const def = location && doc.instances.get(location.instance)?.definition
-    partPanel(
-      panel,
-      events,
-      doc.project,
-      entry,
-      point,
-      doc.instances.get(selected)?.definition.name,
-      (rendered.boxes.get(selected) ?? doc.boxes.get(selected))?.size,
-      def && namespace(def),
-      !trial,
+        },
+      },
+      Boolean(this.rendering),
     )
-    const path = location?.file
-    if (path) {
-      const link = document.createElement("button")
-      link.className = "source-link"
-      link.title = "查看建筑源文件"
-      link.innerHTML = icon(symbols.code, 14) + "<span>" + esc(path) + "</span>"
-      link.onclick = () => files(path)
-      panel.querySelector(".block")?.append(link)
-    }
-  } else
-    panel.innerHTML =
-      '<div class="block">从视口或场景树选择一个部件。<p class="fine">点击场景上方的 ＋ 新建几何体。</p></div>'
-  byId("remove").hidden =
-    inspecting ||
-    isBrush(tool) ||
-    !(layer.added?.some((p) => p.id === selected) || layer.placements?.some((p) => p.id === selected))
-  byId("reset").hidden = inspecting || isBrush(tool) || !entry || !changesAt(layer, entry)
-}
-function actions() {
-  const buttons = byId("actions").querySelectorAll("button")
-  buttons[0].disabled = !history.length
-  buttons[1].disabled = !redo.length
-}
-function info() {
-  renderStats({ stage, mode, tool, parts: rendered.index.size, count })
-}
-function update() {
-  if (rendering) return
-  document.body.dataset.solo = solo ?? ""
-  if (!byId("left").hidden) tree()
-  renderViews(stage)
-  props()
-  actions()
-  info()
-  saveStatus()
-  java.progress(mode === "java")
-  renderTools({ stage, mode, tool, solo, trial, catalog: catalog() })
-  host.classList.toggle("marking", isBrush(tool))
-  host.classList.toggle("pointTool", tool === "pointTool")
-}
 
-function change(key: string, value: unknown) {
-  if (inspecting) {
-    const list = structuredClone(stage.cameras()),
-      c = list.find((c) => c.id === stage.active)!
-    if (key === "projection") {
-      if (value === "ortho")
-        c.ortho = round(2 * Math.hypot(...map3((i) => c.eye[i] - c.target[i])) * Math.tan((c.fov * Math.PI) / 360))
-      else delete c.ortho
-    } else if (key.startsWith("rect.")) {
-      const i = Number(key.slice(5))
-      c.rect[i] = Number(value) / 100
-      for (const j of [0, 1])
-        if (c.rect[j] + c.rect[j + 2] > 1) {
-          if (i === j) c.rect[j + 2] = 1 - c.rect[j]
-          else c.rect[j] = 1 - c.rect[j + 2]
+    await this.refresh()
+    if (!this.rendering && !this.trial) window.setInterval(() => void this.refresh(), 1200)
+  }
+
+  private warn(message: string, sticky = false) {
+    if (this.rendering) {
+      document.body.dataset.result = message
+      return
+    }
+    this.notice.hidden = !message
+    this.notice.textContent = message
+    clearTimeout(this.snooze)
+    if (message && !sticky) this.snooze = window.setTimeout(() => (this.notice.hidden = true), 5500)
+  }
+
+  private fail(e: unknown) {
+    byId("loading").hidden = true
+    this.warn(errorMessage(e), true)
+    console.error(e)
+  }
+
+  private renderSaveStatus() {
+    byId("more").classList.toggle("paused", this.sync.paused)
+    if (this.trial) {
+      byId("save").textContent = "子树试验 · 修改不保存"
+      return
+    }
+    byId("save").innerHTML = this.sync.paused
+      ? "保存暂停"
+      : this.sync.dirty || this.sync.writing
+        ? "保存中…"
+        : icon(symbols.check, 13) + "已同步"
+  }
+
+  private busy() {
+    return (
+      this.sync.dirty ||
+      this.sync.writing ||
+      this.stage.pending ||
+      Boolean(document.activeElement?.matches("input,select"))
+    )
+  }
+
+  private async pickJava() {
+    if ((await this.java.pick(this.rendered, this.units, this.selected, this.sync.code)) && this.mode === "java") {
+      this.rebuild(false)
+    }
+  }
+
+  private async refresh() {
+    if (this.refreshing || this.busy() || document.querySelector("#java-picker[open]")) return
+    this.refreshing = true
+    const current = this.sync.revision
+    try {
+      const snapshot = await this.sync.fetchSnapshot()
+      if (current !== this.sync.revision || this.busy()) return
+      if (snapshot.revision === this.sync.revision) {
+        const frame = this.request
+        if (this.mode === "java" && !this.computing && (await this.java.changed()) && frame === this.request) {
+          this.rebuild(false)
         }
-    } else Object.assign(c, { [key]: value })
-    return changeCameras(list)
-  }
-  if (key === "attached") {
-    attached = value === "part"
-    return
-  }
-  if (key === "extrude") {
-    extrude = value === "add"
-    return
-  }
-  const p = doc.index.get(selected)?.part
-  if (!p) return
-  if (key.startsWith("controls.")) patch({ controls: { [key.slice(9)]: Number(value) } })
-  else if (key.startsWith("params.")) patch({ params: { [key.slice(7)]: Number(value) } })
-  else if (key.startsWith("points.") && "points" in p) {
-    point = Number(key.slice(7))
-    patch({ points: p.points.map((v, i) => (i === point ? (value as Point) : v)) })
-  } else if (["translate", "rotate", "scale"].includes(key)) patch({ transform: { [key]: value } })
-  else if (key === "sampling" && value === "fraction") patch({ sampling: 0.5 })
-  else if (key === "smooth") patch({ smooth: value === "yes" })
-  else if (key === "fraction") patch({ sampling: Number(value) })
-  else if (key !== "fill" || value !== "-") patch({ [key]: value })
-}
-
-function layout(cameras: Camera[]) {
-  const n = cameras.length
-  return cameras.map((c, i) => {
-    const columns = Math.ceil(Math.sqrt(n)),
-      rows = Math.ceil(n / columns),
-      row = Math.floor(i / columns)
-    const span = Math.min(columns, n - row * columns)
-    const rect: Camera["rect"] =
-      n === 3
-        ? i === 0
-          ? [0, 0, 0.68, 1]
-          : [0.68, (i - 1) / 2, 0.32, 0.5]
-        : [(i % columns) / span, row / rows, 1 / span, 1 / rows]
-    return { ...c, rect }
-  })
-}
-function focus(all = false) {
-  const entry = doc.index.get(selected)
-  const bounds = !all && entry && !inspecting ? rendered.boxes.get(entry.part.id) : rendered.bounds
-  if (!bounds) return
-  const cameras = stage.frames.map(({ camera: c, el }) => {
-    if (!all && c.id !== stage.active) return c
-    const aspect =
-      el.clientWidth && el.clientHeight
-        ? el.clientWidth / el.clientHeight
-        : (host.clientWidth * c.rect[2]) / (host.clientHeight * c.rect[3]) || 1
-    return frameCamera(c, bounds, aspect)
-  })
-  if (all) stage.setCameras(cameras)
-  else changeCameras(cameras)
-}
-// Solo belongs to this view, never to edits.json or the undo stack.
-function showOnly(id?: string) {
-  stage.flush()
-  stage.parcel = undefined
-  solo = id && id !== solo ? id : undefined
-  const url = new URL(location.href)
-  if (solo) url.searchParams.set("solo", solo)
-  else url.searchParams.delete("solo")
-  window.history.replaceState(null, "", url)
-  rendered = isolate(doc, layer, solo)
-  if (!solo) {
-    stage.setCameras(doc.project.scene.cameras)
-    soloPreview.dispose()
-  }
-  tool = "select"
-  if (solo) {
-    choose(solo)
-    focus(true)
-    props()
-  } else update()
-  rebuild()
-}
-function catalog() {
-  return doc.instances.get("$root")?.definition.catalog ?? {}
-}
-function newSeed() {
-  return crypto.getRandomValues(new Uint32Array(1))[0]
-}
-function addDesign(design: string, translate: Point, values?: Record<string, number>) {
-  const id = "site-" + crypto.randomUUID().slice(0, 8)
-  commit((draft) =>
-    (draft.placements ??= []).push({ id, design, seed: newSeed(), params: values, transform: { translate } }),
-  )
-  if (!doc.index.has(id)) return
-  search.value = ""
-  choose(id)
-}
-function drawParcel(key: string) {
-  byId("creation").hidePopover()
-  const child = catalog()[key]
-  if (!child?.parcel) return
-  selectTool("select")
-  const { min = 1, max = Infinity } = child.parcel
-  stage.parcel = (a, b) => {
-    warn("")
-    update()
-    const width = Math.abs(a[0] - b[0]),
-      depth = Math.abs(a[2] - b[2])
-    if (!width || !depth) return
-    if (Math.min(width, depth) < min || Math.max(width, depth) > max)
-      return warn(
-        "所选 " + width + " × " + depth + "，" + child.name + " 的每条边应在 " + min + " 到 " + max + " 格之间",
-      )
-    addDesign(key, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2], { width, depth })
-  }
-  warn("在任意视口拖出" + child.name + "的范围 · 地面 Y = 0 · 每边至少 " + min + " 格", true)
-  update()
-}
-function action(key: string) {
-  stage.flush()
-  const p = doc.index.get(selected)?.part
-  if (key.startsWith("unmark:")) return commit((draft) => draft.marks!.splice(Number(key.slice(7)), 1))
-  if (key.startsWith("camera:")) return stage.activate(key.slice(7), true)
-  if (key.startsWith("material:")) {
-    if (isBrush(tool)) {
-      material = key.slice(9)
-      return selectTool("brush")
-    }
-    return patch({ fill: key.slice(9) })
-  }
-  if (solo && /^(draw|place|insert):/.test(key)) showOnly()
-  if (key.startsWith("draw:")) return drawParcel(key.slice(5))
-  if (key.startsWith("place:")) {
-    byId("creation").hidePopover()
-    const [x, , z] = stage.current().camera.target
-    return addDesign(key.slice(6), [Math.round(x), 0, Math.round(z)])
-  }
-  if (key.startsWith("insert:")) {
-    byId("creation").hidePopover()
-    const part = insertPart(key.slice(7) as keyof typeof kinds, stage.current().camera)
-    if (!doc.project.palette.porcelain) part.fill = Object.keys(doc.project.palette)[0]
-    commit((draft) => (draft.added ??= []).push(part))
-    search.value = ""
-    return choose(part.id)
-  }
-  switch (key) {
-    case "leave-solo":
-      return showOnly()
-    case "bind-java":
-      if (trial) return warn("请在建筑工程中绑定方块。单独试验不会写入文件。")
-      if (mode === "java" && !computing && java.ready) return void pickJava().catch((e) => warn(errorMessage(e)))
-      bindingRequested = true
-      if (mode !== "java") return action("java")
-      if (!computing) rebuild(false)
-      return
-    case "java":
-    case "voxel":
-    case "model":
-      if (mode === key) return
-      if (key !== "java") bindingRequested = false
-      if (mode === "java" || key === "java") {
-        blocks = undefined
-        fullFrame = undefined
-        java.leave()
-        if (!paused) warn("")
+        if (this.notice.dataset.loadError) {
+          delete this.notice.dataset.loadError
+          this.warn("")
+        }
+        return
       }
-      mode = key
-      if (isBrush(tool)) tool = "select"
-      update()
-      rebuild(false)
-      return
-    case "select":
-    case "pointTool":
-    case "brush":
-    case "erase":
-    case "pick":
-      return selectTool(key)
-    case "undo":
-      return undo()
-    case "redo":
-      return undo(true)
-    case "inspect-branch": {
-      const path = selected
-      window.open("?" + new URLSearchParams({ subtree: path, mode }), "_blank", "noopener")
+      const module = await import(new URL(snapshot.code + ".js", location.href).href)
+      const next: Source = module.default
+      if (this.trial) snapshot.layer = { branch: { path: this.trial, context: snapshot.layer } }
+      const composed = composeProject(next, snapshot.layer)
+      if (current !== this.sync.revision || this.busy()) return
+
+      delete this.notice.dataset.loadError
+      this.stage.parcel = undefined
+      const first = !this.source
+      this.source = next
+      this.units = module.__astraUnits
+      this.sync.code = snapshot.code
+      this.sync.revision = snapshot.revision
+      this.doc = composed
+      this.layer = snapshot.layer
+      if (this.rendering) this.solo = snapshot.solo
+      else if (first) this.solo = this.params.get("solo") ?? undefined
+      if (this.solo && !this.doc.index.has(this.solo)) this.solo = undefined
+      this.rendered = isolate(this.doc, this.layer, this.solo)
+      this.history.length = this.redo.length = 0
+
+      if (first) {
+        this.selected =
+          (
+            this.doc.index.get(this.solo ?? this.doc.project.scene.selection ?? "") ??
+            [...this.doc.index.values()].find((e) => e.part.kind !== "group")
+          )?.part.id ?? ""
+        this.material = Object.hasOwn(this.doc.project.palette, "gold")
+          ? "gold"
+          : Object.keys(this.doc.project.palette)[0]
+        this.expanded.add("$root")
+        this.revealAncestors()
+      }
+
+      const title = this.doc.project.scene.title
+      document.title = title + " · AstraCanvas"
+      byId("title").textContent = title
+      const cameras = this.doc.project.scene.cameras
+      this.stage.setCameras(
+        this.rendering && this.rendering !== "all"
+          ? cameras.filter((c) => c.id === this.rendering).map((c) => ({ ...c, rect: [0, 0, 1, 1] }))
+          : cameras,
+      )
+      if (this.solo) this.focus(true)
+      this.warn("")
+      this.update()
+      if (first && this.solo) this.revealSelected()
+      this.rebuild()
+      if (!first) this.warn("已载入外部修改")
+    } catch (e) {
+      this.notice.dataset.loadError = "1"
+      this.fail(e)
+    } finally {
+      this.refreshing = false
+    }
+  }
+
+  private display(scene: ViewScene) {
+    this.stage.scene = scene
+    this.stage.paint()
+    byId("loading").hidden = true
+    const warnings = this.rendered.warnings.concat(this.mode !== "model" ? this.lastWarnings : [])
+    document.body.dataset.warnings = warnings.join("\n")
+    if (this.rendering && this.params.has("pick")) {
+      const [u, v] = this.params.get("pick")!.split(",").map(Number)
+      const hit = this.stage.sample(u, v)
+      if (hit) {
+        const i = hit.cell && this.rendered.marks.get(hit.cell.join(","))
+        const id = hit.id || (i != null ? this.layer.marks?.[i].owner : undefined)
+        const part = id && this.doc.index.get(id)
+        document.body.dataset.pick = JSON.stringify({
+          ...hit,
+          ...(id && locatePart(this.doc, this.units, id)),
+          id,
+          mark: i,
+          fill: part && part.fill,
+          parent: part && part.parent?.part.id,
+        })
+      }
+    }
+    document.body.dataset.result = "ok"
+    if (this.rendering) return
+    if (!this.sync.paused && !warnings.length && this.notice.dataset.buildError) {
+      delete this.notice.dataset.buildError
+      this.warn("")
+    }
+    if (warnings.length && !this.sync.paused) this.warn(warnings.slice(0, 4).join("\n"))
+    this.renderStatsPanel()
+  }
+
+  private rebuild(invalidate = true) {
+    const ticket = ++this.request
+    this.computing = false
+    if (invalidate) {
+      this.model?.dispose()
+      this.model = this.blocks = this.stage.scene = undefined
+    }
+    try {
+      if (this.mode === "model") return this.display((this.model ??= buildModel(this.rendered.project)))
+      if (this.mode === "java") this.blocks = undefined
+      if (this.blocks) return this.display(this.blocks)
+      byId("loading").hidden = false
+      this.computing = true
+      if (this.mode !== "java" && !this.solo && this.fullFrame?.project === this.rendered.project) {
+        const cached = this.fullFrame
+        this.blocks = cached.scene
+        this.count = cached.count
+        this.lastWarnings = cached.warnings
+        this.computing = false
+        document.body.dataset.stats = JSON.stringify({ ...cached.stats, recomputed: 0, changed: 0, meshed: 0 })
+        return this.display(this.blocks)
+      }
+      const cache = this.solo ? this.soloPreview : this.preview
+      if (!this.solo) this.fullFrame = undefined
+      const prepare =
+        this.mode === "java"
+          ? this.java.prepare(this.rendered, this.units, this.layer, this.solo, () => ticket === this.request)
+          : Promise.resolve(undefined)
+      prepare
+        .then((projection) =>
+          ticket === this.request
+            ? cache.update(this.sync.code, this.rendered.project, this.layer, this.solo, projection)
+            : undefined,
+        )
+        .then((frame) => {
+          if (ticket !== this.request || !frame) return
+          this.computing = false
+          this.count = frame.count
+          this.lastWarnings = frame.warnings
+          document.body.dataset.stats = JSON.stringify(frame.stats)
+          if (!this.solo && this.mode !== "java") {
+            this.fullFrame = {
+              project: this.rendered.project,
+              scene: frame.scene,
+              count: this.count,
+              warnings: this.lastWarnings,
+              stats: frame.stats,
+            }
+          }
+          if (this.mode === "java") {
+            this.java.progress(true)
+            const rows = this.java.rows
+            const total = rows.reduce((n, r) => n + r.count, 0)
+            const missing = total - this.count
+            const stats = { ...frame.stats, bound: this.count, unbound: missing, materials: rows.length }
+            document.body.dataset.stats = JSON.stringify(stats)
+            if (missing) {
+              this.lastWarnings = [
+                ...this.lastWarnings,
+                missing.toLocaleString() +
+                  " 格未绑定，已留空。" +
+                  (this.rendering ? "" : "点底部「绑定」选择 Java 方块。"),
+              ]
+            }
+            if (!this.sync.paused && !this.rendering) this.warn("")
+            this.display(frame.scene)
+            if (this.bindingRequested) {
+              this.bindingRequested = false
+              void this.pickJava().catch((e) => this.warn(errorMessage(e)))
+            }
+          } else {
+            this.blocks = frame.scene
+            this.display(this.blocks)
+          }
+        })
+        .catch((e) => {
+          if (ticket !== this.request) return
+          this.computing = false
+          this.bindingRequested = false
+          this.notice.dataset.buildError = "1"
+          this.fail(e)
+        })
+    } catch (e) {
+      this.fail(e)
+    }
+  }
+
+  private install(next: Layer, cameraOnly = false, syncCameras = false) {
+    if (cameraOnly && next.cameras) {
+      validateCameras(next.cameras)
+      this.doc.project.scene.cameras = structuredClone(next.cameras)
+    } else {
+      this.doc = composeProject(this.source!, next)
+    }
+    this.layer = next
+    if (this.solo && !this.doc.index.has(this.solo)) {
+      this.solo = undefined
+      syncCameras = true
+    }
+    this.rendered = isolate(this.doc, this.layer, this.solo)
+    if (syncCameras && !this.solo) this.stage.setCameras(this.doc.project.scene.cameras)
+    this.update()
+    if (!cameraOnly) this.rebuild()
+    if (!this.trial) this.sync.markDirty(() => this.layer)
+  }
+
+  private commit(fn: (draft: Layer) => void, cameraOnly = false, sync = false) {
+    const prev = this.layer
+    const next = structuredClone(prev)
+    try {
+      fn(next)
+      if (JSON.stringify(next) === JSON.stringify(prev)) return
+      this.install(next, cameraOnly, sync)
+      this.history.push(prev)
+      if (this.history.length > 80) this.history.shift()
+      this.redo.length = 0
+      this.renderActions()
+    } catch (e) {
+      this.warn(errorMessage(e))
+      this.renderProps()
+    }
+  }
+
+  private patch(values: Partial<Part>) {
+    if (!this.selected) return
+    this.commit((draft) => {
+      const changes = changeTable(draft, this.doc.index.get(this.selected)?.variant)
+      const prev = changes[this.selected]
+      if ("controls" in values)
+        values.controls = { ...(prev && "controls" in prev ? prev.controls : {}), ...values.controls }
+      if (values.transform) values.transform = { ...prev?.transform, ...values.transform }
+      if (values.params) values.params = { ...prev?.params, ...values.params }
+      changes[this.selected] = { ...prev, ...values } as Partial<Part>
+    })
+  }
+
+  private changeCameras(list: Camera[], sync = true) {
+    if (this.solo) {
+      validateCameras(list)
+      if (sync) this.stage.setCameras(list)
+      this.update()
       return
     }
-    case "parent": {
-      const parent = doc.index.get(selected)?.parent
-      if (parent) choose(parent.part.id)
+    this.commit((draft) => (draft.cameras = structuredClone(list)), true, sync)
+  }
+
+  private undo(reverse = false) {
+    const from = reverse ? this.redo : this.history
+    const to = reverse ? this.history : this.redo
+    const last = from.pop()
+    if (!last) return
+    to.push(this.layer)
+    this.install(last, false, true)
+  }
+
+  private revealAncestors() {
+    for (let e = this.doc.index.get(this.selected)?.parent; e; e = e.parent) this.expanded.add(e.part.id)
+  }
+
+  private choose(id: string) {
+    this.host.classList.toggle("selected", Boolean(id))
+    this.selected = id
+    this.inspecting = false
+    if (isBrush(this.tool)) this.tool = "select"
+    this.revealAncestors()
+    this.point = -1
+    this.panel.scrollTop = 0
+    this.update()
+    this.revealSelected()
+  }
+
+  private selectTool(next: Tool) {
+    if (this.stage.parcel) {
+      this.stage.parcel = undefined
+      this.warn("")
+    }
+    this.tool = next
+    this.inspecting = false
+    if (isBrush(this.tool) && this.mode !== "voxel") {
+      if (this.mode === "java") {
+        this.java.leave()
+        this.bindingRequested = false
+        if (!this.sync.paused) this.warn("")
+      }
+      this.mode = "voxel"
+      this.rebuild(false)
+    }
+    this.update()
+  }
+
+  private onHit(hit?: Pick) {
+    if (!hit) {
+      if (!isBrush(this.tool)) this.choose("")
       return
     }
-    case "reseed":
-      return patch({ seed: newSeed() })
-    case "focus":
-      return focus()
-    case "remove":
-      return commit((draft) => {
-        draft.added = draft.added?.filter((p) => p.id !== selected)
-        draft.placements = draft.placements?.filter((p) => p.id !== selected)
-        const inside = (key: string) => key === selected || key.startsWith(selected + "/")
-        for (const key of Object.keys(draft.changes ?? {})) if (inside(key)) delete draft.changes![key]
-        for (const table of Object.values(draft.variants ?? {}))
-          for (const key of Object.keys(table)) if (inside(key)) delete table[key]
-        if (draft.marks) draft.marks = draft.marks.filter((m) => !m.owner || !inside(m.owner))
-      })
-    case "reset":
-      return commit((draft) => {
-        delete draft.changes?.[selected]
-        delete changeTable(draft, doc.index.get(selected)?.variant)[selected]
-      })
-    case "add-point":
-    case "remove-point": {
-      if (!p || !("points" in p)) return
-      const points = [...p.points],
-        i = point < 0 ? points.length - 1 : point
-      if (key === "remove-point") {
-        points.splice(i, 1)
-        point = Math.max(0, i - 1)
-      } else {
-        const a = points[i],
-          b = points[i + 1] ?? (p.kind === "face" ? points[0] : undefined)
-        point = i + 1
-        points.splice(
-          point,
-          0,
-          map3((j) => (b ? (a[j] + b[j]) / 2 : 2 * a[j] - points[i - 1][j])),
+    const cell = hit.cell
+    const previous = cell && this.rendered.marks.get(cell.join(","))
+    const owner = hit.id || (previous != null ? this.layer.marks?.[previous].owner : undefined)
+    const original =
+      this.mode === "java" && cell ? (this.solo ? this.soloPreview : this.preview).materialAt(cell) : hit.material
+    if (original && owner) this.java.hit(owner, original)
+    byId("location").textContent = [owner, hit.material, cell?.join("  ")].filter(Boolean).join("  ·  ")
+    if (!isBrush(this.tool)) return this.choose(owner ?? "")
+    if (!cell || this.computing) return
+    if (this.tool === "pick") {
+      this.material = hit.material!
+      return this.selectTool("brush")
+    }
+    const n = hit.normal.toArray()
+    const axis = n.map(Math.abs).indexOf(Math.max(...n.map(Math.abs)))
+    const dest =
+      this.extrude && this.tool === "brush"
+        ? map3((i) => cell[i] + (i === axis ? Math.sign(n[i]) : 0))
+        : cell
+    const mark = makeMark(
+      this.tool === "erase" ? "air" : this.material,
+      dest,
+      this.attached && owner ? this.doc.index.get(owner) : undefined,
+    )
+    if (this.solo && !mark.owner) mark.scope = this.solo
+    const existing = this.rendered.marks.get(dest.join(","))
+    this.commit((draft) => {
+      const marks = (draft.marks ??= [])
+      if (existing != null) marks.splice(existing, 1)
+      marks.push(mark)
+    })
+  }
+
+  private onHandle(i: number, world: Point, done: boolean, selectOnly = false) {
+    const entry = this.doc.index.get(this.selected)
+    if (!entry) return
+    this.point = wholeHandle(entry.part) ? -1 : i
+    byId("location").textContent = "XYZ  " + world.join("  ")
+    if (selectOnly) return this.renderProps()
+    const p = entry.part
+    const value = localHandle(entry, world)
+    if (!done) {
+      if (p.kind !== "group" && !wholeHandle(p) && this.mode === "model") {
+        this.stage.scene?.preview?.(
+          "points" in p ? { ...p, points: p.points.map((v, j) => (j === i ? value : v)) } : { ...p, center: value },
         )
       }
-      return patch({ points })
-    }
-    case "maximize":
-      return stage.maximize(stage.active)
-    case "layout":
-      stage.enlarged = ""
-      changeCameras(layout(stage.cameras()))
       return
-    case "new-camera": {
-      const next = {
-        ...stage.current().camera,
-        id: "camera-" + crypto.randomUUID().slice(0, 8),
-        name: "相机 " + (stage.frames.length + 1),
+    }
+    if (p.kind === "group" || wholeHandle(p)) this.patch({ transform: { translate: value } })
+    else if ("points" in p) this.patch({ points: p.points.map((v, j) => (j === i ? value : v)) })
+    else this.patch({ center: value })
+    this.stage.select(this.rendered.index.get(this.selected), i)
+  }
+
+  private renderTreePanel() {
+    this.revealSelected = renderTree({
+      doc: this.doc,
+      rendered: this.rendered,
+      solo: this.solo,
+      selected: this.inspecting ? undefined : this.selected,
+      filter: this.search.value,
+      expanded: this.expanded,
+    })
+  }
+
+  private openFiles(path?: string) {
+    void showFiles(
+      this.doc,
+      this.units,
+      path,
+      (id, only) => {
+        this.search.value = ""
+        if (only && this.solo !== id) this.showOnly(id)
+        else {
+          if (!only && this.solo) this.showOnly()
+          this.choose(id)
+        }
+      },
+      this.showProjects,
+    ).catch((e) => this.warn(errorMessage(e)))
+  }
+
+  private renderProps() {
+    const entry = this.doc.index.get(this.selected)
+    this.stage.pointTool = this.tool === "pointTool"
+    this.stage.select(
+      this.inspecting || isBrush(this.tool) ? undefined : this.rendered.index.get(this.selected),
+      this.point,
+    )
+    if (byId("right").hidden) return
+    const events = {
+      action: (key: string) => this.dispatchAction(key),
+      change: (key: string, value: unknown) => this.onPropertyChange(key, value),
+    }
+    if (this.inspecting) {
+      cameraPanel(this.panel, events, this.stage.current().camera, this.stage.frames.length > 1)
+    } else if (isBrush(this.tool)) {
+      brushPanel(
+        this.panel,
+        events,
+        this.doc.project,
+        this.tool,
+        this.material,
+        this.attached,
+        this.extrude,
+        this.layer.marks ?? [],
+      )
+    } else if (entry) {
+      const location = locatePart(this.doc, this.units, this.selected)
+      const def = location && this.doc.instances.get(location.instance)?.definition
+      partPanel(this.panel, events, {
+        project: this.doc.project,
+        entry,
+        selectedPoint: this.point,
+        buildingName: this.doc.instances.get(this.selected)?.definition.name,
+        dimensions: (this.rendered.boxes.get(this.selected) ?? this.doc.boxes.get(this.selected))?.size,
+        owner: def && namespace(def),
+        sourcePath: location?.file,
+        allowTrial: !this.trial,
+      })
+    } else {
+      this.panel.innerHTML =
+        '<div class="block">从视口或场景树选择一个部件。<p class="fine">点击场景上方的 ＋ 新建几何体。</p></div>'
+    }
+    byId("remove").hidden =
+      this.inspecting ||
+      isBrush(this.tool) ||
+      !(
+        this.layer.added?.some((p) => p.id === this.selected) ||
+        this.layer.placements?.some((p) => p.id === this.selected)
+      )
+    byId("reset").hidden = this.inspecting || isBrush(this.tool) || !entry || !changesAt(this.layer, entry)
+  }
+
+  private renderActions() {
+    const buttons = byId("actions").querySelectorAll("button")
+    buttons[0].disabled = !this.history.length
+    buttons[1].disabled = !this.redo.length
+  }
+
+  private renderStatsPanel() {
+    renderStats({
+      stage: this.stage,
+      mode: this.mode,
+      tool: this.tool,
+      parts: this.rendered.index.size,
+      count: this.count,
+    })
+  }
+
+  private update() {
+    if (this.rendering) return
+    document.body.dataset.solo = this.solo ?? ""
+    if (!byId("left").hidden) this.renderTreePanel()
+    renderViews(this.stage)
+    this.renderProps()
+    this.renderActions()
+    this.renderStatsPanel()
+    this.renderSaveStatus()
+    this.java.progress(this.mode === "java")
+    renderTools({
+      stage: this.stage,
+      mode: this.mode,
+      tool: this.tool,
+      solo: this.solo,
+      trial: this.trial,
+      catalog: this.catalog(),
+    })
+    this.host.classList.toggle("marking", isBrush(this.tool))
+    this.host.classList.toggle("pointTool", this.tool === "pointTool")
+  }
+
+  private onPropertyChange(key: string, value: unknown) {
+    if (this.inspecting) {
+      const list = structuredClone(this.stage.cameras())
+      const c = list.find((item) => item.id === this.stage.active)!
+      if (key === "projection") {
+        if (value === "ortho")
+          c.ortho = round(
+            2 * Math.hypot(...map3((i) => c.eye[i] - c.target[i])) * Math.tan((c.fov * Math.PI) / 360),
+          )
+        else delete c.ortho
+      } else if (key.startsWith("rect.")) {
+        const i = Number(key.slice(5))
+        c.rect[i] = Number(value) / 100
+        for (const j of [0, 1]) {
+          if (c.rect[j] + c.rect[j + 2] > 1) {
+            if (i === j) c.rect[j + 2] = 1 - c.rect[j]
+            else c.rect[j] = 1 - c.rect[j + 2]
+          }
+        }
+      } else Object.assign(c, { [key]: value })
+      return this.changeCameras(list)
+    }
+    if (key === "attached") {
+      this.attached = value === "part"
+      return
+    }
+    if (key === "extrude") {
+      this.extrude = value === "add"
+      return
+    }
+    const p = this.doc.index.get(this.selected)?.part
+    if (!p) return
+    if (key.startsWith("controls.")) this.patch({ controls: { [key.slice(9)]: Number(value) } })
+    else if (key.startsWith("params.")) this.patch({ params: { [key.slice(7)]: Number(value) } })
+    else if (key.startsWith("points.") && "points" in p) {
+      this.point = Number(key.slice(7))
+      this.patch({ points: p.points.map((v, i) => (i === this.point ? (value as Point) : v)) })
+    } else if (["translate", "rotate", "scale"].includes(key)) this.patch({ transform: { [key]: value } })
+    else if (key === "sampling" && value === "fraction") this.patch({ sampling: 0.5 })
+    else if (key === "smooth") this.patch({ smooth: value === "yes" })
+    else if (key === "fraction") this.patch({ sampling: Number(value) })
+    else if (key !== "fill" || value !== "-") this.patch({ [key]: value })
+  }
+
+  private focus(all = false) {
+    const entry = this.doc.index.get(this.selected)
+    const bounds = !all && entry && !this.inspecting ? this.rendered.boxes.get(entry.part.id) : this.rendered.bounds
+    if (!bounds) return
+    const cameras = this.stage.frames.map(({ camera: c, el }) => {
+      if (!all && c.id !== this.stage.active) return c
+      const aspect =
+        el.clientWidth && el.clientHeight
+          ? el.clientWidth / el.clientHeight
+          : (this.host.clientWidth * c.rect[2]) / (this.host.clientHeight * c.rect[3]) || 1
+      return frameCamera(c, bounds, aspect)
+    })
+    if (all) this.stage.setCameras(cameras)
+    else this.changeCameras(cameras)
+  }
+
+  // 只显示仅作用于当前视图，不写入 edits.json 或撤销栈。
+  private showOnly(id?: string) {
+    this.stage.flush()
+    this.stage.parcel = undefined
+    this.solo = id && id !== this.solo ? id : undefined
+    const url = new URL(location.href)
+    if (this.solo) url.searchParams.set("solo", this.solo)
+    else url.searchParams.delete("solo")
+    window.history.replaceState(null, "", url)
+    this.rendered = isolate(this.doc, this.layer, this.solo)
+    if (!this.solo) {
+      this.stage.setCameras(this.doc.project.scene.cameras)
+      this.soloPreview.dispose()
+    }
+    this.tool = "select"
+    if (this.solo) {
+      this.choose(this.solo)
+      this.focus(true)
+      this.renderProps()
+    } else {
+      this.update()
+    }
+    this.rebuild()
+  }
+
+  private catalog() {
+    return this.doc.instances.get("$root")?.definition.catalog ?? {}
+  }
+
+  private addDesign(design: string, translate: Point, values?: Record<string, number>) {
+    const id = "site-" + crypto.randomUUID().slice(0, 8)
+    this.commit((draft) =>
+      (draft.placements ??= []).push({ id, design, seed: newSeed(), params: values, transform: { translate } }),
+    )
+    if (!this.doc.index.has(id)) return
+    this.search.value = ""
+    this.choose(id)
+  }
+
+  private drawParcel(key: string) {
+    byId("creation").hidePopover()
+    const child = this.catalog()[key]
+    if (!child?.parcel) return
+    this.selectTool("select")
+    const { min = 1, max = Infinity } = child.parcel
+    this.stage.parcel = (a, b) => {
+      this.warn("")
+      this.update()
+      const width = Math.abs(a[0] - b[0]),
+        depth = Math.abs(a[2] - b[2])
+      if (!width || !depth) return
+      if (Math.min(width, depth) < min || Math.max(width, depth) > max) {
+        return this.warn(
+          "所选 " + width + " × " + depth + "，" + child.name + " 的每条边应在 " + min + " 到 " + max + " 格之间",
+        )
       }
-      stage.enlarged = ""
-      changeCameras(layout([...stage.cameras(), next]))
-      return stage.activate(next.id, true)
+      this.addDesign(key, [(a[0] + b[0]) / 2, 0, (a[2] + b[2]) / 2], { width, depth })
     }
-    case "remove-camera":
-      return changeCameras(layout(stage.cameras().filter((c) => c.id !== stage.active)))
-    case "export-schem":
-      return void downloadSchem(doc.project.scene.title, { code, layer, solo }, download)
-    case "export": {
-      if (computing || !stage.scene) return warn("请等待构建完成")
-      const png = stage.capture()
-      if (png) download(png, doc.project.scene.title + "-" + stage.active + "-" + mode + ".png")
-      return
+    this.warn("在任意视口拖出" + child.name + "的范围 · 地面 Y = 0 · 每边至少 " + min + " 格", true)
+    this.update()
+  }
+
+  private switchMode(next: Mode) {
+    if (this.mode === next) return
+    if (next !== "java") this.bindingRequested = false
+    if (this.mode === "java" || next === "java") {
+      this.blocks = undefined
+      this.fullFrame = undefined
+      this.java.leave()
+      if (!this.sync.paused) this.warn("")
+    }
+    this.mode = next
+    if (isBrush(this.tool)) this.tool = "select"
+    this.update()
+    this.rebuild(false)
+  }
+
+  private editVertices(addPoint: boolean) {
+    const p = this.doc.index.get(this.selected)?.part
+    if (!p || !("points" in p)) return
+    const points = [...p.points]
+    const i = this.point < 0 ? points.length - 1 : this.point
+    if (!addPoint) {
+      points.splice(i, 1)
+      this.point = Math.max(0, i - 1)
+    } else {
+      const a = points[i]
+      const b = points[i + 1] ?? (p.kind === "face" ? points[0] : undefined)
+      this.point = i + 1
+      points.splice(
+        this.point,
+        0,
+        map3((j) => (b ? (a[j] + b[j]) / 2 : 2 * a[j] - points[i - 1][j])),
+      )
+    }
+    this.patch({ points })
+  }
+
+  private dispatchAction(key: string) {
+    this.stage.flush()
+    if (key.startsWith("open-source:")) return this.openFiles(key.slice(12))
+    if (key.startsWith("unmark:"))
+      return this.commit((draft) => draft.marks!.splice(Number(key.slice(7)), 1))
+    if (key.startsWith("camera:")) return this.stage.activate(key.slice(7), true)
+    if (key.startsWith("material:")) {
+      if (isBrush(this.tool)) {
+        this.material = key.slice(9)
+        return this.selectTool("brush")
+      }
+      return this.patch({ fill: key.slice(9) })
+    }
+    if (this.solo && /^(draw|place|insert):/.test(key)) this.showOnly()
+    if (key.startsWith("draw:")) return this.drawParcel(key.slice(5))
+    if (key.startsWith("place:")) {
+      byId("creation").hidePopover()
+      const [x, , z] = this.stage.current().camera.target
+      return this.addDesign(key.slice(6), [Math.round(x), 0, Math.round(z)])
+    }
+    if (key.startsWith("insert:")) {
+      byId("creation").hidePopover()
+      const part = insertPart(key.slice(7) as keyof typeof kinds, this.stage.current().camera)
+      if (!this.doc.project.palette.porcelain) part.fill = Object.keys(this.doc.project.palette)[0]
+      this.commit((draft) => (draft.added ??= []).push(part))
+      this.search.value = ""
+      return this.choose(part.id)
+    }
+
+    switch (key) {
+      case "leave-solo":
+        return this.showOnly()
+      case "bind-java":
+        if (this.trial) return this.warn("请在建筑工程中绑定方块。单独试验不会写入文件。")
+        if (this.mode === "java" && !this.computing && this.java.ready)
+          return void this.pickJava().catch((e) => this.warn(errorMessage(e)))
+        this.bindingRequested = true
+        if (this.mode !== "java") return this.switchMode("java")
+        if (!this.computing) this.rebuild(false)
+        return
+      case "java":
+      case "voxel":
+      case "model":
+        return this.switchMode(key)
+      case "select":
+      case "pointTool":
+      case "brush":
+      case "erase":
+      case "pick":
+        return this.selectTool(key)
+      case "undo":
+        return this.undo()
+      case "redo":
+        return this.undo(true)
+      case "inspect-branch":
+        window.open("?" + new URLSearchParams({ subtree: this.selected, mode: this.mode }), "_blank", "noopener")
+        return
+      case "parent": {
+        const parent = this.doc.index.get(this.selected)?.parent
+        if (parent) this.choose(parent.part.id)
+        return
+      }
+      case "reseed":
+        return this.patch({ seed: newSeed() })
+      case "focus":
+        return this.focus()
+      case "remove":
+        return this.commit((draft) => {
+          draft.added = draft.added?.filter((p) => p.id !== this.selected)
+          draft.placements = draft.placements?.filter((p) => p.id !== this.selected)
+          const inside = (id: string) => id === this.selected || id.startsWith(this.selected + "/")
+          for (const id of Object.keys(draft.changes ?? {})) if (inside(id)) delete draft.changes![id]
+          for (const table of Object.values(draft.variants ?? {}))
+            for (const id of Object.keys(table)) if (inside(id)) delete table[id]
+          if (draft.marks) draft.marks = draft.marks.filter((m) => !m.owner || !inside(m.owner))
+        })
+      case "reset":
+        return this.commit((draft) => {
+          delete draft.changes?.[this.selected]
+          delete changeTable(draft, this.doc.index.get(this.selected)?.variant)[this.selected]
+        })
+      case "add-point":
+      case "remove-point":
+        return this.editVertices(key === "add-point")
+      case "maximize":
+        return this.stage.maximize(this.stage.active)
+      case "layout":
+        this.stage.enlarged = ""
+        return this.changeCameras(tileCameras(this.stage.cameras()))
+      case "new-camera": {
+        const next = {
+          ...this.stage.current().camera,
+          id: "camera-" + crypto.randomUUID().slice(0, 8),
+          name: "相机 " + (this.stage.frames.length + 1),
+        }
+        this.stage.enlarged = ""
+        this.changeCameras(tileCameras([...this.stage.cameras(), next]))
+        return this.stage.activate(next.id, true)
+      }
+      case "remove-camera":
+        return this.changeCameras(tileCameras(this.stage.cameras().filter((c) => c.id !== this.stage.active)))
+      case "export-schem":
+        return void downloadSchem(
+          this.doc.project.scene.title,
+          { code: this.sync.code, layer: this.layer, solo: this.solo },
+          downloadUrl,
+        )
+      case "export": {
+        if (this.computing || !this.stage.scene) return this.warn("请等待构建完成")
+        const png = this.stage.capture()
+        if (png)
+          downloadUrl(png, this.doc.project.scene.title + "-" + this.stage.active + "-" + this.mode + ".png")
+        return
+      }
     }
   }
-}
-function bind() {
-  showProjects = bindProjectPicker(async () => {
-    stage.flush()
-    await latestSave
-    if (dirty || paused) throw Error("当前工程有未保存的修改。请关闭此窗口，先下载或保存修改。")
-    if (trial && history.length && !confirm("切换建筑将离开单独试验并丢弃试验中的修改。继续打开吗？"))
-      throw Error("已取消，当前试验仍保留。")
-  })
-  function openPicker() {
-    if (stage.parcel) selectTool("select")
+
+  private openPicker() {
+    if (this.stage.parcel) this.selectTool("select")
     for (const popover of document.querySelectorAll<HTMLElement>(":popover-open")) popover.hidePopover()
     for (const modal of document.querySelectorAll<HTMLDialogElement>("dialog[open]:not(#project-picker)"))
       modal.close()
-    showProjects()
+    this.showProjects()
   }
-  byId("open-project").onclick = openPicker
-  bindWorkbench(() => {
-    if (!doc) return
-    tree()
-    revealSelected()
-  })
-  document.querySelectorAll<HTMLElement>("[data-symbol]").forEach((el) => {
-    el.innerHTML = icon(symbols[el.dataset.symbol as SymbolName])
-  })
-  const layoutObserver = new ResizeObserver(() => {
-    if (solo) stage.draw()
-  })
-  for (const id of ["left", "right", "dock"]) layoutObserver.observe(byId(id))
-  byId("solo-bar").onclick = () => showOnly()
-  byId("tree").onclick = (e) => {
-    const el = e.target as Element,
-      id = el.closest<HTMLElement>("[data-part]")?.dataset.part
-    if (!id) return
-    const key = el.closest<HTMLElement>("[data-action]")?.dataset.action
-    if (key === "solo" || (key === "visible" && e.shiftKey)) {
-      if (solo !== id) inspectSelection()
-      return showOnly(id)
-    }
-    if (key === "toggle") {
-      if (expanded.has(id)) expanded.delete(id)
-      else expanded.add(id)
-      tree()
-    } else if (key === "visible") {
-      const entry = doc.index.get(id)!
-      commit((draft) => {
-        for (let item: typeof entry | undefined = entry; item; item = item.parent) {
-          const changes = changeTable(draft, item.variant)
-          const k = item.part.id
-          if (item === entry || item.part.hidden) changes[k] = { ...changes[k], hidden: !entry.hidden }
-        }
-      })
-    } else {
-      inspectSelection()
-      if (doc.index.get(id)?.part.kind === "group") expanded.add(id)
-      choose(id)
-    }
-  }
-  byId("files").onclick = () => {
-    if (doc) files()
-  }
-  search.oninput = () => {
-    if (!doc) return
-    byId("tree").scrollTop = 0
-    tree()
-  }
-  new ResizeObserver(() => {
-    if (doc && !byId("left").hidden) tree()
-  }).observe(byId("tree"))
-  bindCreationMenu(() => doc && catalog())
-  for (const id of ["dock", "options", "tools", "views", "creation"])
-    byId(id).onclick = (e) => {
-      const cmd = (e.target as Element).closest<HTMLElement>("[data-action]")?.dataset.action
-      if (!cmd || !doc) return
-      if (id === "views" || (id === "tools" && !["maximize", "focus"].includes(cmd) && !cmd.startsWith("draw:")))
-        inspectSelection()
-      if (id === "options") byId("options").hidePopover()
-      action(cmd)
-    }
-  for (const id of ["new-camera", "layout", "reset", "remove"])
-    byId(id).onclick = () => {
-      if (doc) action(id)
-    }
-  const guide = byId("guide") as HTMLDialogElement
-  byId("help").onclick = () => {
-    byId("options").hidePopover()
-    guide.showModal()
-  }
-  guide.querySelector("button")!.onclick = () => guide.close()
-  window.onkeydown = (e) => {
+
+  private onKeyDown(e: KeyboardEvent, guide: HTMLDialogElement) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "o") {
       e.preventDefault()
-      openPicker()
+      this.openPicker()
       return
     }
     if (document.querySelector("#project-picker[open],#java-picker[open]")) return
     if (
-      !doc ||
+      !this.source ||
       guide.open ||
       document.querySelector(":popover-open") ||
-      (byId("workspace") as HTMLDialogElement).open ||
+      byId<HTMLDialogElement>("workspace").open ||
       (e.target as Element)?.matches("input,select,textarea")
     )
       return
     if (e.key === "Tab") {
       e.preventDefault()
-      action(mode === "model" ? "voxel" : "model")
+      this.switchMode(this.mode === "model" ? "voxel" : "model")
     }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault()
-      undo(e.shiftKey)
+      this.undo(e.shiftKey)
     }
     if (e.key === "Escape") {
-      if (solo && tool === "select" && !stage.parcel) showOnly()
-      else selectTool("select")
+      if (this.solo && this.tool === "select" && !this.stage.parcel) this.showOnly()
+      else this.selectTool("select")
     }
-    if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "s" && selected && doc.index.has(selected))
-      showOnly(selected)
-    if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "f") focus()
+    if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "s" && this.selected && this.doc.index.has(this.selected))
+      this.showOnly(this.selected)
+    if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "f") this.focus()
   }
-  window.onbeforeunload = (e) => {
-    stage.flush()
-    if (dirty || writing) {
-      e.preventDefault()
-      e.returnValue = true
+
+  private bindEvents() {
+    this.showProjects = bindProjectPicker(async () => {
+      this.stage.flush()
+      await this.sync.latestSave
+      if (this.sync.dirty || this.sync.paused)
+        throw Error("当前工程有未保存的修改。请关闭此窗口，先下载或保存修改。")
+      if (
+        this.trial &&
+        this.history.length &&
+        !confirm("切换建筑将离开单独试验并丢弃试验中的修改。继续打开吗？")
+      )
+        throw Error("已取消，当前试验仍保留。")
+    })
+    byId("open-project").onclick = () => this.openPicker()
+    bindWorkbench(() => {
+      if (!this.source) return
+      this.renderTreePanel()
+      this.revealSelected()
+    })
+    document.querySelectorAll<HTMLElement>("[data-symbol]").forEach((el) => {
+      el.innerHTML = icon(symbols[el.dataset.symbol as SymbolName])
+    })
+    const layoutObserver = new ResizeObserver(() => {
+      if (this.solo) this.stage.draw()
+    })
+    for (const id of ["left", "right", "dock"]) layoutObserver.observe(byId(id))
+    byId("solo-bar").onclick = () => this.showOnly()
+    byId("tree").onclick = (e) => {
+      const el = e.target as Element
+      const id = el.closest<HTMLElement>("[data-part]")?.dataset.part
+      if (!id) return
+      const key = el.closest<HTMLElement>("[data-action]")?.dataset.action
+      if (key === "solo" || (key === "visible" && e.shiftKey)) {
+        if (this.solo !== id) inspectSelection()
+        return this.showOnly(id)
+      }
+      if (key === "toggle") {
+        if (this.expanded.has(id)) this.expanded.delete(id)
+        else this.expanded.add(id)
+        this.renderTreePanel()
+      } else if (key === "visible") {
+        const entry = this.doc.index.get(id)!
+        this.commit((draft) => {
+          for (let item: typeof entry | undefined = entry; item; item = item.parent) {
+            const changes = changeTable(draft, item.variant)
+            const k = item.part.id
+            if (item === entry || item.part.hidden) changes[k] = { ...changes[k], hidden: !entry.hidden }
+          }
+        })
+      } else {
+        inspectSelection()
+        if (this.doc.index.get(id)?.part.kind === "group") this.expanded.add(id)
+        this.choose(id)
+      }
+    }
+    byId("files").onclick = () => {
+      if (this.source) this.openFiles()
+    }
+    this.search.oninput = () => {
+      if (!this.source) return
+      byId("tree").scrollTop = 0
+      this.renderTreePanel()
+    }
+    new ResizeObserver(() => {
+      if (this.source && !byId("left").hidden) this.renderTreePanel()
+    }).observe(byId("tree"))
+    bindCreationMenu(() => this.source && this.catalog())
+    for (const id of ["dock", "options", "tools", "views", "creation"]) {
+      byId(id).onclick = (e) => {
+        const cmd = (e.target as Element).closest<HTMLElement>("[data-action]")?.dataset.action
+        if (!cmd || !this.source) return
+        if (id === "views" || (id === "tools" && !["maximize", "focus"].includes(cmd) && !cmd.startsWith("draw:")))
+          inspectSelection()
+        if (id === "options") byId("options").hidePopover()
+        this.dispatchAction(cmd)
+      }
+    }
+    for (const id of ["new-camera", "layout", "reset", "remove"]) {
+      byId(id).onclick = () => {
+        if (this.source) this.dispatchAction(id)
+      }
+    }
+    const guide = byId<HTMLDialogElement>("guide")
+    byId("help").onclick = () => {
+      byId("options").hidePopover()
+      guide.showModal()
+    }
+    guide.querySelector("button")!.onclick = () => guide.close()
+    window.onkeydown = (e) => this.onKeyDown(e, guide)
+    window.onbeforeunload = (e) => {
+      this.stage.flush()
+      if (this.sync.dirty || this.sync.writing) {
+        e.preventDefault()
+        e.returnValue = true
+      }
     }
   }
 }
+
 try {
-  if (rendering) document.body.classList.add("render")
-  else bind()
-  stage = new Stage(
-    host,
-    {
-      clearSpace: (el) => (solo && !rendering ? clearSpace(el) : undefined),
-      pick: onHit,
-      handle,
-      save: (list) => changeCameras(list, false),
-      camera(_id, show) {
-        if (show) {
-          inspecting = true
-          tool = "select"
-          panel.scrollTop = 0
-          update()
-        } else {
-          renderViews(stage)
-          if (inspecting) props()
-        }
-      },
-    },
-    !!rendering,
-  )
-  await refresh()
-  if (!rendering && !trial) window.setInterval(() => void refresh(), 1200)
+  await new StudioApp().start()
 } catch (e) {
-  fail(e)
+  byId("loading").hidden = true
+  const notice = byId("notice")
+  notice.hidden = false
+  notice.textContent = errorMessage(e)
+  console.error(e)
 }

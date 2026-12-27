@@ -1,4 +1,6 @@
 import * as T from "three"
+import { cornerAO } from "../geometry/math.ts"
+import { linearToSrgb, SRGB_TO_LINEAR_LUT } from "./color.ts"
 import type { Point } from "../scene/types.ts"
 import type { JavaModels } from "./models.ts"
 
@@ -30,11 +32,8 @@ function texture({ atlas, surfaces, info }: JavaModels) {
   const height = atlasHeight + Math.ceil(layers / columns) * side
   const pixels = new Uint8Array(width * height * 4)
   pixels.set(atlas)
-  const linear = Float32Array.from({ length: 256 }, (_, i) => new T.Color(i / 255, 0, 0).convertSRGBToLinear().r)
-  function encode(x: number) {
-    return Math.round(255 * (x < 0.0031308 ? 12.92 * x : 1.055 * Math.min(1, x) ** (1 / 2.4) - 0.055))
-  }
-  // The surface array is premultiplied in linear space, unlike the model atlas.
+  const encode = (x: number) => Math.round(255 * linearToSrgb(x))
+  // 表面纹理数组在线性空间预乘 alpha，需要还原后再写入 sRGB 图集。
   for (let tile = 0; tile < layers; tile++) {
     const left = (tile % columns) * side,
       top = atlasHeight + Math.floor(tile / columns) * side
@@ -46,11 +45,13 @@ function texture({ atlas, surfaces, info }: JavaModels) {
         pixels[to + 3] = alpha
         for (let c = 0; c < 3; c++)
           pixels[to + c] =
-            alpha && alpha !== 255 ? encode((linear[surfaces[from + c]] * 255) / alpha) : surfaces[from + c]
+            alpha && alpha !== 255
+              ? encode((SRGB_TO_LINEAR_LUT[surfaces[from + c]] * 255) / alpha)
+              : surfaces[from + c]
       }
     }
   }
-  // Stop at one pixel per tile. Smaller mip levels would mix unrelated tiles.
+  // mipmap 到单瓦片 1×1 为止，再缩小会混入相邻瓦片。
   const levels = [{ data: pixels, width, height }]
   for (let size = side; size > 1; size >>= 1) {
     const prev = levels.at(-1)!,
@@ -74,10 +75,10 @@ function texture({ atlas, surfaces, info }: JavaModels) {
         data[i + 3] = Math.round(sum / 4)
         for (let j = 0; j < 3; j++)
           data[i + j] = encode(
-            (linear[src[a + j]] * aa +
-              linear[src[b + j]] * ab +
-              linear[src[c + j]] * ac +
-              linear[src[d + j]] * ad) /
+            (SRGB_TO_LINEAR_LUT[src[a + j]] * aa +
+              SRGB_TO_LINEAR_LUT[src[b + j]] * ab +
+              SRGB_TO_LINEAR_LUT[src[c + j]] * ac +
+              SRGB_TO_LINEAR_LUT[src[d + j]] * ad) /
               sum,
           )
       }
@@ -246,12 +247,7 @@ class JavaMesh extends T.Mesh<T.BufferGeometry, T.MeshLambertMaterial | T.MeshBa
   }
 }
 
-function shade(a: number, b: number, c: number) {
-  return a && b ? 0.44 : 1 - 0.23 * (a + b) - 0.13 * c
-}
-
-// Each cube face visits a 3x3 plane just outside its own cell. The lookup
-// already includes the one-cell halo of adjacent chunks, including corners.
+// 每个立方体面采样外侧 3×3 邻格；查找表已包含相邻分块的一格边距（含对角）。
 function occlusion(at: Lookup, solid: Uint8Array, x: number, y: number, z: number, side: number, ao: number[]) {
   const axis = side >> 1
   const [ax, ay, az] = normals[2 * ((axis + (side & 1 ? 1 : 2)) % 3) + 1]
@@ -260,10 +256,10 @@ function occlusion(at: Lookup, solid: Uint8Array, x: number, y: number, z: numbe
     right = solid[at(x + ax, y + ay, z + az)]
   const down = solid[at(x - bx, y - by, z - bz)],
     up = solid[at(x + bx, y + by, z + bz)]
-  ao[0] = shade(left, down, solid[at(x - ax - bx, y - ay - by, z - az - bz)])
-  ao[1] = shade(right, down, solid[at(x + ax - bx, y + ay - by, z + az - bz)])
-  ao[2] = shade(right, up, solid[at(x + ax + bx, y + ay + by, z + az + bz)])
-  ao[3] = shade(left, up, solid[at(x - ax + bx, y - ay + by, z - az + bz)])
+  ao[0] = cornerAO(left, down, solid[at(x - ax - bx, y - ay - by, z - az - bz)])
+  ao[1] = cornerAO(right, down, solid[at(x + ax - bx, y + ay - by, z + az - bz)])
+  ao[2] = cornerAO(right, up, solid[at(x + ax + bx, y + ay + by, z + az + bz)])
+  ao[3] = cornerAO(left, up, solid[at(x - ax + bx, y - ay + by, z - az + bz)])
 }
 
 class Batch {

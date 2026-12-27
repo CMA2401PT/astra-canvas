@@ -1,6 +1,6 @@
 # 把 Wavefront OBJ 变成一栋可嵌套的建筑
 
-可以直接试用南岛的[白帆信标](../buildings/atlas/islands/beacon/scene.ts)。它的外壳来自 [beacon.obj](../buildings/atlas/islands/beacon/beacon.obj)，颜色来自 [beacon.mtl](../buildings/atlas/islands/beacon/beacon.mtl)。[白帆岛](../buildings/atlas/islands/retreat/scene.ts) 在入口、步道和林带之间放了一个信标实例。
+`importOBJ` 把 OBJ/MTL 文本转换为标准 `defineBuilding`，支持表面与实心两种体素化模式，可独立打开、缩放与嵌套。示例见南岛的[白帆信标](../buildings/atlas/islands/beacon/scene.ts)（模型 [beacon.obj](../buildings/atlas/islands/beacon/beacon.obj)、材质 [beacon.mtl](../buildings/atlas/islands/beacon/beacon.mtl)）。
 
 ```sh
 ./astra-canvas studio "@/atlas/islands/beacon" --web

@@ -1,4 +1,5 @@
 import { catalog, searchBlocks, type JavaItem } from "../java/catalog.ts"
+import { blockPropertyValues } from "../java/color.ts"
 import { projectMaterials, resolveBlock } from "../java/bindings.ts"
 import { readBindings, writeBinding } from "../java/files.ts"
 import { javaResources } from "../java/resources.ts"
@@ -11,22 +12,14 @@ export async function blocks(query?: string, shape?: string, color?: string, lim
   if (!Number.isSafeInteger(n) || n < 1) throw Error("--limit 需要正整数")
   const items = catalog((await javaResources()).pack)
   const matches = searchBlocks(items, { query, shape, color })
-  const describe = ({ id, name, shape, color, defaults, states }: JavaItem) => {
-    const properties: Record<string, Set<string>> = {}
-    for (const state of Object.keys(states))
-      for (const pair of state.split(",")) {
-        const [k, v] = pair.split("=")
-        if (k) (properties[k] ??= new Set()).add(v)
-      }
-    return {
-      id,
-      name,
-      shape,
-      color,
-      defaults,
-      properties: Object.fromEntries(Object.entries(properties).map(([k, v]) => [k, [...v].sort()])),
-    }
-  }
+  const describe = ({ id, name, shape, color, defaults, states }: JavaItem) => ({
+    id,
+    name,
+    shape,
+    color,
+    defaults,
+    properties: blockPropertyValues({ states }),
+  })
   return { total: matches.length, blocks: matches.slice(0, n).map(describe) }
 }
 

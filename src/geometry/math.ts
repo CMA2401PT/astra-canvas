@@ -55,12 +55,47 @@ export const projectedRadius = (axis: Point, h: Point) =>
   Math.abs(axis[0]) * h[0] + Math.abs(axis[1]) * h[1] + Math.abs(axis[2]) * h[2]
 
 export type Matrix = readonly [Point, Point, Point]
+export type Matrix4Tuple = readonly [
+  number, number, number, number,
+  number, number, number, number,
+  number, number, number, number,
+  number, number, number, number,
+]
 export interface Pose {
   readonly basis: Matrix
   readonly origin: Point
 }
 
 export const IDENTITY: Pose = { basis: [[1, 0, 0], [0, 1, 0], [0, 0, 1]], origin: ORIGIN }
+
+export function mulMatrix(m: Matrix, p: Point): Point {
+  return [dot(m[0], p), dot(m[1], p), dot(m[2], p)]
+}
+
+export function toWorld(pose: Pose, p: Point): Point {
+  return add(pose.origin, mulMatrix(pose.basis, p))
+}
+
+export function toLocal(pose: Pose, p: Point): Point {
+  return mulMatrix(inverse(pose.basis), sub(p, pose.origin))
+}
+
+/** 行主序 4×4 仿射矩阵元素，可直接传入 Three.js Matrix4.set。 */
+export function poseElements({ basis: [a, b, c], origin: [x, y, z] }: Pose): Matrix4Tuple {
+  return [a[0], a[1], a[2], x, b[0], b[1], b[2], y, c[0], c[1], c[2], z, 0, 0, 0, 1]
+}
+
+/** Murmur3 32 位雪崩混合，用于稳定派生种子与体素噪声。 */
+export function mixHash(n: number): number {
+  n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
+  n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
+  return (n ^ (n >>> 16)) >>> 0
+}
+
+/** 体素角点环境光遮蔽：两条邻边均被挡住时忽略对角格。 */
+export function cornerAO(side1: number, side2: number, corner: number): number {
+  return side1 && side2 ? 0.44 : 1 - 0.23 * (side1 + side2) - 0.13 * corner
+}
 
 function transpose(m: Matrix): Matrix {
   const [a, b, c] = m

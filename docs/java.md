@@ -1,6 +1,8 @@
 # 从视觉材质到 Java 方块
 
-道路的填充函数只管哪一格用护栏材质 `rail`。同一份道路，在 Java 视图里可以选铁栏杆，也可以选橡木栅栏。先在副本里改绑定，便于对照同一机位下的效果。
+AstraCanvas 把视觉创作与 Minecraft 方块选材解耦：填充函数只输出抽象材质名（如 `rail`），交付前再通过 `java.json` 把它映射到具体 Java 方块（如 `minecraft:iron_bars` 或 `minecraft:oak_fence`）。原理见[架构说明](architecture.md)。
+
+先打包一份副本，便于在工作台里对比同一机位下的体素与 Java 效果：
 
 ## 在工作台试选
 

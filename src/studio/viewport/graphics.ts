@@ -1,5 +1,6 @@
 import { coast } from "./coast.ts"
-import { pathPoints } from "../../geometry/curves.ts"
+import { faceTriangles, pathPoints } from "../../geometry/curves.ts"
+import { poseElements } from "../../geometry/math.ts"
 import * as T from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { indexParts } from "../../scene/document.ts"
@@ -28,7 +29,7 @@ const up = new T.Vector3(0, 1, 0)
 /** 按法向向两边各挤出一半。分片建模，非共面的三角形也能单独显示。 */
 function faceGeometry(p: Leaf & { kind: "face" }) {
   const vertices = p.points.map(vector)
-  const triangles = p.triangles ?? vertices.slice(2).map((_, i) => [0, i + 1, i + 2])
+  const triangles = faceTriangles(p)
   const xyz: number[] = []
   const tri = (a: T.Vector3, b: T.Vector3, c: T.Vector3) => {
     xyz.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z)
@@ -123,9 +124,7 @@ export function buildModel(project: Project): ViewScene {
     mesh.userData.material = key
     mesh.castShadow = !mesh.material.transparent
     mesh.receiveShadow = true
-    const [a, b, c] = pose.basis,
-      [x, y, z] = pose.origin
-    mesh.matrix.set(...a, x, ...b, y, ...c, z, 0, 0, 0, 1)
+    mesh.matrix.set(...poseElements(pose))
     mesh.matrixAutoUpdate = false
     mesh.matrixWorldNeedsUpdate = true
     objects.add(mesh)
