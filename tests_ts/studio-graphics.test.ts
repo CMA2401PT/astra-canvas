@@ -153,3 +153,16 @@ test("浮动面板旁的独显取景能从可见中心准确拾取，切换布�
     assert.deepEqual(camera, before)
   }
 })
+test("深色展台在两种预览中保留深色背景，普通工作室颜色不变", () => {
+  const p = project({ id: "sample", kind: "box", size: [3, 1, 2], center: [0, 0, 0], fill: "marble" })
+  for (const mode of ["ink", "studio"] as const) {
+    p.scene.environment = mode
+    for (const view of [buildModel(p), buildVoxels(p, rasterize(p))]) {
+      assert(view.scene.background instanceof T.Color)
+      assert.equal(view.scene.background.getHex(), mode === "ink" ? 0x020d10 : 0xe4e9ed)
+      const hits = view.pick(new T.Raycaster(new T.Vector3(0, 10, 0), new T.Vector3(0, -1, 0)))
+      assert.equal(hits?.id, "sample")
+      view.dispose()
+    }
+  }
+})

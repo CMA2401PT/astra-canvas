@@ -189,7 +189,8 @@ function studio(
   environment?: Project["scene"]["environment"],
 ): ViewScene {
   const scene = new T.Scene()
-  scene.background = new T.Color(0xe4e9ed)
+  const ink = environment === "ink"
+  scene.background = new T.Color(ink ? 0x020d10 : 0xe4e9ed)
   scene.add(objects)
   const bounds = new T.Box3().setFromObject(objects, !voxels)
   if (bounds.isEmpty()) bounds.set(new T.Vector3(-5, 0, -5), new T.Vector3(5, 10, 5))
@@ -200,6 +201,14 @@ function studio(
   const rim = new T.DirectionalLight(0xd6e9ff, 0.6)
   rim.position.set(0.65, 0.25, -1)
   sun.position.set(-0.58, 1, 0.64).multiplyScalar(span).add(center)
+  // 深色展台以柔和的顶光照亮纸面。缩短投影，避免悬在纸面上的细线出现第二重轮廓。
+  if (ink) {
+    sun.position.set(-0.32, 1, -0.24).multiplyScalar(span).add(center)
+    sun.color.set(0xfffafa)
+    sun.intensity = 1.61
+    sky.intensity = 2.12
+    rim.intensity = 0.48
+  }
   sun.target.position.copy(center)
   sun.castShadow = true
   const shadow = sun.shadow,
@@ -226,7 +235,7 @@ function studio(
     plane.rotation.x = -Math.PI / 2
     plane.position.set(center.x, bounds.min.y - 0.001, center.z)
     plane.renderOrder = -1
-    if (!disposeSky) scene.add(plane)
+    if (!disposeSky && !ink) scene.add(plane)
   }
 
   return {

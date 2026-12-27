@@ -65,9 +65,10 @@ export interface Camera {
   fov: number // degrees
   ortho?: number // vertical span
   fitAspect?: number // preserve the orthographic composition in narrower panels
+  avoidPanels?: boolean // keep the composition clear of the dock and side panels in Studio
   rect: [number, number, number, number] // x,y,w,h in fractions
 }
-export type Environment = "studio" | "coast"
+export type Environment = "studio" | "coast" | "ink"
 export interface Scene {
   environment?: Environment
   selection?: string

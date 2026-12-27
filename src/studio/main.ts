@@ -1,6 +1,6 @@
 import { map3 } from "../geometry/math.ts"
 import { namespace } from "../scene/assets.ts"
-import type { Source } from "../scene/building.ts"
+import { isBuilding, type Source } from "../scene/building.ts"
 import {
   changeTable,
   changesAt,
@@ -120,7 +120,8 @@ class StudioApp {
     this.stage = new Stage(
       this.host,
       {
-        clearSpace: (el) => (this.solo && !this.rendering ? clearSpace(el) : undefined),
+        clearSpace: (el, camera) =>
+          !this.rendering && (this.solo || camera.avoidPanels) ? clearSpace(el) : undefined,
         pick: (hit) => this.onHit(hit),
         handle: (i, world, done, selectOnly) => this.onHandle(i, world, done, selectOnly),
         save: (list) => this.changeCameras(list, false),
@@ -708,6 +709,20 @@ class StudioApp {
     else if (key !== "fill" || value !== "-") this.patch({ [key]: value })
   }
 
+  private home() {
+    if (!this.source) return
+    this.stage.flush()
+    const cameras = isBuilding(this.source) ? this.source.cameras : this.source.scene.cameras
+    const initial = cameras?.find((c) => c.id === this.stage.active)
+    if (!initial) return this.warn("当前视口没有预设机位。")
+    // 恢复原来的镜头，保留用户排好的画框和其他机位。
+    this.changeCameras(
+      this.stage.cameras().map((c) =>
+        c.id === initial.id ? { ...structuredClone(initial), name: c.name, rect: c.rect } : c,
+      ),
+    )
+  }
+
   private focus(all = false) {
     const entry = this.doc.index.get(this.selected)
     const bounds = !all && entry && !this.inspecting ? this.rendered.boxes.get(entry.part.id) : this.rendered.bounds
@@ -888,6 +903,8 @@ class StudioApp {
         return this.patch({ seed: newSeed() })
       case "focus":
         return this.focus()
+      case "home":
+        return this.home()
       case "remove":
         return this.commit((draft) => {
           draft.added = draft.added?.filter((p) => p.id !== this.selected)
@@ -977,6 +994,10 @@ class StudioApp {
     if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "s" && this.selected && this.doc.index.has(this.selected))
       this.showOnly(this.selected)
     if (!e.ctrlKey && !e.metaKey && e.key.toLowerCase() === "f") this.focus()
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && e.key === "Home") {
+      e.preventDefault()
+      this.home()
+    }
   }
 
   private bindEvents() {
@@ -1002,7 +1023,7 @@ class StudioApp {
       el.innerHTML = icon(symbols[el.dataset.symbol as SymbolName])
     })
     const layoutObserver = new ResizeObserver(() => {
-      if (this.solo) this.stage.draw()
+      if (this.solo || this.rendered?.project.scene.cameras.some((c) => c.avoidPanels)) this.stage.draw()
     })
     for (const id of ["left", "right", "dock"]) layoutObserver.observe(byId(id))
     byId("solo-bar").onclick = () => this.showOnly()

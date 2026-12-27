@@ -609,3 +609,52 @@ test("从更多菜单导出 .schem，遵守隐藏、只显示和单独试验，�
   assert.equal(await readFile(join(dir, "edits.json"), "utf8"), edits)
   assert.deepEqual(errors, [])
 })
+test("预设机位避开底栏，旋转后可用 Home 和菜单回到原构图", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(join(dir, "scene.ts"), `
+    export default {
+      name: "满幅图板", environment: "ink",
+      build: () => [{ id: "card", kind: "box", center: [0, 0, 0], size: [24, 1, 16], fill: "porcelain" }],
+      cameras: [{ id: "top", name: "全景", eye: [0, 25, 0.0001], target: [0, 0, 0],
+        fov: 45, ortho: 16.3, fitAspect: 1.5, avoidPanels: true, rect: [0, 0, 1, 1] }],
+    }
+  `)
+  const { page, ready, errors, openScene } = await openStudio(t, dir)
+  const card = async () => page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>("#stage canvas")!
+    const gl = canvas.getContext("webgl2")!
+    const pixels = new Uint8Array(canvas.width * canvas.height * 4)
+    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    let left = canvas.width, bottom = canvas.height
+    for (let p = 0; p < pixels.length; p += 4) {
+      if (pixels[p] < 120) continue
+      left = Math.min(left, p / 4 % canvas.width)
+      bottom = Math.min(bottom, Math.floor(p / 4 / canvas.width))
+    }
+    return { left, bottom, margin: canvas.height - document.getElementById("dock")!.getBoundingClientRect().top }
+  })
+  const start = await card()
+  assert(start.left < 200 && start.bottom > start.margin && start.bottom < start.margin + 30)
+  await openScene()
+  await page.waitForFunction(() => !document.getElementById("left")!.hidden)
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))))
+  const left = await page.locator("#left").boundingBox()
+  assert(left && (await card()).left > left.x + left.width)
+  await page.locator("#close-left").click()
+  await page.mouse.move(680, 410)
+  await page.mouse.down()
+  await page.mouse.move(821, 496, { steps: 3 })
+  await page.mouse.up()
+  await page.keyboard.press("Home")
+  await ready()
+  const camera = async () => (await loadDocument(dir)).project.scene.cameras[0]
+  assert.deepEqual((await camera()).eye, [0, 25, 0.0001])
+  await page.keyboard.press("Control+z")
+  await ready()
+  assert.notDeepEqual((await camera()).eye, [0, 25, 0.0001])
+  await page.locator("#more").click()
+  await page.locator('[data-action="home"]').click()
+  await ready()
+  assert.deepEqual((await camera()).eye, [0, 25, 0.0001])
+  assert.deepEqual(errors, [])
+})

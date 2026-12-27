@@ -141,6 +141,7 @@ export function validateCameras(cameras: Camera[]) {
       c.eye.length !== 3 ||
       c.target.length !== 3 ||
       c.rect.length !== 4 ||
+      (c.avoidPanels !== undefined && typeof c.avoidPanels !== "boolean") ||
       (c.fitAspect != null && (!Number.isFinite(c.fitAspect) || c.fitAspect <= 0)) ||
       ![...c.eye, ...c.target, ...c.rect, c.fov, c.ortho ?? 1].every(Number.isFinite) ||
       !(c.fov > 0 && c.fov < 180 && (c.ortho ?? 1) > 0) ||

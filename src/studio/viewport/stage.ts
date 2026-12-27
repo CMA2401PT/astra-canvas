@@ -11,7 +11,7 @@ export { frameCamera, frameView, handles, localHandle, round, tileCameras, view,
 
 const limited = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 interface Events {
-  clearSpace?(frame: HTMLElement): ClearSpace | undefined
+  clearSpace?(frame: HTMLElement, camera: Camera): ClearSpace | undefined
   pick(hit?: Pick): void
   camera(id: string, show: boolean): void
   save(cameras: Camera[]): void
@@ -160,7 +160,7 @@ export class Stage {
     if (!this.request) this.request = requestAnimationFrame(() => this.paint())
   }
   private projection(f: Frame) {
-    return frameView(f.camera, f.el.clientWidth, f.el.clientHeight, this.events.clearSpace?.(f.el))
+    return frameView(f.camera, f.el.clientWidth, f.el.clientHeight, this.events.clearSpace?.(f.el, f.camera))
   }
   paint() {
     cancelAnimationFrame(this.request)
