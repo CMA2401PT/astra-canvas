@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto"
-import { readFile, stat } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
 import { join, sep } from "node:path"
 import { ROOT } from "../scene/assembly.ts"
 import { isBuilding, type Source } from "../scene/building.ts"
 import { composeProject, isolate, type Layer } from "../scene/document.ts"
 import { bundle, threeModule } from "./bundle.ts"
+import { BundleInputs } from "./unit-versions.ts"
+import type { UnitVersion } from "../scene/assets.ts"
+import { fileStamp } from "./fs.ts"
 import { app, inside, workspace } from "./paths.ts"
 import type { Units } from "./sources.ts"
 
@@ -12,16 +15,7 @@ export type LoadedDocument = Awaited<ReturnType<typeof loadDocument>>
 export const hash = (text: string) => createHash("sha256").update(text).digest("hex").slice(0, 24)
 
 export async function stamps(files: string[]) {
-  return (
-    await Promise.all(
-      files.map((f) =>
-        stat(f).then(
-          (s) => [s.mtimeMs, s.ctimeMs, s.size],
-          () => "-",
-        ),
-      ),
-    )
-  ).join()
+  return (await Promise.all(files.map(fileStamp))).join("|")
 }
 async function readLayer(path: string) {
   try {
@@ -46,13 +40,17 @@ export async function loadDocument(
 ) {
   const layout = workspace(dir, inheritedLibrary)
   const { entry, layerPath } = layout
+  const inputs = new BundleInputs()
   const [browserBundle, nodeBundle] = await Promise.all([
-    bundle(entry, undefined, layout),
-    bundle(entry, threeModule, layout),
+    bundle(entry, undefined, layout, inputs),
+    bundle(entry, threeModule, layout, inputs),
+    inputs.observe(layerPath),
+    layout.config && inputs.observe(layout.config),
   ])
   const module = await import("data:text/javascript;base64," + Buffer.from(nodeBundle.text).toString("base64"))
   const entrySource: Source = module.default
   const units: Units = module.__astraUnits
+  const unitVersion: UnitVersion | undefined = module.__astraVersion
   if (!entrySource || (!isBuilding(entrySource) && (!entrySource.scene || !entrySource.palette || !entrySource.fills)))
     throw Error(entry + " 需要默认导出建筑定义")
   const raw = options.layer
@@ -81,12 +79,13 @@ export async function loadDocument(
   return {
     base: entrySource,
     units,
+    unitVersion,
     sources: projectFiles,
     layout,
     ...isolate(composeProject(entrySource, layer), layer, options.solo),
     snapshot,
     js: browserBundle.text,
     files,
-    stamp: await stamps(files),
+    stamp: inputs.stamp(files),
   }
 }

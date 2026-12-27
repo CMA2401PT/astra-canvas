@@ -1,5 +1,5 @@
 import { MAX_CELLS, visitRaster, type Report } from "./raster.ts"
-import { fillBinding } from "../scene/assets.ts"
+import { fillBinding, namespace, type UnitVersion } from "../scene/assets.ts"
 import type { Point, Project } from "../scene/types.ts"
 
 const SHIFT = 5
@@ -52,6 +52,11 @@ class Fragment {
     for (let i = 0; i < this.used; i++) if (this.data[i] !== other.data[i]) return false
     return true
   }
+
+  usesAny(slots: Uint8Array) {
+    for (let i = 1; i < this.used; i += 2) if (this.data[i] >= 0 && slots[this.data[i]]) return true
+    return false
+  }
 }
 
 class Paint {
@@ -85,6 +90,7 @@ class Paint {
 interface LeafCache {
   signature: string
   binding: ReturnType<typeof fillBinding>
+  version?: string
   streams: Map<string, Fragment>
   report: Report
 }
@@ -134,23 +140,56 @@ class Compositor {
   }
 }
 
-/**
- * One evaluator per loaded source module. Fill functions are pure for the lifetime
- * of a module. Changes to the module itself require a new evaluator.
- */
+// A new ESM bundle gives even untouched rules a new function identity. Share
+// samples only for a known dependency closure and the same private lookup scope.
+function ruleVersion(binding: LeafCache["binding"], version?: UnitVersion) {
+  if (!version || !binding?.owner || !binding.key) return
+  const stamp = version(binding.owner, binding.key)
+  if (stamp)
+    return JSON.stringify([stamp, namespace(binding.owner), binding.key, Object.keys(binding.palette ?? {})])
+}
+
+function sameRule(leaf: LeafCache, binding: LeafCache["binding"], version?: string) {
+  if (version || leaf.version) return version === leaf.version
+  return binding?.apply === leaf.binding?.apply && binding?.palette === leaf.binding?.palette
+}
+
+// Keep all surviving IDs that still fit. Only a deletion can displace an
+// existing ID. A renamed private swatch can occupy its predecessor's slot,
+// but its previous owners must be sent again even for identical cell data.
+function materialSlots(keys: string[], previous?: string[]) {
+  if (!previous) return { catalog: keys }
+  const remaining = new Set(keys)
+  const catalog = new Array<string>(keys.length)
+  let displaced: Uint8Array | undefined
+  for (let i = 0; i < previous.length; i++) {
+    if (i < catalog.length && remaining.delete(previous[i])) catalog[i] = previous[i]
+    else {
+      displaced ??= new Uint8Array(previous.length)
+      displaced[i] = 1
+    }
+  }
+  const added = remaining.values()
+  for (let i = 0; i < catalog.length; i++) catalog[i] ??= added.next().value!
+  return { catalog, displaced }
+}
+
+/** One evaluator per preview. Failed builds leave the last good frame intact. */
 export class ChunkRaster {
   private compositor = new Compositor()
-  private catalog?: Map<string, string>
+  private catalog?: string[]
   private leaves = new Map<string, LeafCache>()
   private chunks = new Map<string, Chunk>()
   private edits = new Map<string, Fragment>()
 
-  update(project: Project): Update {
+  update(project: Project, unitVersion?: UnitVersion): Update {
     // Keep integer IDs stable when subtrees are reordered or introduce new
-    // materials. Removing a key or redefining it also invalidates old meshes.
-    const palette = new Map(Object.entries(project.palette).map(([k, m]) => [k, JSON.stringify(m)]))
-    const fresh = !this.catalog || [...this.catalog].some(([k, v]) => palette.get(k) !== v)
-    const catalog = fresh ? palette : new Map([...this.catalog!, ...palette])
+    // materials. Visual changes are handled by the mesh cache, not the sampler.
+    const { catalog, displaced } = materialSlots(Object.keys(project.palette), this.catalog)
+    // Without dependency versions, removal may also change a private lookup
+    // in an otherwise identical function. Retain the conservative reset.
+    const fresh = !this.catalog || (!!displaced && !unitVersion)
+    const versions = new Map<string, string | undefined>()
     const leaves = new Map<string, LeafCache>()
     const layers = new Map<string, Fragment[]>()
     const marks = new Paint("")
@@ -166,14 +205,22 @@ export class ChunkRaster {
         const id = plan.part.id
         const signature = JSON.stringify(plan)
         const binding = fillBinding(project.fills[plan.fill])
-        const previous = fresh ? undefined : this.leaves.get(id)
-        let leaf = previous
-        if (
-          !leaf ||
-          signature !== leaf.signature ||
-          binding?.apply !== leaf.binding?.apply ||
-          binding?.palette !== leaf.binding?.palette
-        ) {
+        if (!versions.has(plan.fill)) versions.set(plan.fill, ruleVersion(binding, unitVersion))
+        const version = versions.get(plan.fill)
+        let previous = fresh ? undefined : this.leaves.get(id)
+        if (displaced && previous) {
+          for (const stream of previous.streams.values()) {
+            if (stream.usesAny(displaced)) {
+              previous = undefined
+              break
+            }
+          }
+        }
+        let leaf: LeafCache
+        if (previous && signature === previous.signature && sameRule(previous, binding, version)) {
+          // Don't retain the previous bundle through closures in the old binding.
+          leaf = binding === previous.binding ? previous : { ...previous, binding }
+        } else {
           const op = new Paint(id)
           // Each candidate cell is visited once per leaf. Stop a runaway solid
           // before retaining all its fragments up to the larger sample budget.
@@ -182,7 +229,7 @@ export class ChunkRaster {
             if (m >= 0 && ++painted > MAX_CELLS) throw Error("写入格数超过 " + MAX_CELLS)
             op.add(cell, m)
           })
-          leaf = { signature, binding, report, streams: op.streams }
+          leaf = { signature, binding, version, report, streams: op.streams }
           recomputed++
           // A long road or terrain can span many tiles even when a control
           // point only changes one end. Preserve the other tiles by identity.
@@ -197,11 +244,11 @@ export class ChunkRaster {
         return leaf.report
       },
       (cell, m) => marks.add(cell, m),
-      [...catalog.keys()],
+      [...catalog],
     )
     for (const [key, stream] of marks.streams) {
       const old = fresh ? undefined : this.edits.get(key)
-      if (old && stream.equals(old)) marks.streams.set(key, old)
+      if (old && !(displaced && old.usesAny(displaced)) && stream.equals(old)) marks.streams.set(key, old)
       append(key, marks.streams.get(key)!)
     }
 

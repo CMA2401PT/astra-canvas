@@ -173,3 +173,24 @@ test("折线的手修跟随中间顶点，面的手修按重心坐标跟随变�
   assert.match(changed.warnings.join(), /顶点数/)
   assert.deepEqual(rasterize(composeProject(garden, {}).project).cells, rasterize(garden).cells)
 })
+test("在模块求值过程中再次保存源码，下一次刷新仍能读到最后一版", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "astra-reload-"))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const file = join(dir, "scene.ts")
+  const text = "export default " + JSON.stringify(sample)
+  const hook = "astraDuringImport"
+  Object.defineProperty(globalThis, hook, {
+    configurable: true,
+    value: async () => writeFile(file, text.replace("手修", "最新版本")),
+  })
+  t.after(() => {
+    Reflect.deleteProperty(globalThis, hook)
+  })
+  await writeFile(file, "await globalThis." + hook + "()\n" + text)
+  const server = await serve(dir)
+  t.after(server.close)
+  assert.equal(server.doc.project.scene.title, "手修")
+  const latest = await (await fetch(server.url + "/snapshot")).json()
+  assert.notEqual(latest.code, server.doc.snapshot.code)
+  assert.equal((await loadDocument(dir)).snapshot.code, latest.code)
+})

@@ -3,12 +3,15 @@ import type { Fill, Fills, Palette } from "./types.ts"
 import { palette as builtin, fills as defaults } from "./builtins.ts"
 
 type Scope = (key: string) => string
+export type UnitVersion = (definition: Building, key: string) => string | undefined
 
 // Each expansion creates fresh wrappers. Cache the underlying function and
 // its private material scope separately from the displayed name.
 interface Binding {
   apply: Fill["apply"]
   palette?: Palette
+  owner?: Building
+  key?: string
 }
 const bindings = new WeakMap<Fill, Binding>()
 
@@ -64,7 +67,7 @@ export class Assets {
           return output === undefined ? undefined : lookup(output)
         },
       }
-      bindings.set(this.fills[id], { apply: fn.apply, palette: def.palette })
+      bindings.set(this.fills[id], { apply: fn.apply, palette: def.palette, owner: def, key })
       rules.set(key, id)
     }
     const resolve = (key: string) =>

@@ -3,7 +3,6 @@ import { MeshBVH } from "three-mesh-bvh"
 import { indexedSolid } from "../geometry/solid-mesh.ts"
 import { faceTriangles, pathPoints } from "../geometry/curves.ts"
 import {
-  add,
   map3,
   clamp01,
   cross,
@@ -18,7 +17,7 @@ import {
 } from "../geometry/math.ts"
 import type { Leaf, Shape } from "../scene/types.ts"
 
-const length = (p: Point) => Math.hypot(...p)
+const length = (p: Point) => Math.hypot(p[0], p[1], p[2])
 const near = (d: number, h: number) => Math.max(0, Math.abs(d) - h)
 
 function nonnegative(v: number, label: string): number {
@@ -75,14 +74,26 @@ function solidMesh(p: Face): Primitive {
   }
 }
 
-function segment(a: Point, b: Point) {
-  const d = sub(b, a),
-    d2 = dot(d, d)
-  const t = (p: Point) => (d2 ? clamp01(dot(sub(p, a), d) / d2) : 0)
-  return {
-    distance: (p: Point) => length(sub(p, add(a, d, t(p)))),
-    along: (p: Point) => Math.sqrt(d2) * t(p),
-  }
+// 点、边和法线的投影在采样内循环调用，直接计算 dot(p - a, d) 省去临时向量。
+function projection(p: Point, a: Point, d: Point) {
+  return (p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1] + (p[2] - a[2]) * d[2]
+}
+
+function segment(a: Point, b: Point, normal?: Point) {
+  const d = sub(b, a)
+  return { a, d, d2: dot(d, d), inward: normal ? cross(normal, d) : ORIGIN }
+}
+
+type Segment = ReturnType<typeof segment>
+
+function segmentFraction({ a, d, d2 }: Segment, p: Point) {
+  return d2 ? clamp01(projection(p, a, d) / d2) : 0
+}
+
+function segmentDistance(edge: Segment, p: Point) {
+  const { a, d } = edge
+  const t = segmentFraction(edge, p)
+  return Math.hypot(p[0] - (a[0] + d[0] * t), p[1] - (a[1] + d[1] * t), p[2] - (a[2] + d[2] * t))
 }
 
 function triangle(a: Point, b: Point, c: Point, half: number): Primitive {
@@ -90,20 +101,25 @@ function triangle(a: Point, b: Point, c: Point, half: number): Primitive {
   const n = cross(sub(b, a), sub(c, a)),
     size = positive(length(n), "三角形面积")
   const normal = map3((i) => n[i] / size)
-  const edges = vertices.map((v, i) => {
-    const next = vertices[(i + 1) % 3],
-      inward = cross(normal, sub(next, v))
-    return { v, inward, ...segment(v, next) }
-  })
-  const inside = (p: Point, h: Point) =>
-    edges.every(({ v, inward }) => dot(inward, sub(p, v)) >= -projectedRadius(inward, h) - 1e-10)
-  const height = (p: Point) => Math.abs(dot(normal, sub(p, a)))
+  const edges = [segment(a, b, normal), segment(b, c, normal), segment(c, a, normal)]
+  function inside(p: Point, h: Point) {
+    for (let i = 0; i < 3; i++) {
+      const { a, inward } = edges[i]
+      const pad = h === ORIGIN ? 0 : projectedRadius(inward, h)
+      if (!(projection(p, a, inward) >= -pad - 1e-10)) return false
+    }
+    return true
+  }
+  const height = (p: Point) => Math.abs(projection(p, a, normal))
   return {
     vertices,
     pad: map3((i) => Math.abs(normal[i]) * half),
     thin: !half,
-    hit: (p, h) => height(p) <= half + projectedRadius(normal, h) && inside(p, h),
-    distance: (p) => (inside(p, ORIGIN) ? height(p) : Math.min(...edges.map((e) => e.distance(p)))),
+    hit: (p, h) => height(p) <= half + (h === ORIGIN ? 0 : projectedRadius(normal, h)) && inside(p, h),
+    distance(p) {
+      if (inside(p, ORIGIN)) return height(p)
+      return Math.min(segmentDistance(edges[0], p), segmentDistance(edges[1], p), segmentDistance(edges[2], p))
+    },
   }
 }
 
@@ -124,9 +140,9 @@ export function primitives(part: Leaf): Primitive[] {
           vertices: [a, b],
           pad: [r, r, r],
           thin: !r,
-          hit: (p, h) => edge.distance(p) <= r + length(h),
-          distance: edge.distance,
-          along: (p) => start + edge.along(p),
+          hit: (p, h) => segmentDistance(edge, p) <= r + (h === ORIGIN ? 0 : length(h)),
+          distance: (p) => segmentDistance(edge, p),
+          along: (p) => start + Math.sqrt(edge.d2) * segmentFraction(edge, p),
         }
       })
     }
@@ -146,7 +162,11 @@ export function primitives(part: Leaf): Primitive[] {
   }
 
   const c = point(part.center, "center")
-  const base = { vertices: [c], exactBounds: true, distance: (p: Point) => length(sub(p, c)) }
+  const base = {
+    vertices: [c],
+    exactBounds: true,
+    distance: (p: Point) => Math.hypot(p[0] - c[0], p[1] - c[1], p[2] - c[2]),
+  }
   switch (part.kind) {
     case "box": {
       const dim = point(part.size, "size"),

@@ -2,18 +2,23 @@ import { existsSync } from "node:fs"
 import { basename, dirname, extname, join, resolve } from "node:path"
 import { build, type Plugin } from "esbuild"
 import { address, app, shared, type Workspace } from "./paths.ts"
+import { BundleInputs } from "./unit-versions.ts"
 
 // Keep the mapping by object identity, independent of human-readable names,
 // minification, repeated imports and how many instances happen to be visible.
-function unitsPlugin(w: Workspace): Plugin {
+function unitsPlugin(w: Workspace, inputs: BundleInputs): Plugin {
   return {
     name: "building-directories",
     setup(ctx) {
-      ctx.onResolve({ filter: /^astra:registry$/ }, () => ({ path: "registry", namespace: "astra" }))
-      ctx.onLoad({ filter: /^registry$/, namespace: "astra" }, () => ({
-        contents: "export const units=new Map()",
+      ctx.onResolve({ filter: /^astra:registry$/, namespace: "building" }, () => ({
+        path: join(app, "src/workspace/unit-registry.ts"),
       }))
-      ctx.onResolve({ filter: /^astra:implementation$/ }, (args) => ({ path: args.importer }))
+      ctx.onLoad({ filter: /.*/, namespace: "file" }, async ({ path }) => ({
+        contents: await inputs.read(path),
+        resolveDir: dirname(path),
+        loader: "default",
+      }))
+      ctx.onResolve({ filter: /^astra:implementation$/, namespace: "building" }, (args) => ({ path: args.importer }))
       ctx.onResolve({ filter: /^(?:@\/|\.|\/|[a-zA-Z]:[\\/])/ }, (args) => {
         const alias = args.path.startsWith("@/")
         let file = alias ? shared(w.library, args.path) : resolve(args.resolveDir, args.path)
@@ -25,12 +30,13 @@ function unitsPlugin(w: Workspace): Plugin {
         const label = address(w, args.path)
         const contents = [
           'import definition from "astra:implementation"',
-          'import { units } from "astra:registry"',
+          'import { register, units, unitVersion } from "astra:registry"',
           'export * from "astra:implementation"',
           "export default definition",
-          "if (definition && !units.has(definition)) units.set(definition," + JSON.stringify(label) + ")",
-          args.path === w.entry ? "export {units as __astraUnits}" : "",
+          "register(definition," + JSON.stringify(label) + ")",
+          args.path === w.entry ? "export {units as __astraUnits, unitVersion as __astraVersion}" : "",
         ].join("\n")
+        inputs.wrapper(args.path, label, contents)
         return { contents, resolveDir: dirname(args.path) }
       })
     },
@@ -38,12 +44,12 @@ function unitsPlugin(w: Workspace): Plugin {
 }
 
 export const threeModule = import.meta.resolve("three")
-export async function bundle(entry: string, three = "/three.js", workspace?: Workspace) {
+export async function bundle(entry: string, three = "/three.js", workspace?: Workspace, inputs = new BundleInputs()) {
   const result = await build({
     entryPoints: [entry],
     // The editor and hot-reloaded designs must share the same Three.js classes.
     plugins: [
-      ...(workspace ? [unitsPlugin(workspace)] : []),
+      ...(workspace ? [unitsPlugin(workspace, inputs)] : []),
       {
         name: "shared-three",
         setup(ctx) {
@@ -61,8 +67,13 @@ export async function bundle(entry: string, three = "/three.js", workspace?: Wor
     logLevel: "silent",
     alias: { "astra-canvas/studio": join(app, "src/index.ts"), "astra-canvas": join(app, "src/index.ts") },
   })
+  let text = result.outputFiles[0].text
+  if (workspace) {
+    const versions = inputs.versions(result.metafile.inputs, entry, three)
+    text += "\nconst __astraUnitHashes = new Map(" + JSON.stringify(versions) + ");\n"
+  }
   return {
-    text: result.outputFiles[0].text,
+    text,
     files: Object.keys(result.metafile.inputs)
       .filter((f) => !f.startsWith("astra:") && !f.startsWith("building:"))
       .map((f) => resolve(f)),

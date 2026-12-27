@@ -10,7 +10,6 @@ import {
   mulMatrix,
   ORIGIN,
   projectedRadius,
-  sub,
 } from "../geometry/math.ts"
 import { primitives, type Primitive } from "./primitives.ts"
 import type { Matrix, Point, Pose } from "../geometry/math.ts"
@@ -211,6 +210,19 @@ export interface Report {
 type Write = (cell: Point, material: number) => void // -1 = erase
 type Consume = (plan: RasterPlan, render: (put: Write) => Report) => Report
 
+// 与 mulMatrix(inv, sub(world, origin)) 保持相同的浮点运算顺序，每个候选少建一个数组。
+function localPoint(world: Point, origin: Point, inv: Matrix): Point {
+  const x = world[0] - origin[0],
+    y = world[1] - origin[1],
+    z = world[2] - origin[2]
+  const [u, v, w] = inv
+  return [
+    u[0] * x + u[1] * y + u[2] * z,
+    v[0] * x + v[1] * y + v[2] * z,
+    w[0] * x + w[1] * y + w[2] * z,
+  ]
+}
+
 // 命令行和 Worker 共用同一采样器，输出单个叶节点的写入与擦除流。
 function sampleLeaf(
   plan: RasterPlan,
@@ -236,11 +248,17 @@ function sampleLeaf(
   for (let i = 0; i < localId.length; i++) salt = mixHash(salt ^ localId.charCodeAt(i))
   let touched = false
   const cost = typeof sampling === "number" && sampling > 0 && !gs[0].thin ? 27 : 1
+  // 薄几何经逐层裁剪已经命中，纯色写入无需局部坐标，采样预算仍按相交图元数扣除。
+  const plainThin = !fn && gs.every((g) => g.thin)
   candidates(gs, pose, budget / cost, (cell, active) => {
     budget -= cost * active.length
     if (budget < 0) overBudget()
-    const world = add(cell, [0.5, 0.5, 0.5]),
-      local = mulMatrix(inv, sub(world, pose.origin))
+    if (plainThin) {
+      touched = true
+      return put(cell, fill)
+    }
+    const world: Point = [cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5]
+    const local = localPoint(world, pose.origin, inv)
     let mask = 0,
       distance = Infinity,
       along = 0

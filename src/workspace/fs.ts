@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto"
 import { rename, stat, unlink, writeFile } from "node:fs/promises"
 
+export function fileStamp(file: string) {
+  return stat(file).then(
+    (s) => [s.mtimeMs, s.ctimeMs, s.size].join(","),
+    () => "-",
+  )
+}
+
 export async function isFile(path: string): Promise<boolean> {
   return stat(path).then(
     (s) => s.isFile(),

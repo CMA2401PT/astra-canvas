@@ -150,7 +150,23 @@ class Batch {
     const pos = this.positions.subarray(0, 12 * n)
     if (this.origin) {
       const packed = new Uint16Array(pos.length)
-      for (let i = 0; i < pos.length; i++) packed[i] = Math.round(pos[i] * 1024)
+      // Compute exact bounds as we pack, avoiding three more passes over
+      // the same vertices during framing, frustum culling and ray casting.
+      const box = new T.Box3()
+      const { min, max } = box
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = (packed[i] = Math.round(pos[i] * 1024))
+        const y = (packed[i + 1] = Math.round(pos[i + 1] * 1024))
+        const z = (packed[i + 2] = Math.round(pos[i + 2] * 1024))
+        min.x = Math.min(min.x, x)
+        min.y = Math.min(min.y, y)
+        min.z = Math.min(min.z, z)
+        max.x = Math.max(max.x, x)
+        max.y = Math.max(max.y, y)
+        max.z = Math.max(max.z, z)
+      }
+      g.boundingBox = box
+      g.boundingSphere = box.getBoundingSphere(new T.Sphere())
       g.setAttribute("position", new T.BufferAttribute(packed, 3))
     } else g.setAttribute("position", new T.BufferAttribute(pos.slice(), 3))
     g.setAttribute("normal", new T.BufferAttribute(this.normals.slice(0, 12 * n), 3, true))
@@ -175,6 +191,26 @@ class Batch {
 }
 
 const solid = (m?: Material) => m && (!m.shape || m.shape === "cube") && (m.opacity ?? 1) >= 1
+
+// The preview already has a dense, one-cell-padded neighbourhood. All eight
+// samples for a face can use the same base index, without world conversions.
+interface Grid {
+  ids: Uint32Array
+  at(x: number, y: number, z: number): number
+  strides: number[]
+}
+
+function gridAO(ao: number[], ids: Uint32Array, opaque: number[], p: number, u: number, v: number) {
+  const left = opaque[ids[p - u]]
+  const right = opaque[ids[p + u]]
+  const bottom = opaque[ids[p - v]]
+  const top = opaque[ids[p + v]]
+  ao[0] = cornerAO(left, bottom, opaque[ids[p - u - v]])
+  ao[1] = cornerAO(right, bottom, opaque[ids[p + u - v]])
+  ao[2] = cornerAO(right, top, opaque[ids[p + u + v]])
+  ao[3] = cornerAO(left, top, opaque[ids[p - u + v]])
+  return ao
+}
 
 /** 在朝外一层取四边和四角的占用。两条边都被挡住时，角落格的状态不再影响结果。 */
 function occlusion(at: ReturnType<typeof neighbours>, p: number[], side: Side) {
@@ -231,6 +267,10 @@ function fence(batch: Batch, x: number, y: number, z: number, color: T.Color, at
 export class VoxelMesher {
   readonly materials: Material[] = []
   private colors: T.Color[] = []
+  private opaque = [0]
+  private styles: string[] = []
+  private surfaces: string[] = []
+  private batchKeys: string[] = []
   private map = atlas()
   private batches = new Map<string, Batch>()
 
@@ -238,12 +278,42 @@ export class VoxelMesher {
     this.extend(palette, keys)
   }
 
-  extend(palette: Palette, keys: string[]) {
-    for (let i = this.materials.length; i < keys.length; i++) {
-      const material = palette[keys[i]]
-      this.materials.push(material)
-      this.colors.push(new T.Color(material.color))
+  // 1 = repaint affected tiles, 2 = also check their neighbours for changes
+  // to occlusion, transparent interfaces or fence connections.
+  extend(palette: Palette, keys: string[]): Uint8Array | undefined {
+    const aliases = new Map<Material, number>()
+    let changes: Uint8Array | undefined
+    for (let i = 0; i < keys.length; i++) {
+      const m = palette[keys[i]]
+      if (!aliases.has(m)) aliases.set(m, i)
+      const style = JSON.stringify([m.color, m.pattern, m.texture, m.glow, m.opacity])
+      // The mesher culls interior faces between two references to the same swatch.
+      const surface = JSON.stringify([m.shape, solid(m), aliases.get(m)])
+      this.materials[i] = m
+      if (style === this.styles[i] && surface === this.surfaces[i]) continue
+      if (this.styles[i] !== undefined) {
+        changes ??= new Uint8Array(keys.length)
+        changes[i] = surface === this.surfaces[i] ? 1 : 2
+      }
+      this.styles[i] = style
+      this.surfaces[i] = surface
+      this.opaque[i + 1] = solid(m) ? 1 : 0
+      this.colors[i] = new T.Color(m.color)
+      this.batchKeys[i] = m.glow ? "light/" + i + "/" + style : String(m.opacity ?? 1)
     }
+    for (const list of [this.batchKeys, this.materials, this.colors, this.styles, this.surfaces]) {
+      list.length = keys.length
+    }
+    this.opaque.length = keys.length + 1
+    // Retire unused opacity and emissive batches, including their scratch
+    // buffers, when a script cycles through a sequence of different swatches.
+    const active = new Set(this.batchKeys)
+    for (const [key, batch] of this.batches) {
+      if (active.has(key)) continue
+      batch.material.dispose()
+      this.batches.delete(key)
+    }
+    return changes
   }
 
   dispose() {
@@ -252,9 +322,15 @@ export class VoxelMesher {
     this.batches.clear()
   }
 
-  mesh(c: Int32Array, at: ReturnType<typeof neighbours>, origin?: Point) {
+  mesh(c: Int32Array, neighbourhood: ReturnType<typeof neighbours> | Grid, origin?: Point) {
     const root = new T.Group()
-    const { materials, colors, map, batches } = this
+    const { materials, colors, map, batches, opaque } = this
+    const grid = typeof neighbourhood === "function" ? undefined : neighbourhood
+    const at =
+      typeof neighbourhood === "function"
+        ? neighbourhood
+        : (x: number, y: number, z: number) => materials[neighbourhood.ids[neighbourhood.at(x, y, z)] - 1]
+    const ao = [0, 0, 0, 0]
     const color = new T.Color()
     for (let i = 0; i < c.length; i += 5) {
       const x = c[i],
@@ -262,7 +338,7 @@ export class VoxelMesher {
         z = c[i + 2],
         index = c[i + 3],
         m = materials[index]
-      const key = m.glow ? "light" + index : String(m.opacity ?? 1)
+      const key = this.batchKeys[index]
       let batch = batches.get(key)
       if (!batch) batches.set(key, (batch = new Batch(root, m, map)))
       batch.root = root
@@ -280,13 +356,23 @@ export class VoxelMesher {
         const slab = m.shape === "slab"
         const min = [x, y, z],
           max = [x + 1, y + (slab ? 0.5 : 1), z + 1]
+        const base = grid ? grid.at(x, y, z) : 0
         for (const side of directions) {
-          const p = [x, y, z]
-          p[side.d] += side.s
-          const other = at(p[0], p[1], p[2])
-          const slabTop = slab && side.d === 1 && side.s > 0
-          if (!slabTop && (solid(other) || (other === m && (!slab || side.d !== 1)))) continue
-          batch.quad(min, max, side, color, slab ? flat : occlusion(at, p, side))
+          const { d, s, u, v } = side
+          const slabTop = slab && d === 1 && s > 0
+          if (grid) {
+            const { ids, strides } = grid
+            const p = base + s * strides[d]
+            const other = ids[p]
+            if (!slabTop && (opaque[other] || (other && materials[other - 1] === m && (!slab || d !== 1)))) continue
+            batch.quad(min, max, side, color, slab ? flat : gridAO(ao, ids, opaque, p, strides[u], strides[v]))
+          } else {
+            const p = [x, y, z]
+            p[d] += s
+            const other = at(p[0], p[1], p[2])
+            if (!slabTop && (solid(other) || (other === m && (!slab || d !== 1)))) continue
+            batch.quad(min, max, side, color, slab ? flat : occlusion(at, p, side))
+          }
         }
       }
     }

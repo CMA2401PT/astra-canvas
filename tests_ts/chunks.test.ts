@@ -5,6 +5,7 @@ import { defineBuilding } from "../src/scene/building.ts"
 import { composeProject } from "../src/scene/document.ts"
 import { ChunkRaster, type Tile } from "../src/voxel/chunks.ts"
 import { VoxelMap } from "../src/studio/viewport/preview.ts"
+import { buildVoxels } from "../src/studio/viewport/graphics.ts"
 import { rasterize } from "../src/voxel/raster.ts"
 import { palette } from "../src/scene/builtins.ts"
 import type { Group, Part, Project } from "../src/scene/types.ts"
@@ -289,4 +290,171 @@ test("同址切换同名建筑时识别填充实现和私有材质的变化，�
   change(1, "glass")
   change(0, "marble")
   change(2, "台座::marble")
+})
+test("色卡热更新保留格子，只重绘使用者，形状与透明度变化还会更新接缝", () => {
+  const lamp = { name: "嵌灯", color: "#ff8800", glow: 0.6 }
+  const p = project(
+    { kind: "point", id: "lamp", center: [-1, 2, 1], fill: "lamp" },
+    { kind: "point", id: "adjacent", center: [0, 2, 1], fill: "marble" },
+    { kind: "point", id: "far", center: [81, 2, 1], fill: "marble" },
+  )
+  p.palette = { lamp, ...palette }
+  const cache = new ChunkRaster(),
+    map = new VoxelMap()
+  function draw(expected: number) {
+    const patch = cache.update(p)
+    if (!patch.fresh) {
+      assert.equal(patch.changed.length, 0)
+      assert.equal(patch.stats.recomputed, 0)
+    }
+    const result = map.apply(p, patch)
+    assert.equal(result.stats.meshed, expected)
+    const child = (key: string) =>
+      result.scene.scene.getObjectByName(key)!.children[0] as T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>
+    return { scene: result.scene, lamp: child("-1,0,0"), adjacent: child("0,0,0"), far: child("2,0,0") }
+  }
+  const a = draw(3)
+  assert.equal(a.adjacent.geometry.index!.count, 30)
+  // Mutating a shared object in place must not hide the update.
+  lamp.color = "#22ff00"
+  const b = draw(1)
+  assert.equal(b.adjacent, a.adjacent)
+  assert.notEqual(b.lamp, a.lamp)
+  assert.equal(b.lamp.material.emissive.getHexString(), "22ff00")
+  p.palette.lamp = { ...lamp, opacity: 0.6 }
+  const c = draw(2)
+  assert.equal(c.adjacent.geometry.index!.count, 36)
+  assert.equal(c.lamp.material.transparent, true)
+  assert.equal(c.far, a.far)
+  p.palette.lamp = { ...lamp, shape: "fence" }
+  const d = draw(2)
+  assert.equal(d.lamp.geometry.index!.count, 108)
+  p.scene.environment = "ink"
+  const e = draw(0)
+  assert.notEqual(e.scene, d.scene)
+  assert.equal(e.lamp, d.lamp)
+  assert.equal((e.scene.scene.background as T.Color).getHexString(), "020d10")
+  assert.equal(draw(0).scene, e.scene)
+  map.dispose()
+})
+
+test("透明材质别名的合并与拆开会更新相交界面", () => {
+  const p = project(
+    { kind: "point", id: "one", center: [-1, 2, 1], fill: "window" },
+    { kind: "point", id: "two", center: [0, 2, 1], fill: "pane" },
+  )
+  const glass = { name: "玻璃", color: "#22ff00", opacity: 0.7 }
+  const cache = new ChunkRaster(),
+    map = new VoxelMap()
+  for (const shared of [true, false, true]) {
+    p.palette = { window: glass, pane: shared ? glass : { ...glass } }
+    const { scene } = map.apply(p, cache.update(p))
+    let faces = 0
+    scene.scene.traverse((obj) => {
+      if (obj instanceof T.Mesh && obj.userData.owners) faces += obj.geometry.index.count / 6
+    })
+    assert.equal(faces, shared ? 10 : 12)
+  }
+  map.dispose()
+})
+
+test("跨模块复用仍校验私有材质名，版本缺失时退回运行时函数身份", () => {
+  const build = (local = false) =>
+    defineBuilding({
+      name: "树",
+      namespace: "tree",
+      palette: local ? { marble: { name: "松树", color: "#007733" } } : undefined,
+      fills: { trunk: { name: "树干", preview: "marble", apply: () => "marble" } },
+      build: () => [{ kind: "point", id: "trunk", center: [0, 1, 0], fill: "trunk" }],
+    })
+  const cache = new ChunkRaster()
+  const version = () => "unchanged"
+  cache.update(composeProject(build()).project, version)
+  assert.equal(cache.update(composeProject(build()).project, version).stats.recomputed, 0)
+  const next = cache.update(composeProject(build(true)).project, version)
+  assert.equal(next.stats.recomputed, 1)
+  assert.equal(next.materials[next.changed[0].cells[3]], "tree::marble")
+  const p = composeProject(build(true)).project
+  assert.equal(cache.update(p).stats.recomputed, 1)
+  assert.equal(cache.update(p).stats.recomputed, 0)
+  assert.equal(cache.update(composeProject(build(true)).project).stats.recomputed, 1)
+})
+test("分块邻格索引与独立建模的逐面遮蔽、对角线、拾取来源及量化边界一致", () => {
+  const p = project()
+  const kinds = ["marble", "copper", "gold", "step", "rail", "glass", "daisy", "water"]
+  p.scene.edits = {}
+  for (let x = 0; x < 7; x++)
+    for (let y = 0; y < 4; y++)
+      for (let z = 0; z < 9; z++)
+        if ((x + 5 * y + z) % 5) p.scene.edits[[x, y, z].join(",")] = kinds[(x + 3 * y + 5 * z) % kinds.length]
+  const map = new VoxelMap()
+  const frame = map.apply(p, new ChunkRaster().update(p))
+  const single = buildVoxels(p, rasterize(p))
+  const meshes = (scene: T.Scene) => {
+    const result: T.Mesh<T.BufferGeometry>[] = []
+    scene.traverse((obj) => {
+      if (obj instanceof T.Mesh && obj.userData.owners) result.push(obj)
+    })
+    return result
+  }
+  const tiles = meshes(frame.scene.scene),
+    all = meshes(single.scene)
+  assert.equal(tiles.length, all.length)
+  assert(tiles.length > 2)
+  for (const [i, tile] of tiles.entries()) {
+    const a = tile.geometry,
+      b = all[i].geometry
+    assert.deepEqual(a.index!.array, b.index!.array)
+    assert.deepEqual(tile.userData.owners, all[i].userData.owners)
+    for (const k of ["color", "uv", "normal"]) assert.deepEqual(a.attributes[k].array, b.attributes[k].array)
+    const packed = Uint16Array.from(b.attributes.position.array, (n) => Math.round(n * 1024))
+    assert.deepEqual(a.attributes.position.array, packed)
+    assert(a.boundingSphere)
+    const bounds = a.boundingBox!.clone()
+    a.computeBoundingBox()
+    assert(bounds.equals(a.boundingBox!))
+    assert.deepEqual(a.boundingSphere.center, bounds.getCenter(new T.Vector3()))
+  }
+  map.dispose()
+  single.dispose()
+})
+test("脚本删改色卡时只回收必要的索引，旧笔触、遮挡层和点选仍对应正确的材质名", () => {
+  const p = project(
+    { kind: "point", id: "a", center: [3, 1, 1], fill: "a" },
+    { kind: "point", id: "b", center: [34, 1, 1], fill: "b" },
+    { kind: "point", id: "c", center: [66, 1, 1], fill: "c" },
+  )
+  const paint = { name: "石", color: "#a05533" }
+  const cache = new ChunkRaster(),
+    map = new VoxelMap()
+  const tiles = new Map<string, Tile>()
+  function update(keys: string[], mark: string) {
+    p.palette = Object.fromEntries(keys.map((key) => [key, paint]))
+    p.scene.edits = { "98,1,1": mark }
+    const patch = cache.update(p, () => undefined)
+    for (const key of patch.removed) tiles.delete(key)
+    for (const tile of patch.changed) tiles.set(tile.key, tile)
+    const expected = rasterize(p)
+    assert.deepEqual(decoded(tiles.values(), patch.materials), decoded([expected], expected.materials))
+    const frame = map.apply(p, patch)
+    for (const [x, material] of [
+      [3, "a"],
+      [34, p.scene.parts[1].fill],
+      [66, "c"],
+      [98, mark],
+    ] as const) {
+      const ray = new T.Raycaster(new T.Vector3(x + 0.5, 1.5, 10), new T.Vector3(0, 0, -1))
+      assert.equal(frame.scene.pick(ray)?.material, material)
+    }
+    return frame.stats
+  }
+  update(["a", "unused", "b", "c"], "b")
+  p.scene.parts[1].fill = "new"
+  assert.equal(update(["a", "unused", "new", "c"], "new").meshed, 2)
+  // The last swatch moves into the hole left by deleting an unused key.
+  assert.equal(update(["a", "new", "c"], "new").meshed, 1)
+  assert.equal(update(["new", "c", "a"], "new").meshed, 0)
+  assert.throws(() => update(["a", "c"], "c"), /未找到填充规则/)
+  assert.equal(update(["a", "new", "c"], "new").meshed, 0)
+  map.dispose()
 })

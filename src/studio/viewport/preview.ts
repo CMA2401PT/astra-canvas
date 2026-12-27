@@ -6,6 +6,7 @@ import { VoxelMesher } from "./voxel-geometry.ts"
 import { buildVoxelView, type ViewScene } from "./graphics.ts"
 
 const WIDTH = EDGE + 2
+const STRIDES = [1, WIDTH, WIDTH * WIDTH]
 type Region = Tile & { border: Int32Array; group?: T.Group }
 
 function border(cells: Int32Array) {
@@ -27,6 +28,13 @@ function adjacent(key: string, visit: (neighbour: string) => void) {
       for (let k = z - 1; k <= z + 1; k++) {
         if (i !== x || j !== y || k !== z) visit(i + "," + j + "," + k)
       }
+}
+
+function touch(dirty: Set<string>, x: number, y: number, z: number) {
+  for (let i = Math.floor((x - 1) / EDGE); i <= Math.floor((x + 1) / EDGE); i++)
+    for (let j = Math.floor((y - 1) / EDGE); j <= Math.floor((y + 1) / EDGE); j++)
+      for (let k = Math.floor((z - 1) / EDGE); k <= Math.floor((z + 1) / EDGE); k++)
+        dirty.add(i + "," + j + "," + k)
 }
 
 function release(tile?: Region) {
@@ -58,16 +66,11 @@ export class VoxelMap {
   private scratch = new Uint32Array(WIDTH ** 3)
   private mesher?: VoxelMesher
   private view?: ViewScene
+  private environment?: Project["scene"]["environment"]
 
   // Only neighbours at most one voxel away from a changed boundary cell
   // depend on it. An edit on a face, edge or corner affects 1, 3 or 7 others.
   private invalidate(dirty: Set<string>, before?: Int32Array, after?: Int32Array) {
-    const touch = (x: number, y: number, z: number) => {
-      for (let i = Math.floor((x - 1) / EDGE); i <= Math.floor((x + 1) / EDGE); i++)
-        for (let j = Math.floor((y - 1) / EDGE); j <= Math.floor((y + 1) / EDGE); j++)
-          for (let k = Math.floor((z - 1) / EDGE); k <= Math.floor((z + 1) / EDGE); k++)
-            dirty.add(i + "," + j + "," + k)
-    }
     const ids = this.scratch
     ids.fill(0)
     if (before)
@@ -76,12 +79,27 @@ export class VoxelMap {
     if (after)
       for (let i = 0; i < after.length; i += 4) {
         const p = offset(after[i], after[i + 1], after[i + 2])
-        if (ids[p] !== after[i + 3] + 1) touch(after[i], after[i + 1], after[i + 2])
+        if (ids[p] !== after[i + 3] + 1) touch(dirty, after[i], after[i + 1], after[i + 2])
         ids[p] = 0
       }
     if (before)
       for (let i = 0; i < before.length; i += 4)
-        if (ids[offset(before[i], before[i + 1], before[i + 2])]) touch(before[i], before[i + 1], before[i + 2])
+        if (ids[offset(before[i], before[i + 1], before[i + 2])])
+          touch(dirty, before[i], before[i + 1], before[i + 2])
+  }
+
+  private repaint(dirty: Set<string>, changes: Uint8Array) {
+    const seams = changes.includes(2)
+    for (const { key, cells, border } of this.tiles.values()) {
+      for (let i = 3; i < cells.length; i += 5) {
+        if (!changes[cells[i]]) continue
+        dirty.add(key)
+        break
+      }
+      if (seams)
+        for (let i = 0; i < border.length; i += 4)
+          if (changes[border[i + 3]] === 2) touch(dirty, border[i], border[i + 1], border[i + 2])
+    }
   }
 
   private mesh(tile: Region, materials: string[], projection?: Projection) {
@@ -108,7 +126,7 @@ export class VoxelMap {
     const index = (x: number, y: number, z: number) => ids[at(x, y, z)] - 1
     const group = projection
       ? projection.mesh(cells, index, origin)
-      : this.mesher!.mesh(cells, (x, y, z) => this.mesher!.materials[index(x, y, z)], origin)
+      : this.mesher!.mesh(cells, { ids, at, strides: STRIDES }, origin)
     const voxels = { sources: tile.sources, materials, cells }
     for (const child of group.children) child.userData.voxels = voxels
     group.name = tile.key
@@ -118,11 +136,13 @@ export class VoxelMap {
 
   apply(project: Project, patch: Update, projection?: Projection): Frame {
     if (patch.fresh) this.dispose()
-    if (!projection) {
-      if (this.mesher) this.mesher.extend(project.palette, patch.materials)
-      else this.mesher = new VoxelMesher(project.palette, patch.materials)
-    }
     const dirty = new Set<string>()
+    if (!projection) {
+      if (this.mesher) {
+        const changes = this.mesher.extend(project.palette, patch.materials)
+        if (changes) this.repaint(dirty, changes)
+      } else this.mesher = new VoxelMesher(project.palette, patch.materials)
+    }
     for (const key of patch.removed) {
       const prev = this.tiles.get(key)
       this.invalidate(dirty, prev?.border)
@@ -145,9 +165,10 @@ export class VoxelMap {
       this.mesh(tile, patch.materials, projection)
       meshed++
     }
-    if (!this.view || dirty.size || patch.removed.length) {
+    if (!this.view || dirty.size || patch.removed.length || this.environment !== project.scene.environment) {
       this.view?.dispose()
       this.view = buildVoxelView(project, this.root)
+      this.environment = project.scene.environment
     }
     return { scene: this.view, count: patch.count, warnings: patch.warnings, stats: { ...patch.stats, meshed } }
   }
