@@ -1,0 +1,16 @@
+{
+  "graphite": "minecraft:black_concrete",
+  "iron": "minecraft:gray_concrete",
+  "gunmetal": "minecraft:polished_basalt",
+  "steel": "minecraft:iron_block",
+  "ivory": "minecraft:smooth_quartz",
+  "bronze": "minecraft:terracotta",
+  "copper": "minecraft:waxed_copper_block",
+  "brass": "minecraft:gold_block",
+  "teal": "minecraft:dark_prismarine",
+  "verdigris": "minecraft:waxed_oxidized_copper",
+  "pulse": "minecraft:diamond_block",
+  "lamp": "minecraft:sea_lantern",
+  "flame": "minecraft:shroomlight",
+  "sun": "minecraft:ochre_froglight"
+}

@@ -1,0 +1,14 @@
+{
+  "abyss": "minecraft:black_concrete",
+  "ink": "minecraft:black_concrete",
+  "blueInk": "minecraft:coal_block",
+  "night": "minecraft:black_wool",
+  "charcoal": "minecraft:gray_concrete",
+  "steel": "minecraft:gray_wool",
+  "lead": "minecraft:polished_tuff",
+  "pewter": "minecraft:andesite",
+  "ash": "minecraft:polished_diorite",
+  "silver": "minecraft:white_concrete",
+  "frost": "minecraft:smooth_quartz",
+  "mint": "minecraft:diamond_block"
+}

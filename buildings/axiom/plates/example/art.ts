@@ -1,0 +1,7 @@
+// 由 compile.ts 生成的索引图
+export default {
+  "frame": {"width":340,"height":60,"inks":["jade"],"pixels":"7ZnLEoMgDEXb///pzjA2PggRasiD3rNw4aJcTwVCfAGQijd4BJROgFM6fSb8CmVzD1nG3y+yQPe0Ils6/5CC0yqdf1qZki9AyJKg4fSS7zi5hhZhM/wTbDEEpyepfUp9n8g9QA97RnkLiPIoUXKIfA3e7KopniUMtJuK+xScDnF1mnYdCwSc6gOn+nQ4DVBF5QJO9blzGqbgT4TsNNQxKg2i02/bYvMJqX1ITqm7Ru+onVTDv099KMHVWamx1DWd7q2A42Jq9axwqs+STiultlKXdcr1pOH0idMWygn+xmnbqJHV5ZzKRk2sruX0XqiFVjjVZy2nmPvYo+INhVoKNX+GoXA2RQ8lw1Bwip50hqEkVWep+HbS+0OiK3zjG6LLaVVMGYVLSp9TppYCTXqdktb5kdIDp/oMOC1SpwdaADjVB071GXFqWYAnht48OivB6UMOSqlTksBplBwcldIc5073db3u0ddHomNGNm+5t1988a+TB5XyUiM5TdHGueZj8gZySt1G7yASdTruThSnjckVC36qg2cMb2zgjukzAQBVPg=="},
+  "author": {"width":75,"height":16,"inks":["pearl"],"pixels":"rVNBEoBACKr/f7qx1ACxU3tiTcBVO/KcBQLHicgN6rxXSBVmslmJuPPqmRpI+HD7XlrltUqhU6GgDun8RMas9Z9UNLkjxkYh+ko+OmZzv9sIEelWjQe1RikwWyyKn2G8TO9oTXYpk4NFUoFuBcHWbt4iRU0XJnOGgpOyTBnd+0/tUq1F1bmAcdBXr0xZqPH8xg1ni5pI6+SUOEMnl/gC"},
+  "caption": {"width":80,"height":20,"inks":["pearl"],"pixels":"nVRJEoMwDCv//3QHvESLk3bgAnFs2VIUPvRc+LUWfzyXZMd6RQtP8yKG0aqM0L0XD+118IlUNWxkiEuhjcxXaVDdLx4Us2Buxns2ajxmLAJknZ2B4THjLcCdQDTkG1UpLoN6UgpKNAQ2jxTRq3vxUXedWkT5PgAksuvHg+J8mpw8UpyhJWQtQ43+W0oHIp3Aktg17eTZf+QpqxR7Gr2ducaLCfySyWTn03wTXl6xdsMebx99gedSDecLy+JL5Yf5ft1fnQ9/P2RVxxvl3MOcrsIcw9+e95feDuf4YvUv"},
+  "index": {"width":36,"height":11,"inks":["jade"],"pixels":"ZZABFoAwCELz/pdOBZHM99KxvrItnorMEVhCjcwSmXrVglBVyi740QrfjNmdGnCZ7YILCv1sTKY1G0yoMrsJjZ1cdG47kzNj2M2X0W3J2N1tuiHfNzzx38l4AQ=="},
+} as const

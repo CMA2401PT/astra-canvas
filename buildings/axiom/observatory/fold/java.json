@@ -1,0 +1,17 @@
+{
+  "blueprint": "minecraft:dark_prismarine",
+  "night": "minecraft:black_concrete",
+  "ink": "minecraft:gray_concrete",
+  "spine": "minecraft:polished_deepslate",
+  "foil": "minecraft:iron_block",
+  "shadow": "minecraft:smooth_stone",
+  "smoke": "minecraft:clay",
+  "vellum": "minecraft:white_concrete",
+  "paper": "minecraft:smooth_quartz",
+  "white": "minecraft:snow_block",
+  "emerald": "minecraft:dark_prismarine",
+  "jade": "minecraft:waxed_oxidized_copper",
+  "glass": "minecraft:diamond_block",
+  "shine": "minecraft:sea_lantern",
+  "warm": "minecraft:pearlescent_froglight"
+}

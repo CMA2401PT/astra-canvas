@@ -1,0 +1,19 @@
+{
+  "ink": "minecraft:black_concrete",
+  "soot": "minecraft:coal_block",
+  "carbon": "minecraft:blackstone",
+  "graphite": "minecraft:gray_concrete",
+  "iron": "minecraft:smooth_basalt",
+  "oxide": "minecraft:polished_basalt",
+  "pewter": "minecraft:stone",
+  "honed": "minecraft:polished_andesite",
+  "satin": "minecraft:smooth_stone",
+  "nickel": "minecraft:polished_diorite",
+  "silver": "minecraft:iron_block",
+  "chrome": "minecraft:smooth_quartz",
+  "flash": "minecraft:snow_block",
+  "mint": "minecraft:diamond_block",
+  "beacon": "minecraft:sea_lantern",
+  "emerald": "minecraft:waxed_oxidized_copper",
+  "spark": "minecraft:sea_lantern"
+}
