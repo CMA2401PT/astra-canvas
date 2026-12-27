@@ -4,7 +4,8 @@ import * as T from "three"
 import { buildModel, buildVoxels, type ViewScene } from "../src/studio/viewport/graphics.ts"
 import { rasterize } from "../src/voxel/raster.ts"
 import { fills, palette } from "../src/scene/builtins.ts"
-import type { Part, Project } from "../src/scene/types.ts"
+import type { Camera, Part, Project } from "../src/scene/types.ts"
+import { frameView, zoomCamera, zoomLimit } from "../src/studio/viewport/camera.ts"
 
 function project(...parts: Part[]): Project {
   return { scene: { seed: 7, title: "", cameras: [], parts }, fills, palette }
@@ -124,10 +125,9 @@ test("只显示时为宽窄视口分别取景，长街区的八个角都在视�
     }
 })
 
-test("浮动面板旁的独显取景能从可见中心准确拾取，切换布局不修改相机", async () => {
-  const { frameView } = await import("../src/studio/viewport/stage.ts")
+test("浮动面板旁的独显取景能从可见中心准确拾取，切换布局不修改相机", () => {
   for (const ortho of [undefined, 25]) {
-    const camera: import("../src/scene/types.ts").Camera = {
+    const camera: Camera = {
       id: "test",
       name: "视口",
       eye: [12, 17, 82],
@@ -153,6 +153,38 @@ test("浮动面板旁的独显取景能从可见中心准确拾取，切换布�
     assert.deepEqual(camera, before)
   }
 })
+
+test("侧栏偏心取景时，透视和正交缩放都把光标下的点留在原位，达到倍率限制也不漂移", () => {
+  const space = { x: 308, width: 710, height: 810 }
+  const pixel = new T.Vector2(941 / 680 - 1, 1 - 165 / 440)
+  for (const ortho of [undefined, 80]) {
+    const camera: Camera = {
+      id: "test",
+      name: "局部",
+      eye: ortho ? [0, 300, 0.0001] : [35, 90, 140],
+      target: [0, 0, 0],
+      fov: 42,
+      ortho,
+      fitAspect: 1.5,
+      rect: [0, 0, 1, 1],
+    }
+    const before = structuredClone(camera)
+    const ray = new T.Raycaster()
+    ray.setFromCamera(pixel, frameView(camera, 1360, 880, space))
+    const lens = new T.Vector3(...camera.eye).normalize()
+    const point = ray.ray.intersectPlane(new T.Plane(lens), new T.Vector3())!
+    for (const factor of [0.7, 1.6, 1e-8, 1e8]) {
+      const next = zoomCamera(camera, ray.ray, factor)
+      const projected = point.clone().project(frameView(next, 1360, 880, space))
+      assert.ok(Math.hypot(projected.x - pixel.x, projected.y - pixel.y) < 1e-6)
+      const distance = new T.Vector3(...next.eye).distanceTo(new T.Vector3(...next.target))
+      if (factor < 0.01) assert.ok(Math.abs((next.ortho ?? distance) - (ortho ? 0.1 : 0.05)) < 1e-8)
+      if (factor > 1e6) assert.ok(Math.abs((next.ortho ?? distance) - 1e6) < 1e-8)
+    }
+    assert.deepEqual(camera, before)
+  }
+})
+
 test("深色展台在两种预览中保留深色背景，普通工作室颜色不变", () => {
   const p = project({ id: "sample", kind: "box", size: [3, 1, 2], center: [0, 0, 0], fill: "marble" })
   for (const mode of ["ink", "studio"] as const) {
@@ -164,5 +196,31 @@ test("深色展台在两种预览中保留深色背景，普通工作室颜色�
       assert.equal(hits?.id, "sample")
       view.dispose()
     }
+  }
+})
+test("按当前投影限制滚轮退远，允许从手工指定的极远视角逐步推近", () => {
+  for (const ortho of [undefined, 1232]) {
+    const c: Camera = {
+      id: "all",
+      name: "全景",
+      eye: [0, 1900, 0.0001],
+      target: [0, 0, 0],
+      fov: 43,
+      ortho,
+      fitAspect: 1.47,
+      rect: [0, 0, 1, 1],
+    }
+    const cam = frameView(c, 1440, 900)
+    const limit = zoomLimit(c, cam, [1793, 363, 1217])
+    assert(limit > 2000 && limit < 20000)
+    const ray = new T.Raycaster()
+    ray.setFromCamera(new T.Vector2(), cam)
+    const next = zoomCamera(c, ray.ray, 1e6, limit)
+    const size = next.ortho ?? new T.Vector3(...next.eye).distanceTo(new T.Vector3(...next.target))
+    assert(Math.abs(size - limit) < 1e-4)
+    assert(zoomLimit(c, cam, [120, 20, 80]) < limit / 5)
+    const distant = { ...c, ortho: 1e6 }
+    assert.equal(zoomCamera(distant, ray.ray, 1.1, limit), distant)
+    assert.equal(zoomCamera(distant, ray.ray, 0.9, limit).ortho, 900000)
   }
 })

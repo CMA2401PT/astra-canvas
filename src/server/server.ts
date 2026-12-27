@@ -5,7 +5,7 @@ import { readBindings, writeBinding } from "../java/files.ts"
 import { javaResources } from "../java/resources.ts"
 import { composeProject } from "../scene/document.ts"
 import { projectEntry, projectList } from "../workspace/catalog.ts"
-import { atomicWrite } from "../workspace/fs.ts"
+import { atomicWrite, fileStamp } from "../workspace/fs.ts"
 import { hash, loadDocument, stamps, type LoadedDocument, type ViewOptions } from "../workspace/load.ts"
 import { address, type Workspace } from "../workspace/paths.ts"
 import { clientAssets } from "./client.ts"
@@ -163,7 +163,10 @@ async function handleSave(
   if (conflicted) return
   const code = doc.snapshot.code
   const snapshot = { revision: hash(code + raw), code, layer, solo: doc.snapshot.solo }
-  registry.remember(prefix, { ...doc, ...composed, snapshot, stamp: await stamps(doc.files) })
+  // Only the layer was written here. A concurrent source edit still needs a reload.
+  const updated = doc.stamp.split("|")
+  updated[doc.files.indexOf(doc.layout.layerPath)] = await fileStamp(doc.layout.layerPath)
+  registry.remember(prefix, { ...doc, ...composed, snapshot, stamp: updated.join("|") })
   out.json(snapshot)
 }
 
@@ -231,7 +234,12 @@ export async function serve(dir: string, port = 0, readonly = false, options: Vi
         }
         const checkFreshness = path === "/snapshot" || path === "/save" || path === "/java/bind"
         const doc = await registry.resolve(prefix, checkFreshness)
-        if (path === "/snapshot") return out.json(doc.snapshot)
+        if (path === "/snapshot") {
+          const etag = '"' + doc.snapshot.revision + '"'
+          res.setHeader("ETag", etag)
+          if (req.headers["if-none-match"] === etag) return out.send("application/json", "", 304)
+          return out.json({ ...doc.snapshot, cameraIds: doc.project.scene.cameras.map((camera) => camera.id) })
+        }
         if (path === "/java/bindings") return out.json(await readBindings(doc))
         if (path === "/java/bind") {
           const change = await readJsonBody(req)

@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url"
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { cli } from "./cli.ts"
@@ -139,6 +139,17 @@ test("工作台编辑、手修、跨视口、保存、脚本热更新与无头�
   assert(box)
   const x = box.x + box.width / 2,
     y = box.y + box.height / 2
+  // Panning across the selected point should leave its geometry alone.
+  await page.mouse.move(x, y)
+  await page.mouse.down({ button: "right" })
+  await page.mouse.move(x - 32, y + 16, { steps: 3 })
+  await page.mouse.up({ button: "right" })
+  await ready()
+  const pan = (await loadDocument(dir)).snapshot.layer
+  assert(pan.cameras)
+  assert.equal(pan.changes, undefined)
+  await click("undo")
+  await ready()
   await page.mouse.move(x, y)
   await page.mouse.down()
   await page.mouse.move(x + 62, y + 10, { steps: 4 })
@@ -609,6 +620,7 @@ test("从更多菜单导出 .schem，遵守隐藏、只显示和单独试验，�
   assert.equal(await readFile(join(dir, "edits.json"), "utf8"), edits)
   assert.deepEqual(errors, [])
 })
+
 test("预设机位避开底栏，旋转后可用 Home 和菜单回到原构图", async (t) => {
   const dir = await projectDir(t)
   await writeFile(join(dir, "scene.ts"), `
@@ -656,5 +668,246 @@ test("预设机位避开底栏，旋转后可用 Home 和菜单回到原构图",
   await page.locator('[data-action="home"]').click()
   await ready()
   assert.deepEqual((await camera()).eye, [0, 25, 0.0001])
+  assert.deepEqual(errors, [])
+})
+
+const cameraSource = `
+  const lens = (ortho) => ({
+    id: "view", name: "全景", eye: [0, 300, 0.0001], target: [0, 0, 0],
+    fov: 42, ortho, fitAspect: 1.5, avoidPanels: true, rect: [0, 0, 1, 1]
+  })
+  const island = {
+    name: "小岛", cameras: [lens(11)],
+    build: () => [{kind: "box", id: "chip", center: [0, 0, 0], size: [5, 1, 5], fill: "porcelain"}]
+  }
+  export default {
+    name: "近岸", environment: "ink", cameras: [lens(80)],
+    build({place}) {
+      if (typeof document !== "undefined") {
+        const data = document.body.dataset
+        data.builds = String(Number(data.builds ?? 0) + 1)
+      }
+      return [
+        place("islet", island, { transform: { translate: [47, 0, 0] } }),
+        {kind: "box", id: "origin", center: [0, 0, 0], size: [4, 1, 4], fill: "porcelain"}
+      ]
+    }
+  }
+`
+
+test("相机撤销不重新展开场景，拖动中按 Home 不锁死，搜索后点击画布可滚轮定位和聚焦", async (t) => {
+  const dir = await projectDir(t)
+  const file = join(dir, "scene.ts")
+  await writeFile(file, cameraSource)
+  const { page, ready, errors, openScene } = await openStudio(t, dir)
+  let saves = 0
+  page.on("request", (r) => {
+    if (r.url().endsWith("/save")) saves++
+  })
+  const press = async (key: string) => {
+    await page.keyboard.press(key)
+    await ready()
+  }
+  await press("Home")
+  assert.equal(saves, 0)
+  await page.mouse.move(620, 350)
+  await page.mouse.down()
+  await page.mouse.move(700, 420, { steps: 3 })
+  await page.keyboard.press("Home")
+  await page.mouse.up()
+  await ready()
+  await press("Control+z")
+  assert.equal((await loadDocument(dir)).snapshot.layer.cameras, undefined)
+  await press("Control+Shift+z")
+  assert.notDeepEqual((await loadDocument(dir)).project.scene.cameras[0].eye, [0, 300, 0.0001])
+  await press("Home")
+  assert.equal(await page.locator("body").getAttribute("data-builds"), "1")
+  await openScene()
+  await page.locator("#query").fill("chip")
+  await writeFile(file, cameraSource.replace("近岸", "远岸"))
+  await page.locator("#title").filter({ hasText: "远岸" }).waitFor()
+  await ready()
+  // 展开左栏后，靠右边缘的小岛位于这里。若按画布中心放大，它会离开视口。
+  const saved = page.waitForResponse((r) => r.url().endsWith("/save"))
+  await page.mouse.move(1246, 405)
+  await page.mouse.wheel(0, -200)
+  await saved
+  await page.mouse.click(1246, 405)
+  assert.match((await page.locator("#location").textContent()) ?? "", /islet\/chip/)
+  await press("f")
+  assert.equal(await page.locator("#query").inputValue(), "chip")
+  assert.equal((await loadDocument(dir)).project.scene.cameras[0].target[0], 47)
+  await press("s")
+  assert.equal(new URL(page.url()).searchParams.get("solo"), "islet/chip")
+  await writeFile(file, cameraSource.replace("近岸", "海岸").replace('"chip"', '"shore"'))
+  await page.locator("#title").filter({ hasText: "海岸" }).waitFor()
+  await ready()
+  assert.equal(new URL(page.url()).searchParams.has("solo"), false)
+  await page.locator("#query").fill("")
+  assert.equal(await page.locator("#tree .row.on").getAttribute("data-part"), "islet")
+  assert.deepEqual(errors, [])
+})
+
+test("全图和局部分别记住画框与镜头，局部保留热更新取景，Home 识别子树的同名相机", async (t) => {
+  const dir = await projectDir(t)
+  const file = join(dir, "scene.ts")
+  await writeFile(file, cameraSource)
+  const { page, ready, errors, openScene } = await openStudio(t, dir)
+  const field = (key: string) => page.locator('[data-key="' + key + '"]')
+  const change = async (key: string, value: string) => {
+    await field(key).fill(value)
+    await field(key).press("Enter")
+  }
+  const solo = async () => {
+    await page.locator('[data-part="islet"] .solo').click()
+    await ready()
+  }
+  await openScene()
+  await page.locator("#views button").click()
+  await change("rect.2", "92")
+  await change("ortho", "55")
+  await ready()
+  const saved = await readFile(join(dir, "edits.json"), "utf8")
+  await solo()
+  await page.locator("#new-camera").click()
+  await change("name", "局部副镜")
+  await change("ortho", "12")
+  await page.locator('#tools [data-action="maximize"]').click()
+  const before = await page.locator("#stats").textContent()
+  await writeFile(file, cameraSource.replace("近岸", "远岸").replace("[5, 1, 5]", "[7, 1, 7]"))
+  await page.locator("#title").filter({ hasText: "远岸" }).waitFor()
+  await ready()
+  assert.equal(await field("ortho").inputValue(), "12")
+  const changed = await page.locator("#stats").textContent()
+  assert.notEqual(changed, before)
+  await page.keyboard.press("Escape")
+  await ready()
+  assert.equal(await page.locator(".frame").count(), 1)
+  assert.equal(await field("ortho").inputValue(), "55")
+  assert.equal(await field("rect.2").inputValue(), "92")
+  await solo()
+  assert.equal(await page.locator(".frame.active.full .tag").textContent(), "局部副镜")
+  assert.equal(await page.locator("#stats").textContent(), changed)
+  const stats = JSON.parse((await page.locator("body").getAttribute("data-stats"))!)
+  assert.equal(stats.recomputed + stats.meshed, 0)
+  assert.equal(await readFile(join(dir, "edits.json"), "utf8"), saved)
+  await page.keyboard.press("Home")
+  await ready()
+  assert.equal(new URL(page.url()).searchParams.has("solo"), false)
+  const [camera] = (await loadDocument(dir)).project.scene.cameras
+  assert.equal(camera.ortho, 80)
+  assert.deepEqual(camera.rect, [0, 0, 0.92, 1])
+  await page.goto(page.url() + "?subtree=islet")
+  await page.waitForFunction(() => document.body.dataset.result === "ok")
+  await openScene()
+  await page.locator("#views button").click()
+  await change("ortho", "25")
+  await page.keyboard.press("Home")
+  assert.equal(await field("ortho").inputValue(), "11")
+  assert.deepEqual(errors, [])
+})
+test("不同脚本版本共用体素缓存，标题更新保留全图，辅助文件与色卡修改局部生效", async (t) => {
+  const dir = await projectDir(t)
+  const main = join(dir, "scene.ts")
+  const helper = join(dir, "tint.ts")
+  await mkdir(join(dir, "wing"))
+  await writeFile(helper, 'export const tint = "gold"')
+  await writeFile(
+    join(dir, "wing", "scene.ts"),
+    `
+    import { tint } from "../tint.ts"
+    export default {
+      name: "翼",
+      fills: { mark: { name: "翼标", preview: "gold", apply: () => tint } },
+      build: () => [{ kind: "box", id: "mark", center: [4,4,4], size: [8,8,8], fill: "mark" }]
+    }
+  `,
+  )
+  const start = `
+    import wing from "./wing"
+    export default {
+      name: "初稿",
+      namespace: "courtyard",
+      palette: { ink: { name: "墨", color: "#003377", glow: 0.5 } },
+      cameras: [{id:"front",name:"全景",eye:[36,4,110],target:[36,4,4],fov:40,ortho:54,rect:[0,0,1,1]}],
+      build: ({ place }) => [
+        place("near", wing),
+        { kind: "box", id: "far", center: [68,4,4], size: [8,8,8], fill: "ink" }
+      ]
+    }
+  `
+  await writeFile(main, start)
+  const { page, ready, errors } = await openStudio(t, dir, 1000, 600)
+  const frame = async () =>
+    page.evaluate(() => ({
+      image: document.querySelector("canvas")!.toDataURL(),
+      stats: JSON.parse(document.body.dataset.stats!),
+    }))
+  const fresh = await frame()
+  assert.equal(fresh.stats.recomputed, 2)
+  async function reload(file: string, code: string) {
+    await page.evaluate(() => {
+      delete document.body.dataset.stats
+    })
+    await writeFile(file, code)
+    await page.waitForFunction(() => document.body.dataset.stats)
+    await ready()
+    return frame()
+  }
+  const text = start.replace("初稿", "终稿")
+  const title = await reload(main, text)
+  assert.equal(title.image, fresh.image)
+  assert.deepEqual(title.stats, { parts: 2, recomputed: 0, chunks: 2, changed: 0, meshed: 0 })
+  const recolored = await reload(helper, 'export const tint = "rock"')
+  assert.notEqual(recolored.image, fresh.image)
+  assert.deepEqual(recolored.stats, { parts: 2, recomputed: 1, chunks: 2, changed: 1, meshed: 1 })
+  const painted = text.replace("#003377", "#ff6677")
+  const palette = await reload(main, painted)
+  assert.notEqual(palette.image, recolored.image)
+  assert.deepEqual(palette.stats, { parts: 2, recomputed: 0, chunks: 2, changed: 0, meshed: 1 })
+  const renamed = await reload(main, painted.replace('namespace: "courtyard",', ""))
+  assert.equal(renamed.image, palette.image)
+  assert.deepEqual(renamed.stats, { parts: 2, recomputed: 1, chunks: 2, changed: 1, meshed: 1 })
+  assert.deepEqual(errors, [])
+})
+test("旧的百万格远景提供找回入口，不在启动时覆盖视角，连续滚轮退远仍可看见作品", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(join(dir, "scene.ts"), cameraSource)
+  const file = join(dir, "edits.json")
+  const original = JSON.stringify({
+    cameras: [
+      {
+        id: "view",
+        name: "全景",
+        fov: 43,
+        ortho: 1e6,
+        fitAspect: 1.47,
+        rect: [0, 0, 1, 1],
+        eye: [-167082.85, 22581.62, -126342.01],
+        target: [-166371.24, 21317.13, -127476.75],
+      },
+    ],
+    changes: { origin: { fill: "gold" } },
+  })
+  await writeFile(file, original)
+  const { page, errors, ready } = await openStudio(t, dir)
+  const recover = page.getByRole("button", { name: "找回作品" })
+  await recover.waitFor()
+  assert.equal(await readFile(file, "utf8"), original)
+  await recover.click()
+  await ready()
+  await recover.waitFor({ state: "hidden" })
+  const camera = async () => (await loadDocument(dir)).project.scene.cameras[0]
+  assert((await camera()).ortho! < 100)
+  const save = page.waitForResponse((r) => r.url().endsWith("/save"))
+  await page.locator(".frame").evaluate((el) => {
+    for (let i = 0; i < 60; i++)
+      el.dispatchEvent(new WheelEvent("wheel", { clientX: 550, clientY: 370, deltaY: 200, cancelable: true }))
+  })
+  await save
+  await ready()
+  assert((await camera()).ortho! < 700)
+  assert(await recover.isHidden())
+  assert.deepEqual(JSON.parse(await readFile(file, "utf8")).changes, JSON.parse(original).changes)
   assert.deepEqual(errors, [])
 })

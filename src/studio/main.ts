@@ -1,3 +1,4 @@
+import { frameBounds } from "../geometry/bounds.ts"
 import { map3 } from "../geometry/math.ts"
 import { namespace } from "../scene/assets.ts"
 import { isBuilding, type Source } from "../scene/building.ts"
@@ -27,18 +28,40 @@ import { SyncClient } from "./sync.ts"
 import { frameCamera, localHandle, round, tileCameras, wholeHandle } from "./viewport/camera.ts"
 import { buildModel, type Pick, type ViewScene } from "./viewport/graphics.ts"
 import { VoxelPreview, type Frame } from "./viewport/preview.ts"
-import { Stage } from "./viewport/stage.ts"
+import { Stage, type ViewLayout } from "./viewport/stage.ts"
 
 type Mode = "model" | "voxel" | "java"
-interface CachedFullFrame {
+interface HistoryStep {
+  layer: Layer
+  cameraOnly: boolean
+}
+interface LocalView {
+  cameras: Camera[]
+  layout: ViewLayout
+  variant?: string
+}
+interface CachedFrame extends Frame {
   project: Composition["project"]
-  scene: ViewScene
-  count: number
-  warnings: string[]
-  stats: Frame["stats"]
+  solo?: string
 }
 
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]
+const LOCAL_FRAME_LIMIT = 250_000
+const LOCAL_VIEW_LIMIT = 32
+
+function sameCamera(c: Camera, other: Camera) {
+  return (
+    c.id === other.id &&
+    c.name === other.name &&
+    c.fov === other.fov &&
+    c.ortho === other.ortho &&
+    c.fitAspect === other.fitAspect &&
+    c.avoidPanels === other.avoidPanels &&
+    c.eye.every((v, i) => v === other.eye[i]) &&
+    c.target.every((v, i) => v === other.target[i]) &&
+    c.rect.every((v, i) => v === other.rect[i])
+  )
+}
 
 class StudioApp {
   private readonly params = new URLSearchParams(location.search)
@@ -49,8 +72,10 @@ class StudioApp {
   private readonly notice = byId("notice")
   private readonly search = byId<HTMLInputElement>("query")
   private readonly expanded = new Set<string>()
-  private readonly history: Layer[] = []
-  private readonly redo: Layer[] = []
+  private readonly history: HistoryStep[] = []
+  private readonly redo: HistoryStep[] = []
+  private readonly localViews = new Map<string, LocalView>()
+  private fullLayout?: ViewLayout
   private readonly java = new JavaStudio()
   private readonly preview = new VoxelPreview()
   // 单独显示单个部件时使用独立缓存，避免冲掉整座城市的网格。
@@ -65,7 +90,8 @@ class StudioApp {
   private rendered!: Composition
   private solo?: string
   private layer: Layer = {}
-  private fullFrame?: CachedFullFrame
+  private fullFrame?: CachedFrame
+  private localFrame?: CachedFrame
 
   private refreshing = false
   private selected = ""
@@ -122,6 +148,8 @@ class StudioApp {
       {
         clearSpace: (el, camera) =>
           !this.rendering && (this.solo || camera.avoidPanels) ? clearSpace(el) : undefined,
+        contentSize: () => this.rendered.bounds.size,
+        reframe: () => this.focus("content"),
         pick: (hit) => this.onHit(hit),
         handle: (i, world, done, selectOnly) => this.onHandle(i, world, done, selectOnly),
         save: (list) => this.changeCameras(list, false),
@@ -141,7 +169,21 @@ class StudioApp {
     )
 
     await this.refresh()
-    if (!this.rendering && !this.trial) window.setInterval(() => void this.refresh(), 1200)
+    if (!this.rendering && !this.trial) {
+      // Unchanged revisions cost only a conditional request. Keep background
+      // tabs, Java binding checks and invalid scripts on the slower cadence.
+      const poll = () => {
+        const slow = document.hidden || this.mode === "java" || this.notice.dataset.loadError
+        window.setTimeout(async () => {
+          await this.refresh()
+          poll()
+        }, slow ? 1200 : 250)
+      }
+      poll()
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) void this.refresh()
+      })
+    }
   }
 
   private warn(message: string, sticky = false) {
@@ -179,7 +221,7 @@ class StudioApp {
       this.sync.dirty ||
       this.sync.writing ||
       this.stage.pending ||
-      Boolean(document.activeElement?.matches("input,select"))
+      Boolean(document.activeElement?.matches("input:not(#query),select,textarea"))
     )
   }
 
@@ -196,7 +238,7 @@ class StudioApp {
     try {
       const snapshot = await this.sync.fetchSnapshot()
       if (current !== this.sync.revision || this.busy()) return
-      if (snapshot.revision === this.sync.revision) {
+      if (snapshot.revision === this.sync.revision && snapshot.code === this.sync.code) {
         const frame = this.request
         if (this.mode === "java" && !this.computing && (await this.java.changed()) && frame === this.request) {
           this.rebuild(false)
@@ -209,22 +251,29 @@ class StudioApp {
       }
       const module = await import(new URL(snapshot.code + ".js", location.href).href)
       const next: Source = module.default
-      if (this.trial) snapshot.layer = { branch: { path: this.trial, context: snapshot.layer } }
-      const composed = composeProject(next, snapshot.layer)
+      const layer = this.trial ? { branch: { path: this.trial, context: snapshot.layer } } : snapshot.layer
+      const composed = composeProject(next, layer)
       if (current !== this.sync.revision || this.busy()) return
 
       delete this.notice.dataset.loadError
       this.stage.parcel = undefined
       const first = !this.source
+      if (!first && this.selected && !composed.index.has(this.selected)) {
+        // 脚本可能删掉正在看的叶子，沿之前的实例树回到仍存在的父级。
+        let entry = this.doc.index.get(this.selected)
+        while (entry && !composed.index.has(entry.part.id)) entry = entry.parent
+        this.selected = entry?.part.id ?? ""
+        this.point = -1
+        this.host.classList.toggle("selected", Boolean(this.selected))
+      }
       this.source = next
       this.units = module.__astraUnits
-      this.sync.code = snapshot.code
-      this.sync.revision = snapshot.revision
+      this.sync.accept(snapshot)
       this.doc = composed
-      this.layer = snapshot.layer
+      this.layer = layer
       if (this.rendering) this.solo = snapshot.solo
       else if (first) this.solo = this.params.get("solo") ?? undefined
-      if (this.solo && !this.doc.index.has(this.solo)) this.solo = undefined
+      if (this.solo && !this.doc.index.has(this.solo)) this.setSolo(undefined)
       this.rendered = isolate(this.doc, this.layer, this.solo)
       this.history.length = this.redo.length = 0
 
@@ -245,12 +294,17 @@ class StudioApp {
       document.title = title + " · AstraCanvas"
       byId("title").textContent = title
       const cameras = this.doc.project.scene.cameras
-      this.stage.setCameras(
-        this.rendering && this.rendering !== "all"
-          ? cameras.filter((c) => c.id === this.rendering).map((c) => ({ ...c, rect: [0, 0, 1, 1] }))
-          : cameras,
-      )
-      if (this.solo) this.focus(true)
+      // 同一局部热更新时沿用眼下的取景，包括临时增加的视口和最大化状态。
+      if (!this.solo || first) {
+        this.stage.setCameras(
+          this.rendering && this.rendering !== "all"
+            ? cameras.filter((c) => c.id === this.rendering).map((c) => ({ ...c, rect: [0, 0, 1, 1] }))
+            : cameras,
+          this.fullLayout,
+        )
+        this.fullLayout = this.solo ? this.stage.viewLayout : undefined
+        if (this.solo) this.focus("all")
+      }
       this.warn("")
       this.update()
       if (first && this.solo) this.revealSelected()
@@ -300,6 +354,11 @@ class StudioApp {
   private rebuild(invalidate = true) {
     const ticket = ++this.request
     this.computing = false
+    // 只保留最近一个小局部。新脚本或内容修改都会创建新的 doc.project。
+    if (!this.solo && this.localFrame && this.localFrame.project !== this.doc.project) {
+      this.localFrame = undefined
+      this.soloPreview.dispose()
+    }
     if (invalidate) {
       this.model?.dispose()
       this.model = this.blocks = this.stage.scene = undefined
@@ -310,8 +369,8 @@ class StudioApp {
       if (this.blocks) return this.display(this.blocks)
       byId("loading").hidden = false
       this.computing = true
-      if (this.mode !== "java" && !this.solo && this.fullFrame?.project === this.rendered.project) {
-        const cached = this.fullFrame
+      const cached = this.solo ? this.localFrame : this.fullFrame
+      if (this.mode !== "java" && cached?.project === this.doc.project && cached.solo === this.solo) {
         this.blocks = cached.scene
         this.count = cached.count
         this.lastWarnings = cached.warnings
@@ -320,7 +379,8 @@ class StudioApp {
         return this.display(this.blocks)
       }
       const cache = this.solo ? this.soloPreview : this.preview
-      if (!this.solo) this.fullFrame = undefined
+      if (this.solo) this.localFrame = undefined
+      else this.fullFrame = undefined
       const prepare =
         this.mode === "java"
           ? this.java.prepare(this.rendered, this.units, this.layer, this.solo, () => ticket === this.request)
@@ -337,15 +397,6 @@ class StudioApp {
           this.count = frame.count
           this.lastWarnings = frame.warnings
           document.body.dataset.stats = JSON.stringify(frame.stats)
-          if (!this.solo && this.mode !== "java") {
-            this.fullFrame = {
-              project: this.rendered.project,
-              scene: frame.scene,
-              count: this.count,
-              warnings: this.lastWarnings,
-              stats: frame.stats,
-            }
-          }
           if (this.mode === "java") {
             this.java.progress(true)
             const rows = this.java.rows
@@ -368,6 +419,9 @@ class StudioApp {
               void this.pickJava().catch((e) => this.warn(errorMessage(e)))
             }
           } else {
+            const cached = { ...frame, project: this.doc.project, solo: this.solo }
+            if (!this.solo) this.fullFrame = cached
+            else if (frame.count <= LOCAL_FRAME_LIMIT) this.localFrame = cached
             this.blocks = frame.scene
             this.display(this.blocks)
           }
@@ -384,20 +438,34 @@ class StudioApp {
     }
   }
 
+  private initialCameras() {
+    // 单独试验时，当前根定义是子建筑，入口文件仍指向父工程。
+    const source = this.source!
+    const cameras = isBuilding(source)
+      ? this.doc.instances.get("$root")?.definition.cameras
+      : source.scene.cameras
+    return cameras?.length ? cameras : [frameBounds(this.doc.bounds)]
+  }
+
   private install(next: Layer, cameraOnly = false, syncCameras = false) {
-    if (cameraOnly && next.cameras) {
-      validateCameras(next.cameras)
-      this.doc.project.scene.cameras = structuredClone(next.cameras)
+    if (cameraOnly) {
+      // 首次移动相机前修改层可能没有 cameras，撤销时直接取预设。
+      const cameras = next.cameras ?? this.initialCameras()
+      validateCameras(cameras)
+      this.doc.project.scene.cameras = structuredClone(cameras)
     } else {
       this.doc = composeProject(this.source!, next)
+      if (this.solo && !this.doc.index.has(this.solo)) {
+        this.setSolo(undefined)
+        syncCameras = true
+      }
+      this.rendered = isolate(this.doc, next, this.solo)
     }
     this.layer = next
-    if (this.solo && !this.doc.index.has(this.solo)) {
-      this.solo = undefined
-      syncCameras = true
+    if (syncCameras && !this.solo) {
+      this.stage.setCameras(this.doc.project.scene.cameras, this.fullLayout)
+      this.fullLayout = undefined
     }
-    this.rendered = isolate(this.doc, this.layer, this.solo)
-    if (syncCameras && !this.solo) this.stage.setCameras(this.doc.project.scene.cameras)
     this.update()
     if (!cameraOnly) this.rebuild()
     if (!this.trial) this.sync.markDirty(() => this.layer)
@@ -405,12 +473,13 @@ class StudioApp {
 
   private commit(fn: (draft: Layer) => void, cameraOnly = false, sync = false) {
     const prev = this.layer
-    const next = structuredClone(prev)
+    // 相机操作只替换 cameras，避免复制大型工程的全部手修记录。
+    const next = cameraOnly ? { ...prev } : structuredClone(prev)
     try {
       fn(next)
-      if (JSON.stringify(next) === JSON.stringify(prev)) return
+      if (!cameraOnly && JSON.stringify(next) === JSON.stringify(prev)) return
       this.install(next, cameraOnly, sync)
-      this.history.push(prev)
+      this.history.push({ layer: prev, cameraOnly })
       if (this.history.length > 80) this.history.shift()
       this.redo.length = 0
       this.renderActions()
@@ -440,16 +509,19 @@ class StudioApp {
       this.update()
       return
     }
+    const current = this.doc.project.scene.cameras
+    if (current.length === list.length && current.every((c, i) => sameCamera(c, list[i]))) return
     this.commit((draft) => (draft.cameras = structuredClone(list)), true, sync)
   }
 
   private undo(reverse = false) {
+    this.stage.flush()
     const from = reverse ? this.redo : this.history
     const to = reverse ? this.history : this.redo
     const last = from.pop()
     if (!last) return
-    to.push(this.layer)
-    this.install(last, false, true)
+    to.push({ layer: this.layer, cameraOnly: last.cameraOnly })
+    this.install(last.layer, last.cameraOnly, true)
   }
 
   private revealAncestors() {
@@ -712,20 +784,29 @@ class StudioApp {
   private home() {
     if (!this.source) return
     this.stage.flush()
-    const cameras = isBuilding(this.source) ? this.source.cameras : this.source.scene.cameras
-    const initial = cameras?.find((c) => c.id === this.stage.active)
-    if (!initial) return this.warn("当前视口没有预设机位。")
-    // 恢复原来的镜头，保留用户排好的画框和其他机位。
+    if (this.solo) this.showOnly()
+    const active = this.stage.active
+    const initial = this.initialCameras().find((c) => c.id === active) ?? {
+      ...frameBounds(this.doc.bounds),
+      fitAspect: 1,
+      avoidPanels: true,
+    }
+    // 恢复预设镜头。自行添加的视口按全图取景，保留名称、画框和其他机位。
     this.changeCameras(
       this.stage.cameras().map((c) =>
-        c.id === initial.id ? { ...structuredClone(initial), name: c.name, rect: c.rect } : c,
+        c.id === active ? { ...initial, id: c.id, name: c.name, rect: c.rect } : c,
       ),
     )
   }
 
-  private focus(all = false) {
+  private focus(scope: "selection" | "content" | "all" = "selection") {
+    const all = scope === "all"
+    if (!all) this.stage.flush()
     const entry = this.doc.index.get(this.selected)
-    const bounds = !all && entry && !this.inspecting ? this.rendered.boxes.get(entry.part.id) : this.rendered.bounds
+    const bounds =
+      scope === "selection" && entry && !this.inspecting
+        ? this.rendered.boxes.get(entry.part.id)
+        : this.rendered.bounds
     if (!bounds) return
     const cameras = this.stage.frames.map(({ camera: c, el }) => {
       if (!all && c.id !== this.stage.active) return c
@@ -739,26 +820,40 @@ class StudioApp {
     else this.changeCameras(cameras)
   }
 
-  // 只显示仅作用于当前视图，不写入 edits.json 或撤销栈。
-  private showOnly(id?: string) {
-    this.stage.flush()
-    this.stage.parcel = undefined
-    this.solo = id && id !== this.solo ? id : undefined
+  private setSolo(id?: string) {
+    if (!id && !this.localFrame) this.soloPreview.dispose()
+    this.solo = id
     const url = new URL(location.href)
     if (this.solo) url.searchParams.set("solo", this.solo)
     else url.searchParams.delete("solo")
     window.history.replaceState(null, "", url)
+  }
+
+  // 只显示的取景独立于全图，只保存在当前标签页，不写入修改层或撤销栈。
+  private showOnly(id?: string) {
+    this.stage.flush()
+    this.stage.parcel = undefined
+    if (this.solo) {
+      this.localViews.delete(this.solo)
+      this.localViews.set(this.solo, {
+        cameras: structuredClone(this.stage.cameras()),
+        layout: this.stage.viewLayout,
+        variant: this.doc.index.get(this.solo)?.variant,
+      })
+      if (this.localViews.size > LOCAL_VIEW_LIMIT) this.localViews.delete(this.localViews.keys().next().value!)
+    } else this.fullLayout = this.stage.viewLayout
+    this.setSolo(id && id !== this.solo ? id : undefined)
     this.rendered = isolate(this.doc, this.layer, this.solo)
-    if (!this.solo) {
-      this.stage.setCameras(this.doc.project.scene.cameras)
-      this.soloPreview.dispose()
-    }
     this.tool = "select"
     if (this.solo) {
+      const saved = this.localViews.get(this.solo)
+      if (saved && saved.variant === this.doc.index.get(this.solo)?.variant)
+        this.stage.setCameras(saved.cameras, saved.layout)
+      else this.focus("all")
       this.choose(this.solo)
-      this.focus(true)
-      this.renderProps()
     } else {
+      this.stage.setCameras(this.doc.project.scene.cameras, this.fullLayout)
+      this.fullLayout = undefined
       this.update()
     }
     this.rebuild()
@@ -973,6 +1068,7 @@ class StudioApp {
     if (document.querySelector("#project-picker[open],#java-picker[open]")) return
     if (
       !this.source ||
+      this.stage.dragging ||
       guide.open ||
       document.querySelector(":popover-open") ||
       byId<HTMLDialogElement>("workspace").open ||

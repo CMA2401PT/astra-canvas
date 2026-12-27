@@ -1,6 +1,6 @@
 import * as T from "three"
 import type { Bounds } from "../../geometry/bounds.ts"
-import { IDENTITY, map3, toLocal, toWorld } from "../../geometry/math.ts"
+import { IDENTITY, map3, projectedRadius, toLocal, toWorld } from "../../geometry/math.ts"
 import { envelope, type Entry } from "../../scene/document.ts"
 import type { Camera, Part, Point } from "../../scene/types.ts"
 
@@ -55,6 +55,39 @@ export function frameView(c: Camera, w: number, h: number, space?: ClearSpace) {
   if (cam instanceof T.PerspectiveCamera) cam.zoom = Math.min(1, width / height / (w / h))
   cam.setViewOffset(width, height, -x, 0, w, h)
   return cam
+}
+
+/** 以当前投影下的作品尺寸限制滚轮退远。长边在焦平面上至少保留约 1/8 画框。 */
+export function zoomLimit(c: Camera, cam: T.Camera, size: Point) {
+  const axes = cam.matrixWorld.elements
+  const projection = cam.projectionMatrix.elements
+  const width = projectedRadius([axes[0], axes[1], axes[2]], size) * projection[0]
+  const height = projectedRadius([axes[4], axes[5], axes[6]], size) * projection[5]
+  return Math.min(1e6, Math.max(8, 4 * (c.ortho ?? 1) * Math.max(width, height)))
+}
+
+/** 将光标射线与焦平面的交点固定在原像素，无需在大场景中逐面拾取。 */
+export function zoomCamera(c: Camera, ray: T.Ray, factor: number, limit = 1e6): Camera {
+  const target = pos(c.target)
+  const offset = pos(c.eye).sub(target)
+  const span = c.ortho ?? offset.length()
+  // 尊重从脚本或编辑层载入的远景，允许逐步推近。
+  if (factor >= 1 && span >= limit - 1e-7) return c
+  const limited = Math.min(Math.max(span, limit), Math.max(c.ortho ? 0.1 : 0.05, span * factor))
+  const next = c.ortho ? round(limited) : limited
+  if (next === span) return c
+  const ratio = next / span
+  const plane = new T.Plane().setFromNormalAndCoplanarPoint(offset.clone().normalize(), target)
+  const anchor = ray.intersectPlane(plane, new T.Vector3())
+  if (anchor) target.lerp(anchor, 1 - ratio)
+  // 透视相机沿光标射线推进，正交相机保持原深度。保留精度以免俯视时丢失方位。
+  if (!c.ortho) offset.multiplyScalar(ratio)
+  return {
+    ...c,
+    target: target.toArray(),
+    eye: offset.add(target).toArray(),
+    ...(c.ortho && { ortho: next }),
+  }
 }
 
 export function tileCameras(cameras: Camera[]): Camera[] {

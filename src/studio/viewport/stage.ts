@@ -3,7 +3,7 @@ import type { Camera, Point } from "../../scene/types.ts"
 import type { Pick, ViewScene } from "./graphics.ts"
 import type { Entry } from "../../scene/document.ts"
 import { ORIGIN } from "../../geometry/math.ts"
-import { frameView, handles, pos, round, tuple, view, type ClearSpace } from "./camera.ts"
+import { frameView, handles, pos, tuple, view, zoomCamera, zoomLimit, type ClearSpace } from "./camera.ts"
 import { onGround, parcelMarkup } from "./parcel.ts"
 import { icon, escapeText, symbols } from "../symbols.ts"
 
@@ -11,6 +11,8 @@ export { frameCamera, frameView, handles, localHandle, round, tileCameras, view,
 
 const limited = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
 interface Events {
+  contentSize(): Point
+  reframe(): void
   clearSpace?(frame: HTMLElement, camera: Camera): ClearSpace | undefined
   pick(hit?: Pick): void
   camera(id: string, show: boolean): void
@@ -19,10 +21,15 @@ interface Events {
 }
 interface Frame {
   el: HTMLElement
+  reframe: HTMLButtonElement
   camera: Camera
   markup?: string
   overlay: HTMLElement
   ghost?: SVGSVGElement
+}
+export interface ViewLayout {
+  active: string
+  enlarged: string
 }
 type Parcel = (origin: Point, end: Point) => void
 interface Draft {
@@ -49,6 +56,7 @@ export class Stage {
   private draft?: Draft
   private timer = 0
   private request = 0
+  private painted?: string
   private moved = false
   get pending() {
     return this.moved || this.dragging
@@ -62,6 +70,10 @@ export class Stage {
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.renderer.setPixelRatio(rendering ? 1 : Math.min(devicePixelRatio, 2))
     this.renderer.setClearColor(0x122a50)
+    this.renderer.domElement.addEventListener("webglcontextrestored", () => {
+      this.painted = undefined
+      this.draw()
+    })
     host.prepend(this.renderer.domElement)
     new ResizeObserver(() => this.draw()).observe(host)
   }
@@ -75,6 +87,7 @@ export class Stage {
     if (action) window.addEventListener("keydown", this.escapeParcel, true)
     else window.removeEventListener("keydown", this.escapeParcel, true)
     this.frames.forEach((f) => this.parcelCursor(f))
+    this.draw()
   }
   private parcelCursor(f: Frame) {
     f.el.style.cursor = this.action ? "crosshair" : ""
@@ -89,16 +102,24 @@ export class Stage {
   cameras() {
     return this.frames.map((f) => f.camera)
   }
+  get viewLayout(): ViewLayout {
+    return { active: this.active, enlarged: this.enlarged }
+  }
   current() {
     return this.frames.find((f) => f.camera.id === this.active) ?? this.frames[0]
   }
-  setCameras(cameras: Camera[]) {
+  setCameras(cameras: Camera[], layout = this.viewLayout) {
     if (this.draft) this.finishParcel()
     clearTimeout(this.timer)
     this.moved = false
-    this.frames.forEach((f) => f.el.remove())
-    if (!cameras.some((c) => c.id === this.active)) this.active = cameras[0].id
-    if (!cameras.some((c) => c.id === this.enlarged)) this.enlarged = ""
+    // 移除正在捕获指针的画框后，它将收不到 pointerup。
+    this.dragging = false
+    for (const { el } of this.frames) {
+      el.onpointermove = el.onpointerup = el.onpointercancel = el.onlostpointercapture = null
+      el.remove()
+    }
+    this.active = cameras.some((c) => c.id === layout.active) ? layout.active : cameras[0].id
+    this.enlarged = cameras.some((c) => c.id === layout.enlarged) ? layout.enlarged : ""
     this.frames = structuredClone(cameras).map((camera) => {
       const el = document.createElement("section")
       el.className = "frame"
@@ -109,9 +130,18 @@ export class Stage {
         "</button>" +
         '<button class="expand" title="最大化或还原">' +
         icon(symbols.expand, 15) +
-        '</button></div><div class="handles"></div><div class="grip" title="拖动调整大小"></div>'
+        '</button></div><div class="handles"></div><div class="grip" title="拖动调整大小"></div>' +
+        '<button class="reframe" hidden title="保留观察方向，对准当前显示范围">' +
+        icon(symbols.focus, 16) +
+        "找回作品</button>"
       this.host.append(el)
-      const frame = { el, camera, overlay: el.querySelector<HTMLElement>(".handles")! }
+      const reframe = el.querySelector<HTMLButtonElement>(".reframe")!
+      reframe.onpointerdown = (e) => e.stopPropagation()
+      reframe.onclick = () => {
+        this.activate(camera.id, false)
+        this.events.reframe()
+      }
+      const frame = { el, camera, reframe, overlay: el.querySelector<HTMLElement>(".handles")! }
       this.parcelCursor(frame)
       el.onpointerdown = (e) => this.begin(frame, e)
       el.ondblclick = (e) => {
@@ -171,23 +201,57 @@ export class Stage {
       H = host.clientHeight
     if (!W || !H) return
     const size = r.getSize(new T.Vector2())
-    if (W !== size.x || H !== size.y) r.setSize(W, H, false)
-    r.setScissorTest(false)
-    r.setViewport(0, 0, W, H)
-    r.clear()
-    r.setScissorTest(true)
-    for (const f of this.frames) {
-      if (f.el.hidden) continue
-      const w = f.el.clientWidth,
-        h = f.el.clientHeight
-      if (!w || !h) continue
-      const x = f.el.offsetLeft,
-        y = H - f.el.offsetTop - h
-      r.setViewport(x, y, w, h)
-      r.setScissor(x, y, w, h)
-      const cam = this.projection(f)
-      r.render(scene.scene, cam)
+    if (W !== size.x || H !== size.y) {
+      r.setSize(W, H, false)
+      this.painted = undefined
+    }
+    const views = this.frames.flatMap((f) => {
+      const { el } = f
+      if (el.hidden || !el.clientWidth || !el.clientHeight) return []
+      return [
+        {
+          f,
+          w: el.clientWidth,
+          h: el.clientHeight,
+          x: el.offsetLeft,
+          y: H - el.offsetTop - el.clientHeight,
+          cam: this.projection(f),
+        },
+      ]
+    })
+    // The drawing buffer is preserved. Selection and handles are DOM overlays.
+    // Voxel views get a new scene for every mesh/light change, while the model
+    // preview edits its geometry in place and must always be rendered.
+    const key = scene.preview
+      ? undefined
+      : JSON.stringify([
+          scene.scene.id,
+          W,
+          H,
+          views.map(({ w, h, x, y, cam }) => [w, h, x, y, cam.matrixWorld.elements, cam.projectionMatrix.elements]),
+        ])
+    const redraw = !key || key !== this.painted
+    if (redraw) {
+      this.painted = undefined
+      r.setScissorTest(false)
+      r.setViewport(0, 0, W, H)
+      r.clear()
+      r.setScissorTest(true)
+    }
+    for (const { f, w, h, x, y, cam } of views) {
+      if (redraw) {
+        r.setViewport(x, y, w, h)
+        r.setScissor(x, y, w, h)
+        r.render(scene.scene, cam)
+      }
       if (this.rendering) continue
+      // Old edits can open on a nearly invisible or off-screen scene. Offer a
+      // way back without changing the saved camera on load.
+      const clip = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      const visible = new T.Frustum().setFromProjectionMatrix(clip).intersectsBox(scene.bounds)
+      const span = f.camera.ortho ?? cam.userData.focusDistance
+      f.reframe.hidden =
+        !!this.action || (visible && span <= 8 * zoomLimit(f.camera, cam, this.events.contentSize()))
       const dots = this.dots.map((p) => pos(p).project(cam))
       if (this.draft) this.paintParcel(f, cam)
       const p = this.entry?.part
@@ -223,7 +287,8 @@ export class Stage {
         f.markup = markup
       }
     }
-    r.setScissorTest(false)
+    if (redraw) r.setScissorTest(false)
+    this.painted = key
   }
   sample(u: number, v: number) {
     const clientX = u * this.host.clientWidth,
@@ -245,6 +310,7 @@ export class Stage {
       h = frame.el.clientHeight
     const renderer = this.renderer
     if (!this.scene || !w || !h) return
+    this.painted = undefined
     renderer.setSize(w, h, false)
     renderer.setScissorTest(false)
     renderer.render(this.scene.scene, view(frame.camera, w / h))
@@ -278,13 +344,7 @@ export class Stage {
       f.el.prepend(svg)
       f.ghost = svg
     }
-    f.ghost.innerHTML = parcelMarkup(
-      camera,
-      f.el.clientWidth,
-      f.el.clientHeight,
-      this.draft.origin,
-      this.draft.end,
-    )
+    f.ghost.innerHTML = parcelMarkup(camera, f.el.clientWidth, f.el.clientHeight, this.draft.origin, this.draft.end)
   }
   private beginParcel(f: Frame, e: PointerEvent) {
     const groundAt = (ev: PointerEvent) => {
@@ -346,6 +406,9 @@ export class Stage {
   }
   private begin(f: Frame, e: PointerEvent) {
     if (this.dragging || this.rendering) return
+    // preventDefault 会让焦点停在搜索框，后续 F / S 等快捷键就会变成输入。
+    this.host.focus({ preventScroll: true })
+    if (!f.el.isConnected) return
     const t = e.target as HTMLElement
     if (t.closest(".expand")) return this.maximize(f.camera.id)
     const tag = !!t.closest(".tag"),
@@ -353,7 +416,8 @@ export class Stage {
     e.preventDefault()
     this.activate(f.camera.id, tag)
     if (this.action && !tag && !resize && e.button === 0 && !e.shiftKey) return this.beginParcel(f, e)
-    const idx = t.dataset.dot == null ? -1 : Number(t.dataset.dot)
+    // A navigation gesture that starts over a handle must not edit the model.
+    const idx = e.button === 0 && !e.altKey && t.dataset.dot != null ? Number(t.dataset.dot) : -1
     const c = f.camera,
       eye = pos(c.eye),
       target = pos(c.target),
@@ -366,6 +430,7 @@ export class Stage {
     f.el.setPointerCapture(e.pointerId)
     let moved = false
     f.el.onpointermove = (ev) => {
+      if (ev.pointerId !== e.pointerId) return
       const dx = ev.clientX - e.clientX,
         dy = ev.clientY - e.clientY
       if (!moved && Math.hypot(dx, dy) < 2) return
@@ -400,42 +465,44 @@ export class Stage {
       }
       this.draw()
     }
-    f.el.onpointerup = f.el.onpointercancel = (ev) => {
-      f.el.onpointermove = f.el.onpointerup = f.el.onpointercancel = null
-      this.dragging = false
-      if (idx >= 0) {
-        this.selected = idx
-        this.events.handle(idx, this.dots[idx], true, !moved)
-      } else if (moved) {
-        this.moved = true
-        this.flush()
-      } else if (!tag && !resize && e.button === 0) this.events.pick(this.hit(f, ev))
-    }
+    f.el.onpointerup =
+      f.el.onpointercancel =
+      f.el.onlostpointercapture =
+        (ev) => {
+          if (ev.pointerId !== e.pointerId) return
+          f.el.onpointermove = f.el.onpointerup = f.el.onpointercancel = f.el.onlostpointercapture = null
+          this.dragging = false
+          if (!moved && ev.type !== "pointerup") return
+          if (idx >= 0) {
+            this.selected = idx
+            this.events.handle(idx, this.dots[idx], true, !moved)
+          } else if (moved) {
+            this.moved = true
+            this.flush()
+          } else if (!tag && !resize && e.button === 0) this.events.pick(this.hit(f, ev))
+        }
   }
   private wheel(f: Frame, e: WheelEvent) {
     e.preventDefault()
     if (this.dragging || this.rendering) return
-    this.activate(f.camera.id, false)
-    const c = f.camera,
-      eye = pos(c.eye),
-      target = pos(c.target)
+    if (!e.deltaY) return
+    if (this.active !== f.camera.id) this.activate(f.camera.id, false)
+    const c = f.camera
     const dot = (e.target as HTMLElement).dataset.dot
     const i = dot != null ? Number(dot) : this.pointTool ? this.selected : -1
     const delta = limited(e.deltaY * (e.deltaMode ? 12 : 1), -200, 200)
     if (i >= 0 && this.dots[i] && !e.altKey) {
-      const d = target
-        .sub(eye)
+      const d = pos(c.target)
+        .sub(pos(c.eye))
         .normalize()
         .multiplyScalar(((e.shiftKey ? 0.1 : 1) * delta) / 100)
       this.dots[i] = tuple(pos(this.dots[i]).add(d))
       this.events.handle(i, this.dots[i], true)
     } else {
-      const factor = Math.exp(delta * 0.0018)
-      if (c.ortho) c.ortho = round(limited(c.ortho * factor, 0.1, 1e6))
-      else {
-        const v = eye.sub(target)
-        c.eye = tuple(v.setLength(limited(v.length() * factor, 0.05, 1e6)).add(target))
-      }
+      const ray = this.rayAt(f, e)
+      const limit = zoomLimit(c, ray.camera!, this.events.contentSize())
+      f.camera = zoomCamera(c, ray.ray, Math.exp(delta * 0.0018), limit)
+      if (f.camera === c) return
       this.moved = true
       clearTimeout(this.timer)
       this.timer = window.setTimeout(() => this.flush(), 250)
