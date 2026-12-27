@@ -1,0 +1,17 @@
+{
+  "wood": "minecraft:spruce_planks",
+  "plank": "minecraft:oak_planks",
+  "trim": "minecraft:dark_oak_planks",
+  "gilt": "minecraft:yellow_terracotta",
+  "teal": "minecraft:waxed_oxidized_copper",
+  "dark": "minecraft:deepslate_tiles",
+  "brass": "minecraft:waxed_copper_block",
+  "goldRail": "minecraft:oak_fence",
+  "fern": "minecraft:oak_leaves",
+  "leaf": "minecraft:azalea_leaves",
+  "amber": "minecraft:gold_block",
+  "rose": "minecraft:cherry_leaves",
+  "cream": "minecraft:pearlescent_froglight",
+  "cyan": "minecraft:sea_lantern",
+  "blueSteel": "minecraft:polished_andesite"
+}

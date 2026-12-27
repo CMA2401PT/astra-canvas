@@ -1,0 +1,21 @@
+{
+  "onyx": "minecraft:black_concrete",
+  "dark": "minecraft:deepslate_tiles",
+  "carbon": "minecraft:gray_concrete",
+  "amber": "minecraft:gold_block",
+  "stripe": "minecraft:red_concrete",
+  "brass": "minecraft:waxed_copper_block",
+  "cream": "minecraft:pearlescent_froglight",
+  "silk": "minecraft:smooth_quartz",
+  "screen": "minecraft:cyan_stained_glass",
+  "teal": "minecraft:waxed_oxidized_copper",
+  "blueSteel": "minecraft:polished_andesite",
+  "steel": "minecraft:iron_block",
+  "red": "minecraft:redstone_block",
+  "wire": "minecraft:iron_bars",
+  "noon": "minecraft:sea_lantern",
+  "pipe": "minecraft:orange_concrete",
+  "snow": "minecraft:snow_block",
+  "cyan": "minecraft:sea_lantern",
+  "whiteCap": "minecraft:snow[layers=4]"
+}

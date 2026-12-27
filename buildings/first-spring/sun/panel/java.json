@@ -1,0 +1,20 @@
+{
+  "cobalt": "minecraft:lapis_block",
+  "sea": "minecraft:blue_concrete",
+  "ink": "minecraft:blue_terracotta",
+  "trace": "minecraft:light_blue_terracotta",
+  "flash": "minecraft:sea_lantern",
+  "silk": "minecraft:smooth_quartz",
+  "steel": "minecraft:iron_block",
+  "carbon": "minecraft:gray_concrete",
+  "dark": "minecraft:deepslate_tiles",
+  "blueSteel": "minecraft:polished_andesite",
+  "amber": "minecraft:gold_block",
+  "chalk": "minecraft:white_concrete",
+  "gilt": "minecraft:yellow_terracotta",
+  "cyan": "minecraft:sea_lantern",
+  "teal": "minecraft:waxed_oxidized_copper",
+  "stripe": "minecraft:red_concrete",
+  "noon": "minecraft:sea_lantern",
+  "brass": "minecraft:waxed_copper_block"
+}

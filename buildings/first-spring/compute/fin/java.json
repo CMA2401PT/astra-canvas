@@ -1,0 +1,22 @@
+{
+  "milk": "minecraft:smooth_quartz",
+  "silk": "minecraft:iron_block",
+  "brass": "minecraft:gold_block",
+  "gilt": "minecraft:ochre_froglight",
+  "lamp": "minecraft:ochre_froglight",
+  "russet": "minecraft:waxed_cut_copper",
+  "copper": "minecraft:waxed_copper_block",
+  "hot": "minecraft:shroomlight",
+  "column": "minecraft:polished_andesite",
+  "lead": "minecraft:polished_deepslate",
+  "ink": "minecraft:gray_concrete",
+  "coal": "minecraft:black_concrete",
+  "ocean": "minecraft:blue_terracotta",
+  "azure": "minecraft:lapis_block",
+  "aegean": "minecraft:cyan_concrete",
+  "mist": "minecraft:light_blue_stained_glass",
+  "clear": "minecraft:glass",
+  "teal": "minecraft:light_blue_concrete",
+  "pulse": "minecraft:sea_lantern",
+  "rail": "minecraft:iron_bars"
+}

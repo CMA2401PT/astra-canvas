@@ -1,0 +1,11 @@
+{
+  "snow": "minecraft:snow_block",
+  "granite": "minecraft:andesite",
+  "face": "minecraft:tuff",
+  "white": "minecraft:calcite",
+  "moss": "minecraft:moss_block",
+  "jade": "minecraft:azalea_leaves",
+  "ice": "minecraft:packed_ice",
+  "blue": "minecraft:blue_ice",
+  "bright": "minecraft:packed_ice"
+}

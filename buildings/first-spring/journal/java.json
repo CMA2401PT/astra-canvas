@@ -1,0 +1,7 @@
+{
+  "south": "minecraft:lectern[facing=south,has_book=true]",
+  "east": "minecraft:lectern[facing=east,has_book=true]",
+  "teal": "minecraft:waxed_oxidized_copper",
+  "amber": "minecraft:gold_block",
+  "cream": "minecraft:ochre_froglight"
+}

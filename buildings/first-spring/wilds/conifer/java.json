@@ -1,0 +1,9 @@
+{
+  "stem": "minecraft:spruce_log",
+  "deep": "minecraft:spruce_leaves",
+  "low": "minecraft:spruce_leaves",
+  "young": "minecraft:spruce_leaves",
+  "edge": "minecraft:pale_oak_leaves",
+  "snow": "minecraft:snow_block",
+  "dim": "minecraft:snow_block"
+}
