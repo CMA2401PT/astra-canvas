@@ -104,6 +104,7 @@
 | --- | --- | --- |
 | [守望 · 四相天使像](landmarks/fantasy/seraph-vigil/scene.ts) | `@/shared/landmarks/fantasy/seraph-vigil` | `pose` 人物姿态，`reach` 单翼展幅，`fold` 翼形 |
 | [回澜 · 双环游龙](landmarks/fantasy/wyrm-orbit/scene.ts) | `@/shared/landmarks/fantasy/wyrm-orbit` | `stretch` 水平伸展，`lift` 起伏，`flip=1` 反向绕行 |
+| [盘龙 · 自由脊线游龙](landmarks/fantasy/wyrm-spline/scene.ts) | `@/shared/landmarks/fantasy/wyrm-spline` | `turns` 盘绕圈数×10，`height`/`baseRadius`/`topRadius` 控螺旋包络，亦支持自定义 3D 脊线 |
 | [潮鳞 · 盘龙灯柱](landmarks/monument/metro-coil/scene.ts) | `@/shared/landmarks/monument/metro-coil` | `radius` 盘绕半径，`turns` 圈数，`tone` 配色 |
 | [苔庭 · 托松木龙](landmarks/fantasy/wyrm-grove/scene.ts) | `@/shared/landmarks/fantasy/wyrm-grove` | `height` 后颈高度，`branches` 枝数，`season` 青松、樱花或积雪 |
 | [渊牙 · 守门兽窟](landmarks/fantasy/deep-vault/scene.ts) | `@/shared/landmarks/fantasy/deep-vault` | `width` 名义洞宽，`horns` 单侧触须数，`gate=1` 落栅 |

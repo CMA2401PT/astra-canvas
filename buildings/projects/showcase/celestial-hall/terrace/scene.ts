@@ -1,10 +1,11 @@
-import { defineBuilding, type Sample, type Node } from "astra-canvas"
+import { defineBuilding, type Node, type Sample } from "astra-canvas"
 import { finish, stone } from "../stone.ts"
 
-// 所有标高指铺地的上表面。北殿、桥和观测台同高，镜池再比下院沉两格。
-export const upper = 16, lower = 8, pool = 122, wing = 118
-export const pondRadius = 49, islandRadius = 37
-const oct = (x: number, z: number) => Math.max(x, z, Math.round((x + z) / Math.SQRT2))
+// 标高均为铺地顶面。莲岛的两层石底嵌入外池，池面比步道低两格。
+export const lower = 8, pool = 134, pondRadius = 46, islandRadius = 35
+export const hallX = -118, hallZ = 34, hallLevel = 12, wingLevel = 10
+// 西台南沿与圆厅翼台北沿的切角之间，完整相交的一段是 X = -145..-111。
+const forumAxis = -128, forumHalf = 17
 
 function dial(x: number, z: number, night: number) {
   const { tile, shade, lamp, ashlar } = finish(night)
@@ -24,84 +25,94 @@ function dial(x: number, z: number, night: number) {
   return spoke < 1 ? "gold" : spoke < 5 ? tile : ashlar
 }
 
-function terrace({ local, params: { night } }: Sample) {
+// 负值在轮廓之内。沿水面略放脚，石墙只砌两皮并以纵横地梁相联。
+function ashlarWall(x: number, y: number, z: number, edge: number, top: number, night: number) {
+  if (y > top || edge > (y < 2 ? 2 : 0)) return
+  const { ashlar, bevel, shade, tile, lamp } = finish(night)
+  const course = Math.abs(x + z) % 12
+  if (y < top) {
+    if (edge < -1) {
+      if (y === top - 1) return "slate"
+      if (x % 20 && z % 20) return
+      return "basalt"
+    }
+    if (y < 1) return y < -2 || course < 4 ? "basalt" : "cliff"
+    if (y === 1 || y === top - 1) return "brass"
+    if (y === 2 || y === top - 2) return ashlar
+    if (course < 2) return y === top - 3 ? lamp : bevel
+    return shade
+  }
+  if (edge === 0) return !course ? lamp : tile
+  if (edge === -1 || edge === -5) return "gold"
+  return ashlar
+}
+
+function clipped(x: number, z: number, a: number, b: number, cut: number) {
+  return Math.max(x - a, z - b, x + z - (a + b - cut))
+}
+
+function peninsula({ local, params: { night } }: Sample) {
+  const x = Math.floor(local[0]) - hallX, y = Math.floor(local[1]), z = Math.floor(local[2]) - hallZ
+  const u = Math.abs(x), v = Math.abs(z)
+  const edge = Math.min(
+    clipped(u, v, 64, 64, 37),
+    clipped(Math.abs(x + 73), v, 18, 22, 9),
+  )
+  if (y < hallLevel - 1 || edge >= -5) return ashlarWall(x, y, z, edge, hallLevel - 1, night)
+  return dial(x < -56 ? x + 76 : x, z, night)
+}
+
+function wing({ local, params: { night, east } }: Sample) {
+  const x = Math.floor(local[0]), y = Math.floor(local[1]), z = Math.floor(local[2])
+  const dx = x - (east ? 146 : -152), dz = z - (east ? 153 : 162)
+  const edge = clipped(Math.abs(dx), Math.abs(dz), east ? 40 : 54, east ? 41 : 50, 13)
+  if (y < wingLevel - 1 || edge >= -5) return ashlarWall(dx, y, dz, edge, wingLevel - 1, night)
+  if (east) return dial(dx, z - 154, night)
+  if (x > -131 && z > 152) return dial(x + 112, z - 174, night)
+  return dial(x + 158, z - 148, night)
+}
+
+function steps({ local, params: { night, dock } }: Sample) {
+  const x = Math.abs(Math.floor(local[0]) - (dock ? 0 : forumAxis)), y = Math.floor(local[1]), z = Math.floor(local[2])
+  const margin = (dock ? 36 : forumHalf) - x
+  const top = dock ? Math.max(0, Math.floor((239 - z) / 2)) : z < 103 ? 11 : z < 107 ? 10 : 9
+  if (y > top) return
+  const { ashlar, tile, lamp, shade } = finish(night)
+  if (y < top - 1) {
+    if (margin > 1 && x % 12 && z !== 240) return
+    return y < 1 ? "basalt" : "slate"
+  }
+  if (margin === 0) return y === top && z % 4 === 1 ? lamp : shade
+  if (margin === 1 || margin === 5 || x === 5) return "gold"
+  return margin < 5 ? tile : x < 5 ? "lapis" : ashlar
+}
+
+function court({ local, params: { night } }: Sample) {
   const x = Math.abs(Math.floor(local[0])), y = Math.floor(local[1]), z = Math.floor(local[2])
-  const { ashlar, bevel, tile, shade, lamp } = finish(night)
-  const hall = oct(x, Math.abs(z)) - 54
-  const dx = Math.abs(x - wing), dz = Math.abs(z - 11)
-  const deck = oct(dx, dz) - 44
-  const span = Math.max(54 - x, x - 74, Math.abs(z - 7) - 13)
-  const north = Math.min(hall, deck, span)
-  const rim = Math.max(26 - z, z - 206, x + z - 277, x - 136, Math.min(x - 115, x + z - 211))
-  const edge = Math.min(north, rim)
-  const entry = z > 206 && z <= 222 && x <= 32
-  if (edge > 0 && !entry) return
-  // 三条轴线都用两格宽的踏步，沿桥下把基座剖成通券。
-  const stair = x <= 20 && z > 54 && z <= 70
-  const sideStair = dx <= 13 && z > 55 && z <= 71
-  const top = north <= 0 ? upper - 1 : lower - 1
-  const level = entry ? Math.floor((222 - z) / 2)
-    : stair ? Math.floor((70 - z) / 2) + lower
-    : sideStair ? Math.floor((71 - z) / 2) + lower : top
-  if (y > level) return
-  if (entry || stair || sideStair) {
-    const margin = entry ? 32 - x : stair ? 20 - x : 13 - dx
-    if (y < level - 1 && y > 0 && margin > 0) return
-    if (margin === 0) return y === level && z % 4 === 1 ? lamp : shade
-    if (margin === 1 || margin === 5) return "gold"
-    if (margin <= 4) return tile
-    return (entry || stair) && x < 6 ? (x === 5 ? "brass" : "slate") : ashlar
-  }
-  if (span <= 0 && x > 54 && x < 74) {
-    const lip = Math.hypot(x - 64, Math.max(0, y - 3))
-    if (lip < 8.3) return
-    if (y < 13 && lip < 9.5) return "gold"
-  }
+  const edge = clipped(x, Math.abs(z - 150), 88, 74, 20)
+  if (edge >= -5) return ashlarWall(x, y, z, edge, lower - 1, night)
   const v = Math.abs(z - pool), r = Math.hypot(x, v), ring = Math.round(r)
   if (r <= pondRadius) {
-    if (!y) return "slate"
-    // 莲灯自带石底和内池，外圈只在精确的圆周外补水。
-    if (r <= islandRadius) return y === 3 ? "azure" : undefined
-    if (y === 4) return ring === 40 || ring === 47 ? "moon" : (x + v) % 9 === 0 ? "jade" : "azure"
-    if (y === 5) return ring === 48 || (ring === 38 && (x + v) % 5 === 0) ? "foam" : "sea"
+    if (y < 3) return x % 16 && v % 16 && ring < pondRadius ? undefined : "slate"
+    if (y === 3) return "azure"
+    if (r <= islandRadius) return
+    if (y === 4) return ring === 38 || ring === 44 ? "moon" : (x + v) % 9 ? "azure" : "jade"
+    if (y === 5) return ring === 45 || (ring === 36 && (x + v) % 5 === 0) ? "foam" : "sea"
     return
   }
-  if (y < top) {
-    // 空腔只留地梁、承重肋和贴面的两层砌石。
-    const outside = y < lower ? edge : north
-    if (!y) return "slate"
-    if (outside < -1 && r > pondRadius + 2 && x % 20 && z % 20) return
-    if (y === 1 || y === 6 || y === 13) return "brass"
-    if (y === 5 || y === 14) return ashlar
-    if ((x + Math.abs(z)) % 10 <= 1) return y === 3 || y === 10 ? lamp : bevel
-    return y < lower ? "slate" : shade
-  }
-  if (north <= 0) {
-    if (span <= 0 || (x > 35 && x < 92 && Math.abs(z - 7) < 12)) {
-      const t = Math.abs(z - 7)
-      if (t === 12 || t === 6) return "gold"
-      if (t < 6) return x % 8 === 0 && t === 0 ? lamp : shade
-      return ashlar
-    }
-    if (north >= -1) return !north ? tile : "gold"
-    if (hall <= 0) return dial(x, Math.abs(z), night)
-    if (deck === -4 || deck === -8) return deck === -4 ? shade : "brass"
-    return dial(dx, dz, night)
-  }
-  if (rim === 0) return (x + z) % 6 === 0 ? lamp : shade
-  if (rim === -1 || rim === -5) return "gold"
-  if (rim > -5) return ashlar
-  if (ring <= 61) {
+  if (y < lower - 1) return ashlarWall(x, y, z, Math.max(edge, pondRadius - ring), lower - 1, night)
+  const { tile, shade, lamp, ashlar, bevel } = finish(night)
+  if (ring <= 57) {
     const a = Math.atan2(x, v)
     const point = Math.abs(Math.sin(8 * a)) * r / 8
     const mark = Math.abs(Math.sin(32 * a)) * r / 32
-    if (ring === 50 || ring === 57 || ring === 61) return "gold"
-    if (ring === 51) return tile
-    if (ring < 57) return mark < 0.5 ? (point < 1 ? lamp : "brass") : "lapis"
+    if (ring === 47 || ring === 54 || ring === 57) return "gold"
+    if (ring === 48) return tile
+    if (ring < 54) return mark < 0.5 ? (point < 1 ? lamp : "brass") : "lapis"
     return ashlar
   }
   // 子午线与斜交的八芒星拼花，在门前让出一条深色御道。
-  const meridian = Math.min(Math.abs(x - 6), Math.abs(x - 21), Math.abs(x - 82), Math.abs(v - 38))
+  const meridian = Math.min(Math.abs(x - 6), Math.abs(x - 21), Math.abs(x - 78), Math.abs(v - 38))
   if (!meridian) return (x + v) % 16 ? "gold" : lamp
   if (meridian === 1) return shade
   if (x < 6) return "lapis"
@@ -111,7 +122,7 @@ function terrace({ local, params: { night } }: Sample) {
   if (star < 7) return ashlar
   if (u + w === 12) return bevel
   if (u + w === 11) return tile
-  return (u + w < 11) ? "slate" : "ink"
+  return u + w < 11 ? "slate" : "ink"
 }
 
 export default defineBuilding({
@@ -120,29 +131,25 @@ export default defineBuilding({
   params: { night: 0 },
   palette: stone,
   fills: {
-    paving: { name: "八方石台、双桥、镜池与星盘", preview: "slate", apply: terrace },
-    rail: {
-      name: "望柱与桥灯", preview: "jade",
-      apply({ local, params: { night } }) {
-        const x = Math.abs(Math.floor(local[0])), h = Math.floor(local[1]) - upper
-        const { ashlar, tile, lamp } = finish(night)
-        const post = Math.abs(x - 64) % 8 < 2
-        if (post) return h === 4 ? lamp : h === 3 ? "gold" : ashlar
-        if (h < 3) return h === 2 ? "gold" : tile
-      },
-    },
+    paving: { name: "镜池与星盘", preview: "slate", apply: court },
+    headland: { name: "西岬与八角护岸", preview: "pearl", apply: peninsula },
+    wing: { name: "观测庭与星台", preview: "pearl", apply: wing },
+    steps: { name: "临水仪阶", preview: "jade", apply: steps },
   },
   build({ params: { night } }) {
-    const nodes: Node[] = [
-      { id: "north", kind: "box", fill: "paving", size: [325, upper, 126], center: [0.5, upper / 2, 9], params: { night } },
-      { id: "south", kind: "box", fill: "paving", size: [273, lower, 151], center: [0.5, lower / 2, 147.5], params: { night } },
-    ]
-    for (const x of [-64, 64]) for (const z of [-5, 19]) {
+    const nodes: Node[] = []
+    function deck(id: string, fill: string, x: number, z: number, w: number, d: number, level: number, params = {}) {
       nodes.push({
-        id: "rail-" + x + "-" + z, kind: "box", size: [19, 5, 3],
-        center: [x + 0.5, upper + 2.5, z + 0.5], fill: "rail", params: { night },
+        id, kind: "box", fill, params: { night, ...params },
+        center: [x + 0.5, (level - 7) / 2, z + 0.5], size: [w, level + 7, d],
       })
     }
+    deck("west", "headland", hallX - 13.5, hallZ, 160, 133, hallLevel)
+    deck("forum", "wing", -152, 162, 113, 105, wingLevel, { east: 0 })
+    deck("observatory", "wing", 146, 153, 85, 87, wingLevel, { east: 1 })
+    deck("south", "paving", 0, 150, 181, 153, lower)
+    deck("forum-stairs", "steps", forumAxis, 105, 2 * forumHalf + 1, 13, hallLevel, { dock: 0 })
+    deck("pier", "steps", 0, 232.5, 73, 16, lower, { dock: 1 })
     return nodes
   },
 })

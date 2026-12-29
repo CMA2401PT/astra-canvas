@@ -20,6 +20,13 @@ export const stone: Palette = {
   foam: { name: "溅玉", color: "#6de1f7", pattern: "water", opacity: 0.8 },
   glass: { name: "海蓝琉璃", color: "#31b7d1", pattern: "glass", opacity: 0.75 },
   garnet: { name: "石榴琉璃", color: "#d25245", pattern: "glass", opacity: 0.8 },
+  basalt: { name: "玄武岩", color: "#354352", texture: 0.26 },
+  cliff: { name: "青灰岩", color: "#637581", texture: 0.24 },
+  granite: { name: "霜花岗岩", color: "#99a8ac", texture: 0.32 },
+  moss: { name: "深岩苔", color: "#386359", texture: 0.31 },
+  meadow: { name: "苔草", color: "#759461", texture: 0.38 },
+  lake: { name: "星镜湖", color: "#16648b", pattern: "water", texture: 0.055, opacity: 0.82 },
+  shoal: { name: "翡翠浅滩", color: "#278e98", pattern: "water", texture: 0.1, opacity: 0.8 },
 }
 
 const daylight = { ashlar: "pearl", bevel: "shadow", tile: "jade", shade: "pine", lamp: "moon" }

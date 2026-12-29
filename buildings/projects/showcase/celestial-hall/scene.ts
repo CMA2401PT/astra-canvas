@@ -1,6 +1,6 @@
 import { defineBuilding, type BuildContext, type Node, type Sample, type Point } from "astra-canvas"
 import vigil, { vigilPlan } from "@/shared/landmarks/fantasy/seraph-vigil"
-import wyrm from "@/shared/landmarks/fantasy/wyrm-orbit"
+import { coilSpine, defineSplineWyrm } from "@/shared/landmarks/fantasy/wyrm-spline"
 import lotus from "@/shared/landmarks/fantasy/lotus-lantern"
 import gate from "@/shared/architecture/classical/seraph-arch"
 import waterCourt, { haloPlan as waterPlan } from "@/shared/props/decor/arc-halo"
@@ -12,9 +12,27 @@ import coil from "@/shared/landmarks/monument/metro-coil"
 import blossom from "@/shared/props/lighting/glade-glassblossom"
 import canopy from "@/shared/props/lighting/pyre-canopy"
 import gallery from "./gallery/scene.ts"
-import sanctuary, { roof } from "./sanctuary/scene.ts"
-import terrace, { upper, lower, wing, pool, islandRadius, pondRadius } from "./terrace/scene.ts"
+import sanctuary from "./sanctuary/scene.ts"
+import mountain from "./mountain/scene.ts"
+import spire from "./spire/scene.ts"
+import lake from "./lake/scene.ts"
+import bridges from "./bridges/scene.ts"
+import terrace, { hallX, hallLevel, hallZ, lower, wingLevel, pool, islandRadius, pondRadius } from "./terrace/scene.ts"
 import { mount, stone } from "./stone.ts"
+
+const seraphCenter: Point = [0, 34, -142]
+const sanctuaryCenter: Point = [hallX, hallLevel, hallZ]
+const spireCenter: Point = [142, 0, -6]
+
+const wyrm = defineSplineWyrm("东峰 · 青金盘龙", () => {
+  const spine = coilSpine({
+    turns: 2.2, baseY: 22, height: 118, baseRadius: 50, topRadius: 27,
+    headLead: 36, headRise: 12, headAngle: 150, clockwise: false,
+  })
+  // 保留完整的盘升段，末梢沿西北山坳转向湖面，避开东廊下的长券。
+  spine.splice(-2, 2, [-40, 17, -42], [-52, 14, -44], [-65, 11, -41])
+  return spine
+}, { radius: 8, tone: 1, pearl: 1 })
 
 function corona({ local }: Sample) {
   const [x, y, z] = local.map(Math.floor)
@@ -30,32 +48,36 @@ function corona({ local }: Sample) {
 }
 
 function crown(ctx: BuildContext) {
-  const { night, reach, dragon } = ctx.params
+  const { night, reach } = ctx.params
   const figure = {
     pose: night ? 3 : 2, tone: night ? 2 : 0, fold: night ? 1 : 0,
     reach, sweep: -9, rise: 3, length: 77,
   }
   const { rise } = vigilPlan(figure)
-  const bounds = ctx.measure(vigil, { params: figure })
-  const base = upper + roof, sun = base + rise + (night ? 110 : 118)
-  // 最大翼展及执剑姿势都让出后方的轮面。在天使座外另立一根铜脊承托日轮。
+  const [, base, north] = seraphCenter
+  const sun = base + rise + (night ? 110 : 118)
   const nodes: Node[] = [
-    ctx.place("guardian", vigil, { params: figure, transform: { translate: [0, base - bounds.min[1], 0] } }),
+    ctx.place("guardian", vigil, { params: figure, transform: { translate: seraphCenter } }),
     {
       id: "corona", kind: "box", center: [0.5, 0.5, 0.5], size: [107, 107, 3],
-      fill: "sunburst", transform: { translate: [-12, sun, -36] },
-    },
-    {
-      id: "stanchion", kind: "line", radius: 1.75, fill: "brass",
-      points: [[0.5, base + 1.5, -49.5], [-11.5, sun - 64, -42.5], [-11.5, sun - 35, -37.5]],
+      fill: "sunburst", transform: { translate: [-12, sun, north - 51] },
     },
   ]
   for (const side of [-1, 1]) {
+    // 日轮下缘坐入一对弧形铜叉，叉足藏在石座后沿。仪臂从台面铰座向两边展开。
+    const root: Point = [side * 36 + 0.5, base, north - 39.5]
+    nodes.push(
+      { id: "hinge-" + side, kind: "cylinder", radius: 5.2, topRadius: 3.4, height: 5,
+        center: [root[0], base + 2.5, root[2]], fill: "brass" },
+      { id: "cradle-" + side, kind: "line", radius: 1.8, smooth: true, fill: "brass",
+        points: [[side * 23 + 0.5, base, north - 47.5], [side * 22 - 5, base + 26, north - 52],
+          [side * 18 - 11.5, sun - 47, north - 52], [side * 18 - 11.5, sun - 30, north - 51]] },
+    )
     const arm: Point[] = [
-      [30, 76.5, -39], [50, 80, -48], [76, 88, -53], [104, 104, -55],
-      [126, 127, -56], [139, 152, -56], [146, 179, -56], [146, 207, -56],
-      [141, 230, -56], [131, 249, -56],
-    ].map(([x,y,z]) => [0.5 + x * side, y, 0.5 + z])
+      [36, 3, -40], [55, 7, -48], [77, 15, -53], [103, 31, -55],
+      [123, 52, -56], [136, 77, -56], [143, 104, -56], [143, 132, -56],
+      [138, 155, -56], [128, 174, -56],
+    ].map(([x, y, z]) => [0.5 + x * side, base + y, north + 0.5 + z])
     nodes.push({ id: "ecliptic-" + side, kind: "line", radius: 1.65, points: arm, smooth: true, fill: "gold" })
     // 黄道仪的外弦与内弧两端合拢，分度线从弦上垂下三枚星坠。
     const outer = arm.map(([x, y, z], i): Point => [x + side * (i && i < 9 ? 6 : 0), y, z])
@@ -79,77 +101,73 @@ function crown(ctx: BuildContext) {
       )
     }
   }
-  if (dragon) {
-    // 游龙以颈为原点。用最前端的龙须和天使背面的实测边界隔开整条航迹。
-    const params = { radius: 9, stretch: 149, lift: 99, ring: 1, tone: 1 }
-    const back = bounds.min[2]
-    const flight = ctx.measure(wyrm, { params })
-    const z = Math.floor(Math.min(-52, back) - flight.max[2]) - 6
-    // 西臂灯珠向后伸出一枚托针，正抵双环最外侧的尾鳞下缘。
-    const altitude = base + 228
+  return nodes
+}
+
+function observatories(ctx: BuildContext) {
+  const options = { radius: 24, height: 25, tone: 1, glass: 1 }
+  const porch = { bays: 6, rows: 4, cell: 0, height: 13, tone: 1 }
+  const step = (rotundaPlan(options).depth + porticoPlan(porch).depth) / 2
+  return [
+    mount(ctx, "rotunda", rotunda, [-158, wingLevel, 148], options),
+    mount(ctx, "portico", portico, [-158, wingLevel, 148 + step], porch),
+    mount(ctx, "orrery", orbit, [-112, wingLevel, 174], { radius: 12, tilt: 38, stars: 7, tone: 0 }),
+    mount(ctx, "refractor", scope, [146, wingLevel, 154], { length: 51, angle: 37, radius: 9, tone: 0 }, { rotate: -153 }),
+    mount(ctx, "dragon-lamp", coil, [-194, hallLevel, hallZ], { radius: 8, turns: 2, tone: ctx.params.night ? 1 : 2 }),
+  ]
+}
+
+const fountain = { radius: 17, length: 27, height: 34, tone: 1 }
+const lip = 68 - waterPlan(fountain).b
+
+function court(ctx: BuildContext) {
+  const { night } = ctx.params
+  const lily = { rise: 12, twist: 120 }
+  // 石底向外多压四分之一格，避免格心恰在圆周上时漏出池底。
+  const k = (2 * islandRadius + 0.5) / ctx.measure(lotus, { params: lily }).size[0]
+  const nodes: Node[] = [
+    mount(ctx, "lotus", lotus, [0.5, lower - 4, pool + 0.5], lily, { scale: [k, 0.84, k], seed: ctx.seedFor("lotus") }),
+    mount(ctx, "gate", gate, [0, lower, 214], { width: 17, height: 21, fold: 2, glass: 0, tone: night ? 2 : 0 }),
+  ]
+  for (const side of [-1, 1]) {
+    const id = side < 0 ? "west" : "east"
+    // 构件 +Z 是下游。将两端出水槽转向池心，补回轴心的半格偏移。
     nodes.push(
-      ctx.place("dragon", wyrm, { params, transform: { translate: [-70, altitude, z] } }),
+      mount(ctx, id + "-court", waterCourt, [side * 68 + (side > 0 ? 1 : 0), lower, pool + (side < 0 ? 1 : 0)], fountain, {
+        rotate: -side * 90,
+      }),
       {
-        id: "saddle", kind: "line", radius: 1.2, fill: "gold",
-        points: [[-130.5, 249.5, -55.5], [-130.5, 253.5, z + 15.5], [-130.5, altitude - 44.5, z + 15.5]],
+        id: id + "-cascade", kind: "box", fill: "spill", size: [lip - pondRadius + 2, 5, 5],
+        center: [0.5 + side * (lip + pondRadius - 1) / 2, lower + 0.5, pool + 0.5],
       },
     )
   }
   return nodes
 }
 
-function observatories(ctx: BuildContext) {
-  // 圆厅和柱廊的台面相接。星轨仪位于西台的东南角，从水庭能看见完整的星环。
-  const options = { radius: 24, height: 25, tone: 1, glass: 1 }
-  const porch = { bays: 6, rows: 2, cell: 0, height: 13, tone: 1 }
-  const step = (rotundaPlan(options).depth + porticoPlan(porch).depth) / 2
-  const west = -wing - 8
-  return [
-    mount(ctx, "rotunda", rotunda, [west, upper, 1], options),
-    mount(ctx, "portico", portico, [west, upper, 1 + step], porch),
-    mount(ctx, "orrery", orbit, [-wing + 25, upper, 29], { radius: 12, tilt: 38, stars: 7, tone: 0 }),
-    mount(ctx, "refractor", scope, [wing - 7, upper, 23], { length: 51, angle: 37, radius: 9, tone: 0 }, { rotate: -90 }),
-    mount(ctx, "dragon-lamp", coil, [wing + 19, upper, -2], { radius: 8, turns: 2, tone: ctx.params.night ? 1 : 2 }),
-  ]
-}
-
-function court(ctx: BuildContext) {
+function gardens(ctx: BuildContext) {
   const { night } = ctx.params
-  const fountain = { radius: 17, length: 27, height: 34, tone: 1 }
-  const lip = pondRadius + 5
-  const axis = lip + waterPlan(fountain).b
-  const lily = { rise: 12, twist: 120 }
-  // 径向按外池石底放缩。竖向 0.84 能保住单格厚的地面、圈梁和八道门楣。
-  const k = 2 * islandRadius / ctx.measure(lotus, { params: lily }).size[0]
-  const nodes: Node[] = [
-    mount(ctx, "lotus", lotus, [0.5, lower - 4, pool + 0.5], lily, { scale: [k, 0.84, k] }),
-    mount(ctx, "gate", gate, [0, lower, 195], { width: 17, height: 21, fold: 2, glass: 0, tone: night ? 2 : 0 }),
-  ]
+  const nodes: Node[] = []
+  function tree(id: string, at: Point, height: number, spread: number) {
+    nodes.push(mount(ctx, id, canopy, at, { height, spread, crowns: 7, tone: night ? 1 : 0 }, { seed: ctx.seedFor(id) }))
+  }
+  function flower(id: string, at: Point) {
+    nodes.push(mount(ctx, id, blossom, at, { stem: 12, petal: 3, reach: 6, full: 1, tone: night ? 2 : 0 }))
+  }
   for (const side of [-1, 1]) {
     const id = side < 0 ? "west" : "east"
-    // 构件的 +Z 是跌水下游。旋转后补半格轴心的偏移，接三格宽的溢水口。
-    nodes.push(
-      mount(ctx, id + "-court", waterCourt, [side * axis + (side > 0 ? 1 : 0), lower, pool + (side < 0 ? 1 : 0)], fountain, {
-        rotate: -side * 90,
-      }),
-      {
-        id: id + "-cascade", kind: "box", fill: "spill", size: [7, 5, 3],
-        center: [0.5 + side * (lip - 3), lower + 0.5, pool + 0.5],
-      },
-      ctx.place(id + "-gallery", gallery, {
-        params: { night, side }, transform: { rotate: -side * 90, translate: [side * 94 + 0.5, lower, pool + 0.5] },
-      }),
-    )
-    for (const [x, z, height, spread] of [[118, 84, 34, 11], [111, 145, 28, 7], [66, 184, 33, 12]]) {
-      nodes.push(mount(ctx, id + "-tree-" + z, canopy, [side * x, lower, z],
-        { height, spread, crowns: 7, tone: night ? 1 : 0 }, { seed: ctx.seedFor("tree-" + z) }))
-    }
-    for (const [x, z] of [[35, 63], [64, 86], [64, 155], [38, 181], [45, 201]]) {
-      nodes.push(mount(ctx, id + "-blossom-" + z, blossom, [side * x, lower, z], {
-        stem: 13, petal: 4, reach: 7, full: 1, tone: night ? 2 : 0,
-      }))
-    }
+    tree(id + "-tree-96", [side * 68, lower, 96], 31, 10)
+    tree(id + "-tree-184", [side * 71, lower, 184], 36, 12)
+    tree(id + "-tree-208", [side * 57, lower, 208], 23, 8)
+    for (const [x, z] of [[30, 86], [53, 109], [54, 164], [34, 190]])
+      flower(id + "-blossom-" + z, [side * x, lower, z])
   }
+  tree("scope-maple", [173, wingLevel, 131], 32, 10)
+  tree("scope-pine", [120, wingLevel, 181], 25, 8)
+  flower("scope-flower", [169, wingLevel, 178])
+  flower("scope-bud", [119, wingLevel, 132])
+  tree("forum-maple", [-189, wingLevel, 188], 31, 9)
+  flower("forum-bud", [-192, wingLevel, 133])
   return nodes
 }
 
@@ -162,37 +180,68 @@ export default defineBuilding({
   },
   cameras: [
     {
-      id: "grand", name: "暮星巡天", rect: [0, 0, 0.57, 1], eye: [171, 350, 470], target: [9, 128, 50],
-      fov: 52,
+      id: "grand", name: "暮星全景", rect: [0, 0, 0.58, 1],
+      eye: [135, 355, 665], target: [-18, 76, 12], fov: 45,
     },
     {
-      id: "observatory", name: "隔水观星", rect: [0.57, 0, 0.43, 0.4],
-      eye: [40, 131, 194], target: [5, 1, 57], fov: 63,
+      id: "dragon", name: "盘龙星塔", rect: [0.58, 0, 0.42, 0.48],
+      eye: [158, 21, 128], target: [115, 94, -1], fov: 76,
     },
     {
-      id: "inner", name: "天光入殿", rect: [0.57, 0.4, 0.43, 0.6],
-      eye: [0.5, 27, 44.5], target: [0.5, 35, 0.5], fov: 84,
+      id: "inner", name: "天光入殿", rect: [0.58, 0.48, 0.42, 0.52],
+      eye: [hallX + 0.5, hallLevel + 20, hallZ + 42.5], target: [hallX + 0.5, hallLevel + 31, hallZ + 0.5], fov: 76,
     },
   ],
   palette: stone,
   fills: {
     sunburst: { name: "三十二芒日轮", preview: "gold", apply: corona },
+    wake: {
+      name: "龙尾掠水", preview: "foam",
+      apply({ local: [x, y, z], random }) {
+        const r = Math.hypot(0.72 * x, z) + 0.5 * Math.sin(x)
+        if (y > 0) {
+          if (Math.abs(z) < 1 || r > 5 || random() < 0.48) return
+          return random(1) < 0.16 ? "alabaster" : "foam"
+        }
+        if (r < 3 || Math.abs(r - 5) < 0.55) return "foam"
+        if (r < 6 || (Math.abs(r - 9) < 0.65 && random() > 0.35)) return "shoal"
+      },
+    },
     spill: {
       name: "玉泉入池", preview: "foam",
       apply({ local }) {
-        const bank = Math.abs(Math.floor(local[0])) - pondRadius, y = Math.floor(local[1]) - lower
-        if (bank >= 5) return y === 2 ? "sea" : undefined
-        const top = bank >= 3 ? 2 : bank === 2 ? 1 : 0
-        if (y >= (bank === -1 ? -2 : 0) && y <= top) return y === top ? "foam" : "sea"
+        const x = Math.abs(Math.floor(local[0])), y = Math.floor(local[1]) - lower
+        const bank = x - pondRadius, edge = Math.abs(Math.floor(local[2]) - pool) === 2
+        const top = x >= lip - 2 ? 2 : bank > 3 ? 1 : 0
+        if (edge) return bank >= 2 && y >= 0 && y <= top ? (y === top ? "gold" : "jade") : undefined
+        if (x === lip) return y === 2 ? "sea" : undefined
+        if (y >= (bank <= 0 ? -2 : 0) && y <= top) return y === top || bank < 0 ? "foam" : "sea"
       },
     },
   },
   build(ctx) {
-    const { night } = ctx.params
-    return [
+    const { night, dragon } = ctx.params
+    const nodes: Node[] = [
+      ctx.place("lake", lake),
       ctx.place("precinct", terrace, { params: { night } }),
-      ctx.place("hall", sanctuary, { params: { night }, transform: { translate: [0, upper, 0] } }),
-      ...observatories(ctx), ...court(ctx), ...crown(ctx),
+      ctx.place("mountain", mountain, { params: { night }, transform: { translate: [0, 0, seraphCenter[2]] } }),
+      ctx.place("spire", spire, { params: { night }, transform: { translate: spireCenter } }),
+      ctx.place("bridges", bridges, { params: { night } }),
+      ctx.place("hall", sanctuary, { params: { night }, transform: { translate: sanctuaryCenter } }),
+      ...observatories(ctx), ...court(ctx), ...gardens(ctx), ...crown(ctx),
     ]
+    for (const side of [-1, 1])
+      nodes.push(ctx.place(side < 0 ? "west-gallery" : "east-gallery", gallery, {
+        params: { night, side }, transform: { translate: [side * 84 + 0.5, 16, -67.5] },
+      }))
+    if (dragon === 1) {
+      // 七股尾穗中最低的一缕沿 x=62..66 擦过湖面，水纹随龙一同收放。
+      nodes.push(
+        { id: "tail-wake", kind: "box", center: [0, 0, 0], size: [29, 2, 20],
+          transform: { translate: [64.5, 0, -46] }, fill: "wake" },
+        ctx.place("dragon", wyrm, { transform: { translate: spireCenter } }),
+      )
+    }
+    return nodes
   },
 })

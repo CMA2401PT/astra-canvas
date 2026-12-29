@@ -1,0 +1,10 @@
+{
+  "category": "地标",
+  "generator": true,
+  "tags": ["奇幻", "巨龙", "盘龙", "雕塑", "脊线", "程序生成"],
+  "use": "自由脊线盘龙生成器，可沿任意 3D 脊线拉长塑形，默认螺旋盘绕中轴塔尖。turns 为圈数×10（22 即 2.2 圈），height/baseRadius/topRadius 控制盘旋包络，headAngle 与 headLead 控制昂首探出方向，亦可导入 coilSpine/archSpine/defineSplineWyrm 自定义轨迹。",
+  "sample": {
+    "size": [109, 194, 161],
+    "controls": ["radius", "turns", "height", "baseRadius", "topRadius", "headLead", "headAngle", "clockwise", "tone", "pearl"]
+  }
+}
