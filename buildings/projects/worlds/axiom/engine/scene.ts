@@ -1,6 +1,7 @@
 import { defineBuilding } from "astra-canvas"
 import bank from "./bank/scene.ts"
-import crankshaft, { crankOrigin } from "./crankshaft/scene.ts"
+import crankshaft from "./crankshaft/scene.ts"
+import { crankPose, shaftFrame } from "./crankshaft/layout.ts"
 import crankcase from "./crankcase/scene.ts"
 import passages from "./passages/scene.ts"
 
@@ -24,10 +25,11 @@ export default defineBuilding({
     {
       id: "side",
       name: "曲轴箱剖面",
-      eye: [744, 1080, 1180],
-      target: [0, 166, 243],
+      eye: [246, 1122, -375],
+      target: [-44, 172, 190],
       fov: 40,
-      ortho: 1140,
+      ortho: 860,
+      fitAspect: 1.53,
       rect: [0, 0, 1, 1],
     },
     {
@@ -42,28 +44,44 @@ export default defineBuilding({
     {
       id: "stroke",
       name: "活塞行程",
-      eye: [299, 664, 216.1],
-      target: [299, 169, 216],
+      eye: [317, 825, 207.1],
+      target: [317, 196, 207],
       fov: 35,
-      ortho: 300,
+      ortho: 310,
+      fitAspect: 1.35,
       rect: [0, 0, 1, 1],
     },
     {
       id: "drive",
       name: "动力输出",
-      eye: [0, 951, 415.1],
-      target: [0, 178, 415],
+      eye: [0, 951, 418.1],
+      target: [0, 178, 418],
       fov: 40,
-      ortho: 446,
+      ortho: 484,
+      fitAspect: 1.34,
       rect: [0, 0, 1, 1],
     },
-    { id: "cross", name: "轴心连廊", eye: [0.5, 195, 356], target: [0.5, 196, 420], fov: 65, rect: [0, 0, 1, 1] },
-    { id: "shaft", name: "六角飞行井", eye: [0, 295, 485.1], target: [0, 231, 485], fov: 64, rect: [0, 0, 1, 1] },
+    {
+      id: "cross",
+      name: "轴心连廊",
+      eye: shaftFrame(0.5, -1, 188),
+      target: [0.5, 197, 429],
+      fov: 65,
+      rect: [0, 0, 1, 1],
+    },
+    {
+      id: "shaft",
+      name: "六角飞行井",
+      eye: [0, 295, 485.1],
+      target: [0, 231, 485],
+      fov: 64,
+      rect: [0, 0, 1, 1],
+    },
     {
       id: "oil",
       name: "轴心油道",
-      eye: [-128, 195, 355.5],
-      target: [128, 195, 355.5],
+      eye: shaftFrame(0, -1.5, 4),
+      target: shaftFrame(0, 0, 196),
       fov: 64,
       rect: [0, 0, 1, 1],
     },
@@ -73,7 +91,7 @@ export default defineBuilding({
       place("left", bank, { name: "左列", transform: { scale: [-1, 1, 1] }, params: { spread, guides } }),
       place("right", bank, { name: "右列", params: { spread, guides } }),
       place("case", crankcase),
-      place("crank", crankshaft, { transform: { translate: crankOrigin }, params: { phase } }),
+      place("crank", crankshaft, { transform: crankPose, params: { phase } }),
       place("passages", passages),
     ]
   },

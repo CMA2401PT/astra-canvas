@@ -1,5 +1,14 @@
-import { defineBuilding, type Node, type Point } from "astra-canvas"
-import { gauge, instruments } from "./instruments.ts"
+import { defineBuilding, type Node } from "astra-canvas"
+import { firstDial, gauge, instruments, pitch } from "./instruments.ts"
+import {
+  exitStation,
+  galleryFloor,
+  mainRadius,
+  mainStations,
+  mainWidth,
+  oilRadius as bore,
+  webWidth,
+} from "./layout.ts"
 import { alloy, shade, turning } from "../alloy.ts"
 import {
   circle,
@@ -13,181 +22,209 @@ import {
   tau,
   trace,
   wall,
-  xAxis,
+  zAxis,
   type Frame,
   type UV,
 } from "../machine.ts"
 
-export const crankOrigin: Point = [0, 198, 355]
+const throwRadius = 26.5
+const pinRadius = 13.5
+const rear = -3
+const driveEnd = 198
 
-// 主油孔与曲柄销互通。中间一段在正上方开径向进油孔，轴向保留通路。
-function windowed(radius: number, half: number, gap: number, fill: string): Node[] {
-  const arcStart = Math.asin(gap / radius)
-  const edge = (x: number) =>
-    Array.from({ length: 42 }, (_, i): Point => {
-      const a = arcStart + ((tau - 2 * arcStart) * i) / 41
-      return [x, radius * Math.cos(a), radius * Math.sin(a)]
-    })
-  const f: Frame = (x, z, t) => [x, Math.sqrt(radius * radius - z * z) + t, z]
-  const cover: UV[] = [
-    [-half, -gap],
-    [half, -gap],
-    [half, gap],
-    [-half, gap],
-  ]
-  const hole = circle(7.4, 0, 0, 26)
-  return [
-    skin("barrel", fill, [edge(-half), edge(half)], false),
-    plate("cover", fill, f, 0, cover, [hole]),
-    trace("edge", "chrome", f, hole, 0.3),
-    trace("oil-line", "carbon", f, hole, -1.1),
-  ]
-}
-
+// 轴孔贯通法兰、五道主轴颈与八片曲柄臂，偏心销的内缘在孔壁外三格半。
+// 花键之后的管口按世界 Z 平面斜切，踏面到这里恰好接平。
 function gallery(): Node[] {
+  const rim = circle(bore)
+  const end = exitStation(galleryFloor)
+  const middle = (end + rear) / 2
+  const length = end - rear
   const parts: Node[] = [
-    ...windowed(9, 13, 8, "iron"),
-    wall("port", "graphite", (x, z, y) => [x, y, z], circle(7.4, 0, 0, 26), 6, 23),
-    { kind: "box", id: "walk", fill: "pewter", size: [424, 1, 9], center: [0, -5.5, 0.5] },
-    { kind: "box", id: "guide", fill: "emerald", size: [424, 1, 1], center: [0, -5.5, 0.5] },
+    skin("barrel", "carbon", [points(zAxis, rim, rear), rim.map(([x, y]) => zAxis(x, y, exitStation(y)))]),
+    { kind: "box", id: "walk", fill: "pewter", size: [10, 1, length], center: [0, galleryFloor, middle] },
+    { kind: "box", id: "guide", fill: "emerald", size: [1, 1, length], center: [0.5, galleryFloor, middle] },
+    { id: "station", name: "八缸相位刻度", kind: "group", children: instruments() },
   ]
   for (const s of [-1, 1]) {
+    parts.push({
+      kind: "box",
+      id: "lip-" + s,
+      fill: "silver",
+      center: [s * 4.5, galleryFloor, middle],
+      size: [1, 1, length],
+    })
+  }
+  for (let i = 0; i < 8; i++) {
+    const t = firstDial + pitch * i
     parts.push(
-      lathe(
-        "feed-" + s,
-        "graphite",
-        xAxis,
-        [
-          [9, 13 * s],
-          [9, 211 * s],
-        ],
-        22,
-      ),
-      path("lip-" + s, "silver", [
-        [-211, -5.5, 4 * s],
-        [211, -5.5, 4 * s],
-      ]),
+      { kind: "box", id: "tick-" + i, fill: "mint", center: [0.5, galleryFloor, t], size: [1, 1, 4] },
+      { kind: "box", id: "lamp-" + i, fill: "beacon", center: [4.5, galleryFloor, t - 4], size: [1, 1, 2] },
+      { kind: "box", id: "lamp-b-" + i, fill: "beacon", center: [-4.5, galleryFloor, t + 4], size: [1, 1, 2] },
     )
   }
-  for (let i = -10; i <= 10; i++)
-    parts.push(
-      { kind: "box", id: "tick-" + i, fill: "mint", center: [i * 20, -5.5, 0.5], size: [3, 1, 1] },
-      { kind: "box", id: "lamp-" + i, fill: "beacon", center: [i * 20, -5.5, 4.5], size: [2, 1, 1] },
-      { kind: "box", id: "lamp-b-" + i, fill: "beacon", center: [i * 20 + 6, -5.5, -3.5], size: [2, 1, 1] },
-      trace("baffle-" + i, "oxide", xAxis, circle(9, 0, 0, 22), 20 * i + 10),
-    )
-  parts.push({ id: "station", name: "八缸相位刻度", kind: "group", children: instruments() })
   return parts
 }
 
-function journal(a: number, b: number, y = 0, z = 0, r = 24.5): Node[] {
-  const f = move(xAxis, y, z)
-  const p = { y, z }
-  const loop = circle(r, 0, 0, 36)
-  const body: Node[] =
-    a < 0 && b > 0
-      ? windowed(r, b, 10, "spindle")
-      : [
-          {
-            ...lathe("barrel", "spindle", f, [
-              [r, a],
-              [r, b],
-            ]),
-            params: p,
-          },
-        ]
+// 两肩各车一道内凹退刀槽，亮边留在轴瓦跑合面一侧。
+function journal(a: number, b: number, r: number, x = 0, y = 0): Node[] {
+  const f = move(zAxis, x, y)
+  const parts: Node[] = [
+    {
+      ...lathe("barrel", "mantle", f, [
+        [r, a + 1.1],
+        [r, b - 1.1],
+      ]),
+      params: { x, y, bias: 0.9 },
+    },
+  ]
   for (const [i, start] of [a, b].entries()) {
     const s = i === 0 ? 1 : -1
-    body.push(
-      lathe("undercut-" + i, "carbon", f, [
-        [r + 2.4, start],
-        [r + 2.4, start + 3.6 * s],
-        [r, start + 4 * s],
+    parts.push(
+      lathe("undercut-" + i, "graphite", f, [
+        [r + 0.5, start],
+        [r - 0.9, start + 0.45 * s],
+        [r - 0.9, start + 0.8 * s],
       ]),
-      trace("groove-" + i, "ink", f, loop, start + 5 * s),
-      trace("glint-" + i, "nickel", f, loop, start + 6 * s),
+      lathe("glint-" + i, i === 0 ? "chrome" : "nickel", f, [
+        [r - 0.9, start + 0.8 * s],
+        [r, start + 1.1 * s],
+      ]),
+      trace("groove-" + i, "soot", f, circle(r + 0.45), start),
     )
   }
-  return body
+  return parts
 }
 
-function web(centre: number, phase: number): Node[] {
-  const c = Math.cos(phase),
-    s = Math.sin(phase)
-  const f: Frame = (a, b, x) => [x, a * c - b * s, a * s + b * c]
-  const rim: UV[] = [
-    [-65, -10],
-    [-62, -23],
-    [-56, -34],
-    [-47, -43],
-    [-36, -49],
-    [-23, -45],
-    [-9, -32],
-    [18, -28],
-    [28, -26],
-    [39, -20],
-    [45, -10],
-    [46, 0],
-    [45, 10],
-    [39, 20],
-    [28, 26],
-    [18, 28],
-    [-9, 32],
-    [-23, 45],
-    [-36, 49],
-    [-47, 43],
-    [-56, 34],
-    [-62, 23],
-    [-65, 10],
+// 截面 +a 指向曲柄销。销座是半圆，腰部内收，背面按主轴圆心展开 104° 的扇弧。
+function web(f: Frame, centre: number): Node[] {
+  const waist: UV[] = [
+    [-25, -36],
+    [-19, -26],
+    [-12, -20],
+    [-5, -18.5],
+    [6, -16.5],
+    [14, -15],
+    [21, -16],
   ]
-  const inner: UV[] = rim.map(([a, b]) => [a * 0.958, b * 0.958])
-  const balance = [-1, 1].map((q) => circle(7.4, -41, q * 18, 20))
-  const gallery = circle(9, 0, 0, 20)
+  const arc = (x: number, r: number, angle: number, span: number): UV[] =>
+    Array.from({ length: 19 }, (_, i) => {
+      const a = ((angle + (i * span) / 18) * Math.PI) / 180
+      return [x + r * Math.cos(a), r * Math.sin(a)]
+    })
+  const rim: UV[] = [
+    ...waist,
+    ...arc(throwRadius, 16.5, -90, 180),
+    ...waist.map(([a, b]): UV => [a, -b]).reverse(),
+    ...arc(0, 48, 128, 104),
+  ]
+  const inner: UV[] = rim.map(([a, b]) => [a * 0.96, b * 0.96])
+  const balance = [-1, 1].map((s) => circle(4.8, -33, s * 15, 20))
+  const holes = [circle(bore), ...balance]
+  const half = webWidth / 2
+  const land = half - 0.75
   const parts: Node[] = [
-    { ...wall("turn", "spindle", f, rim, centre - 6.6, centre + 6.6), params: { bias: -2.15 } },
+    { ...wall("turn", "mantle", f, rim, centre - land, centre + land), params: { bias: -1.8 } },
   ]
   for (const q of [-1, 1]) {
-    const t = centre + q * 8.4
+    const t = centre + q * half
+    const bevel = centre + q * land
     parts.push(
-      skin("chamfer-" + q, q < 0 ? "nickel" : "honed", [points(f, rim, centre + q * 6.6), points(f, inner, t)]),
-      plate("face-" + q, "weight", f, t, inner, [gallery, ...balance]),
+      skin("chamfer-" + q, q < 0 ? "nickel" : "honed", [points(f, rim, bevel), points(f, inner, t)]),
+      plate("face-" + q, "weight", f, t, inner, holes),
       trace("seam-" + q, "carbon", f, inner, t),
-      trace("cut-" + q, q > 0 ? "silver" : "chrome", f, rim, centre + q * 6.7),
+      trace("cut-" + q, q > 0 ? "silver" : "chrome", f, rim, bevel),
+      path("mill-" + q, "pewter", points(f, arc(0, 43, 135, 90), t)),
     )
     for (const [i, hole] of balance.entries()) {
       parts.push(trace("bore-edge-" + q + "-" + i, "satin", f, hole, t))
     }
   }
   for (const [i, hole] of balance.entries()) {
-    parts.push(wall("bore-" + i, "soot", f, hole, centre - 8.4, centre + 8.4))
+    parts.push(wall("bore-" + i, "soot", f, hole, centre - half, centre + half))
   }
   return parts
 }
 
-function crank(centre: number, phase: number): Node[] {
-  const y = Math.cos(phase) * 15,
-    z = Math.sin(phase) * 15
-  const f = move(xAxis, y, z)
+function crank(i: number, phase: number): Node[] {
+  const c = Math.cos(phase)
+  const s = Math.sin(phase)
+  const f: Frame = (a, b, t) => [a * c - b * s, a * s + b * c, t]
+  const a = mainStations[i] + mainWidth / 2 + webWidth
+  const b = mainStations[i + 1] - mainWidth / 2 - webWidth
+  const centre = (a + b) / 2
+  const pin = move(f, throwRadius, 0)
+  const drill: Frame = (u, v, h) => pin(Math.sqrt(pinRadius ** 2 - u * u) + h, u, centre + v)
   return [
-    { id: "pin", kind: "group", name: "曲柄销", children: journal(centre - 15, centre + 15, y, z, 25) },
-    { id: "left", kind: "group", name: "左曲柄臂", children: web(centre - 23, phase) },
-    { id: "right", kind: "group", name: "右曲柄臂", children: web(centre + 23, phase) },
-    trace("oil", "graphite", f, circle(25), centre),
-    trace("pin-light", "nickel", f, circle(24.8), centre - 1),
+    {
+      id: "pin",
+      kind: "group",
+      name: "双连杆曲柄销",
+      children: journal(a, b, pinRadius, throwRadius * c, throwRadius * s),
+    },
+    { id: "left", kind: "group", name: "后曲柄臂", children: web(f, a - webWidth / 2) },
+    { id: "right", kind: "group", name: "前曲柄臂", children: web(f, b + webWidth / 2) },
+    trace("oil", "carbon", pin, circle(pinRadius), centre),
+    trace("pin-light", "nickel", pin, circle(pinRadius), centre - 1),
+    plate("oil-port", "ink", drill, 0.2, circle(2.35, 0, 0, 16)),
+    trace("oil-lip", "honed", drill, circle(2.5, 0, 0, 16), 0.35),
   ]
 }
 
-// 轴线本身保持笔直。沿径向稍稍放大投影，露出曲柄臂的侧面和倒角。
-function foreshorten(items: Node[]): Node[] {
-  const project = ([x, y, z]: Point): Point => {
-    const influence = Math.max(0, Math.min(1, (Math.hypot(y, z) - 10) / 16))
-    return [x * (1 + (y + 0.43 * z) * 0.0011 * influence), y, z]
+function flywheel(phase: number): Node[] {
+  const t = mainStations[0] - mainWidth / 2
+  const bolts = circle(21, 0, 0, 8, phase).map(([x, y]) => circle(2.8, x, y, 16))
+  const face = circle(26.5, 0, 0, 56)
+  const parts: Node[] = [
+    lathe("flange--1", "mantle", zAxis, [
+      [26.5, rear],
+      [28, rear + 1.5],
+      [28, t - 1.5],
+      [26.5, t],
+    ]),
+    plate("rear-face", "satin", zAxis, rear, face, [circle(bore), ...bolts]),
+    plate("shoulder", "oxide", zAxis, t, face, [circle(mainRadius), ...bolts]),
+    trace("hub--1", "chrome", zAxis, circle(bore), rear),
+    trace("seal--1", "ink", zAxis, circle(28), rear + 2.5),
+    trace("seal-band--1", "silver", zAxis, face, t),
+  ]
+  for (const [i, hole] of bolts.entries()) {
+    parts.push(
+      wall("stud-" + i, "soot", zAxis, hole, rear, t),
+      trace("stud-lip-" + i, "silver", zAxis, hole, rear),
+    )
   }
-  return items.map((part) => {
-    if (part.kind === "group") return { ...part, children: foreshorten(part.children) }
-    if (part.kind === "line" || part.kind === "face") return { ...part, points: part.points.map(project) }
-    return part
-  })
+  return parts
+}
+
+function drive(phase: number): Node[] {
+  const start = mainStations[4] + mainWidth / 2
+  const parts: Node[] = [
+    lathe("flange-1", "mantle", zAxis, [
+      [mainRadius, start],
+      [16.5, start + 1],
+      [16.5, start + 4],
+      [12, start + 8],
+      [12, driveEnd - 1],
+      [11, driveEnd],
+      [bore, driveEnd],
+    ]),
+    trace("seal-1", "carbon", zAxis, circle(16.5), start + 2),
+    trace("seal-band-1", "silver", zAxis, circle(16.5), start + 4),
+    trace("hub-1", "nickel", zAxis, circle(11), driveEnd),
+  ]
+  for (let i = 0; i < 14; i++) {
+    const a = phase + (i * tau) / 14
+    const rail = (r: number, t: number) => zAxis(r * Math.cos(a), r * Math.sin(a), t)
+    parts.push(
+      path(
+        "spline-" + i,
+        i % 2 ? "honed" : "nickel",
+        [rail(12, start + 7), rail(13, start + 9), rail(13, driveEnd - 3), rail(12, driveEnd - 1)],
+        1.25,
+      ),
+    )
+  }
+  return parts
 }
 
 export default defineBuilding({
@@ -201,68 +238,60 @@ export default defineBuilding({
     weight: {
       name: "配重铣面",
       preview: "graphite",
-      apply({ local: [, y, z] }) {
-        const r = Math.hypot(y, z)
-        return shade(1.9 + Math.max(0, r - 45) / 7 + Math.sin(0.13 * r) * 0.45)
+      apply({ local: [x, y] }) {
+        const r = Math.hypot(x, y)
+        return shade(3.5 + Math.max(0, r - 34) / 4 + Math.sin(0.45 * r) * 0.65)
       },
     },
   },
   build({ params }) {
+    const phase = ((36 + params.phase) * Math.PI) / 180
     const parts: Node[] = []
-    for (const [i, centre] of [-132, -44, 44, 132].entries()) {
-      const a = ((params.phase + [68, -22, 158, 248][i]) * Math.PI) / 180
-      parts.push({ id: "throw-" + (i + 1), kind: "group", name: "曲拐 " + (i + 1), children: crank(centre, a) })
+    for (const [i, angle] of [0, 90, 270, 180].entries()) {
+      parts.push({
+        id: "throw-" + (i + 1),
+        kind: "group",
+        name: "曲拐 " + (i + 1),
+        children: crank(i, phase + (angle * Math.PI) / 180),
+      })
     }
-    for (const [i, [a, b]] of [
-      [-211, -163],
-      [-101, -75],
-      [-13, 13],
-      [75, 101],
-      [163, 211],
-    ].entries()) {
-      parts.push({ id: "main-" + i, kind: "group", name: "主轴颈", children: journal(a, b) })
+    for (const [i, t] of mainStations.entries()) {
+      parts.push({
+        id: "main-" + i,
+        kind: "group",
+        name: "主轴颈 " + (i + 1),
+        children: journal(t - mainWidth / 2, t + mainWidth / 2, mainRadius),
+      })
     }
-    for (const q of [-1, 1]) {
-      parts.push(
-        lathe("seal-" + q, "carbon", xAxis, [
-          [24.5, 190 * q],
-          [28.5, 194 * q],
-          [28.5, 209 * q],
-        ]),
-        trace("seal-band-" + q, "silver", xAxis, circle(28.8), 197 * q),
-        lathe("flange-" + q, "satin", xAxis, [
-          [28.5, 209 * q],
-          [28, 211 * q],
-          [9, 211 * q],
-        ]),
-        trace("hub-" + q, "chrome", xAxis, circle(10), 211.3 * q),
-      )
-    }
-    return [
-      {
-        id: "drill",
-        name: "打通轴心",
-        kind: "cylinder",
-        radius: 9.4,
-        height: 424,
-        center: [0, 0, 0],
-        transform: { rotate: [0, 0, 90] },
-        fill: "air",
-      },
-      ...grouped(foreshorten(parts), 1.08),
-      ...grouped([{ id: "gallery", name: "轴心主油孔", kind: "group", children: gallery() }]),
-    ]
+    return grouped(
+      [
+        ...parts,
+        ...flywheel(phase),
+        ...drive(phase),
+        { id: "gallery", name: "轴心主油孔", kind: "group", children: gallery() },
+      ],
+      1.06,
+    )
   },
   cameras: [
-    { id: "shaft", name: "曲轴", target: [0, 0, 0], eye: [86, 540, 341], ortho: 205, fov: 40, rect: [0, 0, 1, 1] },
+    {
+      id: "shaft",
+      name: "十字曲轴",
+      target: [0, 0, 95],
+      eye: [435, 320, 224],
+      ortho: 151,
+      fitAspect: 1.68,
+      fov: 40,
+      rect: [0, 0, 1, 1],
+    },
     {
       id: "phase",
       name: "油道刻度",
-      target: [30.5, -0.5, -7.5],
-      eye: [30.5, -0.5, 5.5],
-      fov: 76,
+      target: [7.5, 0.5, firstDial],
+      eye: [-5.25, 0.5, firstDial],
+      fov: 69,
       rect: [0, 0, 1, 1],
     },
-    { id: "gallery", name: "油道内", target: [140, 0, 0], eye: [-193, -2, 0], fov: 62, rect: [0, 0, 1, 1] },
+    { id: "gallery", name: "油道内", target: [0, 0, 180], eye: [0, -1.5, 0], fov: 67, rect: [0, 0, 1, 1] },
   ],
 })

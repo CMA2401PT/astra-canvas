@@ -1,4 +1,12 @@
 import { defineBuilding, type Leaf, type Node, type Point } from "astra-canvas"
+import {
+  oilRadius,
+  outletHeight,
+  outletY,
+  passageEnd,
+  passageFloor,
+  passageStart,
+} from "../crankshaft/layout.ts"
 import { alloy } from "../alloy.ts"
 import {
   circle,
@@ -19,42 +27,45 @@ function box(id: string, fill: string, center: Point, size: Point): Leaf {
   return { id, fill, center, size, kind: "box" }
 }
 
-// 沿正 Z 走向工坊。横向油道的踏面延续到门槛，灯条在靠近门口时逐渐密集。
+// 斜油孔在 Z=408 截出椭圆。过渡板只封住洞口外沿，平段止于序厅甲板前一格。
 function crossPassage(): Node[] {
   const ring: Frame = (x, y, z) => [x + 0.5, y, z]
   const section: UV[] = [
-    [-7, 192.5],
+    [-7, passageFloor],
     [-7, 200.5],
     [-4, 203.5],
     [4, 203.5],
     [7, 200.5],
-    [7, 192.5],
+    [7, passageFloor],
   ]
   const rib: UV[] = [
-    [-6, 192.5],
+    [-6, passageFloor],
     [-6, 199.5],
     [-4, 201.5],
     [4, 201.5],
     [6, 199.5],
-    [6, 192.5],
+    [6, passageFloor],
   ]
+  const length = passageEnd - passageStart
+  const centre = (passageStart + passageEnd) / 2
+  const outlet = circle(oilRadius, -0.5, outletY, 40, 0, outletHeight)
   const parts: Node[] = [
-    box("cut", "air", [0.5, 197.5, 370.5], [13, 9, 27]),
-    box("floor", "walk", [0.5, 192.5, 392], [15, 1, 64]),
-    skin("wall", "enamel", [points(ring, section, 360), points(ring, section, 424)], false),
-    box("keel", "graphite", [0.5, 202.5, 392], [3, 1, 64]),
+    plate("adapter", "iron", ring, passageStart, outlet, [section]),
+    box("floor", "walk", [0.5, passageFloor, centre], [15, 1, length]),
+    skin("wall", "enamel", [points(ring, section, passageStart), points(ring, section, passageEnd)], false),
+    box("keel", "graphite", [0.5, 202.5, centre], [3, 1, length]),
   ]
   for (const s of [-1, 1]) {
     parts.push(
-      box("sill-" + s, "iron", [0.5 + s * 6, 193.5, 392], [2, 1, 64]),
-      box("curb-" + s, "nickel", [0.5 + s * 6, 194.5, 392], [2, 1, 64]),
-      box("reveal-" + s, "emerald", [0.5 + s * 7, 197.5, 392], [1, 1, 64]),
-      box("arch-" + s, "honed", [0.5 + s * 3, 202.5, 392], [1, 1, 64]),
+      box("sill-" + s, "iron", [0.5 + s * 6, 193.5, centre], [2, 1, length]),
+      box("curb-" + s, "nickel", [0.5 + s * 6, 194.5, centre], [2, 1, length]),
+      box("reveal-" + s, "emerald", [0.5 + s * 7, 197.5, centre], [1, 1, length]),
+      box("arch-" + s, "honed", [0.5 + s * 3, 202.5, centre], [1, 1, length]),
     )
   }
-  const stops = [361, 371, 381, 391, 400, 408, 415, 421]
+  const stops = [409, 415, 421]
   for (const [i, z] of stops.entries()) {
-    const bright = i === 0 || i >= stops.length - 2
+    const bright = i !== 1
     parts.push(
       skin(
         "collar-" + i,
@@ -66,9 +77,9 @@ function crossPassage(): Node[] {
       box("lintel-" + i, "iron", [0.5, 201.5, z + 1], [7, 1, 2]),
       box("keystone-" + i, bright ? "beacon" : "mint", [0.5, 201.5, z + 0.5], [3, 1, 1]),
       path("arrows-" + i, "mint", [
-        [-1.5, 192.5, z + 0.5],
-        [0.5, 192.5, z + 2.5],
-        [2.5, 192.5, z + 0.5],
+        [-1.5, passageFloor, z + 0.5],
+        [0.5, passageFloor, z + 2.5],
+        [2.5, passageFloor, z + 0.5],
       ]),
     )
     for (const s of [-1, 1]) {
@@ -76,7 +87,7 @@ function crossPassage(): Node[] {
         box("jamb-" + i + "-" + s, "carbon", [0.5 + s * 6, 197, z + 1], [1, 6, 2]),
         box("lamp-" + i + "-" + s, "beacon", [0.5 + s * 6, 196, z + 0.5], [1, 2, 1]),
         box("stud-" + i + "-" + s, "satin", [0.5 + s * 6, 198.5, z + 0.5], [1, 1, 1]),
-        box("gauge-" + i + "-" + s, "silver", [0.5 + s * 4, 192.5, z + 0.5], [1, 1, 1]),
+        box("gauge-" + i + "-" + s, "silver", [0.5 + s * 4, passageFloor, z + 0.5], [1, 1, 1]),
       )
     }
   }
@@ -155,7 +166,21 @@ export default defineBuilding({
     ])
   },
   cameras: [
-    { id: "cross", name: "通往工坊", eye: [0.5, 195, 356], target: [0.5, 196, 420], fov: 65, rect: [0, 0, 1, 1] },
-    { id: "shaft", name: "六角飞行井", eye: [0, 295, 485.1], target: [0, 231, 485], fov: 64, rect: [0, 0, 1, 1] },
+    {
+      id: "cross",
+      name: "通往工坊",
+      eye: [0.5, 196, 405],
+      target: [0.5, 197, 424],
+      fov: 65,
+      rect: [0, 0, 1, 1],
+    },
+    {
+      id: "shaft",
+      name: "六角飞行井",
+      eye: [0, 295, 485.1],
+      target: [0, 231, 485],
+      fov: 64,
+      rect: [0, 0, 1, 1],
+    },
   ],
 })

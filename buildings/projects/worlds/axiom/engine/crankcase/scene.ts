@@ -1,5 +1,6 @@
 import { defineBuilding, type Node } from "astra-canvas"
 import { alloy, gaussian, shade, turning } from "../alloy.ts"
+import { mainRadius, mainStations, shaftFrame } from "../crankshaft/layout.ts"
 import {
   circle,
   grouped,
@@ -71,29 +72,32 @@ const hood = mirror([
 ])
 
 function valley(): Node[] {
-  const top: Frame = (x, d, h) => [x + 0.5, 112.5 + d, 236 + 0.33 * d + h]
-  const rail: UV[] = [
-    [-106, -14],
-    [-97, -27],
-    [-64, -27],
-    [-53, -36],
-    [53, -36],
-    [64, -27],
-    [97, -27],
-    [106, -14],
-    [106, 22],
-    [87, 31],
-    [66, 31],
-    [46, 37],
-    [-46, 37],
-    [-66, 31],
-    [-87, 31],
-    [-106, 22],
+  // 油槽随轴倾斜，两道纵筋一直落到水平底板。半槽的前五个折点也是各道鞍座的根部。
+  const start = mainStations[0] - 4
+  const end = mainStations.at(-1)! + 4
+  const rise = shaftFrame(0, 1, 0)[1] - shaftFrame(0, 0, 0)[1]
+  const foot = (t: number) => (front(0, 0, 74)[1] - shaftFrame(0, 0, t)[1]) / rise
+  const root: UV[] = [
+    [0, -56],
+    [15, -56],
+    [23, -54],
+    [30, -50],
+    [34, -43],
   ]
-  const ports = [
-    rounded(89, 38, 11),
-    ...[-1, 1].flatMap((s) => [circle(6.2, 59 * s, -7, 16), circle(7.9, 77 * s, 8, 18)]),
+  const flange: UV[] = [...root, [34, -40], [35, -39], [38, -39], [39, -40], [39, -43]]
+  const reflect = (chain: UV[]): UV[] => chain.map(([x, y]): UV => [-x, y]).reverse()
+  const bed = [...reflect(flange.slice(1)), ...flange]
+  const side: UV[] = [
+    [start, -43],
+    [end, -43],
+    [end, foot(end)],
+    [start, foot(start)],
   ]
+  const windows = mainStations.slice(1).map((b, i) => {
+    const a = mainStations[i]
+    const bottom = foot(a) + 7
+    return rounded(b - a - 13, -53 - bottom, 5, (a + b) / 2, (bottom - 53) / 2)
+  })
   const parts: Node[] = [
     plate(
       "wall",
@@ -103,62 +107,96 @@ function valley(): Node[] {
       hood,
       [-1, 1].map((q) => rounded(182, 103, 13, q * 97, 465)),
     ),
-    ...shell("valley", "graphite", "valleySteel", top, rail, 0, 48, ports, "carbon"),
-    plate("bridge", "silver", top, -0.6, rail, ports),
-    trace("bridge-ink", "soot", top, rail, -0.25),
-    trace("bridge-light", "chrome", top, rail, 1.3),
-    trace("drill-line", "soot", top, ports[0], 0),
+    skin("bed", "valleySteel", [points(shaftFrame, bed, start), points(shaftFrame, bed, end)], false),
   ]
-  for (const q of [-1, 1]) {
-    const offset: Frame = (u, v, t) => [q * (91 + t * 0.35 + u), 159 + v + 0.74 * t, 271 + t]
-    const boss: Frame = (u, v, t) => offset(u, v, -t)
+  for (const [index, t] of [start, end].entries()) {
+    const cap = mirror([...flange, [35, -43], [35, foot(t)], [0, foot(t)]])
     parts.push(
-      path(
-        "slope-" + q,
-        "iron",
-        [
-          [q * 94, 131, 247],
-          [q * 153, 145, 301],
-          [q * 195, 154, 349],
-        ],
-        4.35,
-      ),
-      path(
-        "slope-light-" + q,
-        "satin",
-        [
-          [q * 94, 138, 247],
-          [q * 153, 151, 301],
-          [q * 195, 161, 349],
-        ],
-        1.9,
-      ),
-      lathe(
-        "cap-stud-" + q,
-        "iron",
-        offset,
-        [
-          [7.5, 0],
-          [7.5, 73],
-        ],
-        20,
-      ),
-      path("cap-shadow-" + q, "soot", [offset(5, 5, 0), offset(5, 5, 73)], 2),
-      path("cap-glint-" + q, "chrome", [offset(-2, 7, 0), offset(-2, 7, 73)], 1.45),
-      ...socket("cap-nut-" + q, boss, 0, 9.2, 9),
-      lathe(
-        "bearing-seat-" + q,
-        "graphite",
-        offset,
-        [
-          [8.2, 57],
-          [11, 59],
-          [11, 72],
-        ],
-        18,
-      ),
-      trace("bearing-band-" + q, "nickel", offset, circle(10.9, 0, 0, 18), 58),
+      plate("end-" + index, "iron", shaftFrame, t, cap),
+      path("lip-" + index, "pewter", points(shaftFrame, bed, t)),
     )
+  }
+  for (const s of [-1, 1]) {
+    const rail: Frame = (t, y, x) => shaftFrame(s * x, y, t)
+    parts.push(
+      ...shell("rail-" + s, "oxide", "graphite", rail, side, 35, 39, windows, "carbon"),
+      ...windows.map((hole, i) => trace("port-" + s + "-" + i, "pewter", rail, hole, 39)),
+      path("edge-" + s, "satin", [rail(start, -39, 35), rail(end, -39, 35)]),
+      path("seam-" + s, "soot", [rail(start, -43, 39), rail(end, -43, 39)]),
+    )
+  }
+
+  // 瓦面和座孔共用半圆。回油孔贯穿腹板，螺栓柱与瓦口均收在主轴颈宽度内。
+  const arc = (r: number) => circle(r, 0, 0, 48, Math.PI).slice(0, 25)
+  const bore = arc(mainRadius + 1.5)
+  const seat = arc(mainRadius + 5.5)
+  const lining = [...bore, ...seat.slice().reverse()]
+  const groove = [...arc(mainRadius + 2.25), ...seat.slice().reverse()]
+  const leg: UV[] = [
+    [28, 0],
+    [31, -3],
+    [31, -14],
+    [28, -21],
+    [28, -31],
+    [34, -39],
+    ...root.slice(1).reverse(),
+  ]
+  const web = [...seat, ...leg, ...reflect(leg)]
+  const drains = [rounded(26, 16, 6, 0, -37), ...[-1, 1].map((s) => circle(3.5, 24 * s, -43, 16))]
+  for (const [i, t] of mainStations.entries()) {
+    const f = move(shaftFrame, 0, 0, t)
+    const saddle: Node[] = [
+      ...shell("web", "pewter", "iron", f, web, -1.5, 1.5, drains),
+      wall("oil", "carbon", f, groove, -0.6, 0.6),
+    ]
+    for (const s of [-1, 1]) {
+      const bolt: Frame = (x, z, h) => f(x + 24.5 * s, h, z)
+      saddle.push(
+        ...shell("liner-" + s, "nickel", "satin", f, lining, 0.6 * s, 2 * s),
+        path("ring-" + s, "graphite", points(f, seat, 2 * s)),
+        path("bevel-" + s, "silver", points(f, arc(mainRadius + 3), 2 * s)),
+        ...drains.map((hole, j) => trace("drain-" + s + "-" + j, "honed", f, hole, 1.5 * s)),
+        lathe(
+          "column-" + s,
+          "oxide",
+          bolt,
+          [
+            [1.5, -37],
+            [2.15, -35],
+            [2.15, -30],
+            [1.9, -28],
+            [1.9, -10],
+            [2.15, -8],
+            [2.15, 0],
+          ],
+          16,
+        ),
+        lathe(
+          "washer-" + s,
+          "carbon",
+          bolt,
+          [
+            [2.15, 0],
+            [2.15, 1.2],
+            [1.9, 1.2],
+          ],
+          16,
+        ),
+        lathe(
+          "hex-" + s,
+          "honed",
+          bolt,
+          [
+            [2.4, 1.2],
+            [2.4, 3.8],
+            [1.9, 4.5],
+          ],
+          6,
+        ),
+        plate("cap-" + s, "chrome", bolt, 4.5, circle(1.9, 0, 0, 6)),
+      )
+    }
+    parts.push({ id: "saddle-" + (i + 1), name: "主轴承座 " + (i + 1), kind: "group", children: saddle })
   }
   return parts
 }
@@ -338,10 +376,18 @@ export default defineBuilding({
     ...turning,
     ...driveFill,
     valleySteel: {
-      name: "涂油谷壁",
+      name: "谷底油膜",
       preview: "graphite",
       apply({ local: [x, , z] }) {
-        return shade(2.3 + 4.2 * gaussian(x / 30) + gaussian((Math.abs(x) - 72) / 6) - (z - 252) / 30)
+        const ripple = x + 1.2 * Math.sin(z / 17) + 0.45 * Math.sin(z / 5)
+        return shade(
+          1.9 +
+            3.1 * gaussian((ripple + 16) / 6) +
+            2.3 * gaussian((ripple + 18) / 1.7) +
+            3.8 * gaussian((ripple - 23) / 2.1) +
+            2.7 * gaussian((Math.abs(x) - 36) / 2) -
+            1.1 * gaussian(x / 8),
+        )
       },
     },
     caseSteel: {
