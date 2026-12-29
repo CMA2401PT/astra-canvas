@@ -114,6 +114,7 @@ class StudioApp {
   private lastWarnings: string[] = []
   private count = 0
   private snooze = 0
+  private coverSaved = false
   private revealSelected = () => {}
 
   constructor() {
@@ -357,6 +358,17 @@ class StudioApp {
     }
     if (warnings.length && !this.sync.paused) this.warn(warnings.slice(0, 4).join("\n"))
     this.renderStatsPanel()
+    if (!this.coverSaved && !this.trial && !this.solo) {
+      this.coverSaved = true
+      const dataUrl = this.stage.captureCover(640, 480)
+      if (dataUrl) {
+        void fetch("cover", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ dataUrl }),
+        }).catch(() => {})
+      }
+    }
   }
 
   private rebuild(invalidate = true) {

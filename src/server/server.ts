@@ -11,11 +11,12 @@ import { atomicWrite, fileStamp } from "../workspace/fs.ts"
 import { hash, loadDocument, stamps, type LoadedDocument, type ViewOptions } from "../workspace/load.ts"
 import { address, type Workspace } from "../workspace/paths.ts"
 import { clientAssets } from "./client.ts"
+import { handleFillCovers, saveCoverDataUrl } from "./covers.ts"
 
 const MAX_BODY_BYTES = 16 * 1024 * 1024
 const CACHE_TTL_MS = 30_000
 const EXPIRED_PAGE = `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>AstraCanvas</title><p>这次打开建筑的链接已失效。<a href="/">返回工作台</a>，按 Ctrl+O 重新打开。</p></html>`
-const POST_PATHS = new Set(["/open", "/save", "/java/bind", "/java/schem"])
+const POST_PATHS = new Set(["/open", "/save", "/java/bind", "/java/schem", "/cover", "/covers/fill"])
 const CODE_BUNDLE_RE = /^\/[0-9a-f]{24}\.js$/
 
 interface ProjectRecord {
@@ -235,6 +236,22 @@ export async function serve(dir: string, port = 0, readonly = false, options: Vi
     }
 
     if (path === "/java/schem") return handleExportSchem(req, res, project, out)
+    if (path === "/covers/fill") {
+      return void readJsonBody(req)
+        .then((body) => {
+          const only = Array.isArray(body?.entries)
+            ? new Set<string>(body.entries.filter((e: unknown): e is string => typeof e === "string"))
+            : undefined
+          return handleFillCovers(req, res, project.layout, project.sources, [...registry.records.values()], only)
+        })
+        .catch((e: Error) => out.json({ error: e.message }, 400))
+    }
+    if (path === "/cover") {
+      return void readJsonBody(req)
+        .then((body) => saveCoverDataUrl(project.entry, body?.dataUrl))
+        .then((preview) => out.json({ preview }))
+        .catch((e: Error) => out.json({ error: e.message }, 400))
+    }
 
     // 串行化所有标签页的刷新、修订比对与写入，防止竞态覆盖。
     pending = pending

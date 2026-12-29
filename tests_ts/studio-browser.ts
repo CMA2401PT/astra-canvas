@@ -6,13 +6,18 @@ import { join } from "node:path"
 import { cli } from "./cli.ts"
 import { gunzipSync } from "node:zlib"
 import { launchBrowser } from "../src/server/render.ts"
+import { coverExists, coverName, covers } from "../src/workspace/covers.ts"
 import { loadDocument } from "../src/workspace/load.ts"
 import { serve } from "../src/server/server.ts"
 import { test, type TestContext } from "node:test"
 
 async function projectDir(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "astra-browser-"))
-  t.after(() => rm(dir, { recursive: true, force: true }))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true })
+    await rm(join(covers, coverName(join(dir, "scene.ts"))), { force: true })
+    await rm(join(covers, coverName(join(dir, "tree", "scene.ts"))), { force: true })
+  })
   return dir
 }
 
@@ -405,11 +410,16 @@ test("从底栏和工程文件切换建筑，子工程能独立编辑，返回�
   const dir = await projectDir(t)
   cli(["new", dir])
   const { page, ready, errors, openScene } = await openStudio(t, dir)
+  // 打开建筑后自动截取并保存封面
+  await page.waitForTimeout(400)
+  assert.equal(await coverExists(coverName(join(dir, "scene.ts"))), true)
   const root = page.url()
   const picker = page.locator("#project-picker")
   const input = page.locator("#project-search")
   await page.locator("#open-project").click()
   await page.locator('[data-project="@/projects/atlas"]').waitFor()
+  // 验证补全封面按钮已挂载且目录卡片宽对齐无错位
+  await picker.locator("#fill-covers").waitFor()
   // 层级浏览器默认只展示顶层作品，不会把共享素材全摊开在 DOM 里
   assert.equal(await picker.locator('[data-project="@/shared/architecture/modern/helix-tower"]').count(), 0)
   await picker.locator('[data-group="library"]').click()

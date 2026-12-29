@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { serve } from "../src/server/server.ts"
 import { listBuildings, projectList } from "../src/workspace/catalog.ts"
+import { coverExists, coverName, covers } from "../src/workspace/covers.ts"
 import { buildings, workspace } from "../src/workspace/paths.ts"
 import { cli } from "./cli.ts"
 
@@ -195,4 +196,48 @@ test("只读工作台、未知入口、GET 和跨源请求均不能触发打开�
   ])
   for (const response of responses) assert.ok(response.status >= 400 && response.status < 500, response.url)
   assert.equal(Reflect.has(globalThis, marker), false)
+})
+
+test("POST /cover 保存合法 JPEG 封面并拒绝非法数据与只读模式", async (t) => {
+  const { root, town } = await fixture(t)
+  const entry = join(town, "scene.ts")
+  const coverFile = join(covers, coverName(entry))
+  t.after(() => rm(coverFile, { force: true }))
+
+  const jpeg = "data:image/jpeg;base64," + Buffer.from([0xff, 0xd8, 0xff, 0xd9]).toString("base64")
+  const bad = await post(root + "cover", { dataUrl: "data:image/png;base64,AAAA" })
+  assert.equal(bad.status, 400)
+
+  const readonly = await serve(town, 0, true)
+  t.after(readonly.close)
+  assert.equal((await post(readonly.url + "/cover", { dataUrl: jpeg })).status, 403)
+
+  const ok = await post(root + "cover", { dataUrl: jpeg })
+  assert.equal(ok.status, 200)
+  const data = await ok.json()
+  assert.equal(data.preview, "covers/" + coverName(entry))
+  assert.equal(await coverExists(coverName(entry)), true)
+  assert.equal((await fetch(root + data.preview)).status, 200)
+})
+
+test("POST /covers/fill 按流式进度补全缺失封面并写出有效 JPEG", async (t) => {
+  const { root, bridge } = await fixture(t)
+  const entry = join(bridge, "scene.ts")
+  const coverFile = join(covers, coverName(entry))
+  await rm(coverFile, { force: true })
+  t.after(() => rm(coverFile, { force: true }))
+
+  const res = await post(root + "covers/fill", { entries: [entry] })
+  assert.equal(res.status, 200)
+  const lines = (await res.text())
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line))
+  assert.equal(lines[0].type, "start")
+  assert.equal(lines[0].total, 1)
+  const item = lines.find((ev) => ev.type === "item")
+  assert.equal(item?.preview, "covers/" + coverName(entry))
+  assert.equal(lines.at(-1)?.type, "done")
+  assert.equal(lines.at(-1)?.rendered, 1)
+  assert.equal(await coverExists(coverName(entry)), true)
 })

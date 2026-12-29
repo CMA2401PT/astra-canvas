@@ -9,6 +9,40 @@
 #project-picker .files-heading {
   min-height: 46px;
 }
+#project-picker .cover-fill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid #c5d5eb;
+  background: #f2f7ff;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 550;
+}
+#project-picker .cover-fill-btn:hover:not(:disabled) {
+  background: var(--selected);
+  color: var(--navy);
+}
+#project-picker .cover-fill-btn span {
+  font-size: 11px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: #fff;
+}
+#project-picker .cover-fill-btn[data-filling="1"] {
+  border-color: #e4b4ac;
+  background: #fff3f0;
+  color: #9b2f24;
+}
+#project-picker .cover-fill-btn:disabled {
+  border-color: var(--line);
+  background: #f6f8fb;
+  color: var(--muted);
+  opacity: 0.85;
+}
 #project-picker form,
 #project-picker label,
 #project-filters,
@@ -138,6 +172,33 @@
   color: var(--ink);
   font-weight: 550;
 }
+#cover-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 16px;
+  background: #eef5ff;
+  border-bottom: 1px solid #d1e0f5;
+  font-size: 12px;
+  color: var(--navy);
+}
+#cover-progress .cover-progress-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#cover-progress .cover-progress-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #d5e3f7;
+  overflow: hidden;
+}
+#cover-progress .cover-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--blue);
+  transition: width 160ms ease;
+}
 #project-error {
   padding: 9px 16px;
   overflow: auto;
@@ -167,6 +228,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(215px, 100%), 1fr));
   gap: 12px;
+  align-items: stretch;
 }
 #project-list section + section {
   margin-top: 16px;
@@ -204,15 +266,23 @@
   background: linear-gradient(180deg, #ffffff 0%, #f9fbff 100%);
   border-color: #cfdced;
 }
-#project-list .folder-open {
+/* Explicitly override base.css button defaults (align-items/justify-content/gap/white-space). */
+#project-list .folder-open,
+#project-list [data-project] {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0;
+  white-space: normal;
   width: 100%;
-  height: 100%;
-  padding: 0 0 11px;
+  padding: 0 0 10px;
   text-align: left;
   border-radius: 0;
   outline-offset: -3px;
+}
+#project-list .folder-open {
+  flex: 1;
 }
 #project-list .folder-cover {
   background: #e9eff8;
@@ -220,6 +290,8 @@
 #project-list .folder-mosaic {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   grid-template-rows: repeat(2, 1fr);
@@ -235,6 +307,7 @@
 }
 #project-list .folder-mosaic img {
   position: static;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -263,26 +336,24 @@
   gap: 6px;
   margin: 0 11px;
   color: var(--navy);
+  min-width: 0;
 }
 #project-list .folder-head strong {
   margin: 0;
+  flex: 1;
+  min-width: 0;
 }
 #project-list .folder-meta {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: flex-start;
+  gap: 5px;
   margin: 6px 11px 0;
+  min-width: 0;
 }
 #project-list .folder-meta p {
   margin: 0;
-}
-#project-list [data-project] {
-  display: block;
-  width: 100%;
-  padding: 0 0 9px;
-  text-align: left;
-  border-radius: 0;
-  outline-offset: -3px;
+  white-space: normal;
 }
 #project-list [aria-current] strong {
   color: var(--blue);
@@ -291,18 +362,18 @@
   position: relative;
   display: grid;
   place-items: center;
+  width: 100%;
+  flex: none;
+  overflow: hidden;
   color: #8197b3;
   background: #ebf0f7;
   margin-bottom: 8px;
   aspect-ratio: 4 / 3;
 }
-#project-list .tile-cover:has(> svg),
-#project-list .tile-cover:has(> .folder-glyph) {
-  aspect-ratio: 16 / 7;
-}
 #project-list img {
   position: absolute;
   inset: 0;
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -394,6 +465,7 @@
   margin: 6px 11px 10px;
   line-height: 1.55;
   font-size: 12px;
+  white-space: normal;
   overflow-wrap: anywhere;
   user-select: text;
 }

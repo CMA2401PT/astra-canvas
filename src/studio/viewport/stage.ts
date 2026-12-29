@@ -344,6 +344,21 @@ export class Stage {
     this.paint()
     return png
   }
+  captureCover(width = 640, height = 480) {
+    const frame = this.frames[0] ?? this.current()
+    const renderer = this.renderer
+    if (!this.scene || !frame) return
+    const prevRatio = renderer.getPixelRatio()
+    this.painted = undefined
+    renderer.setPixelRatio(1)
+    renderer.setSize(width, height, false)
+    renderer.setScissorTest(false)
+    renderer.render(this.scene.scene, view(frame.camera, width / height))
+    const jpeg = renderer.domElement.toDataURL("image/jpeg", 0.88)
+    renderer.setPixelRatio(prevRatio)
+    this.paint()
+    return jpeg
+  }
   private rayAt(f: Frame, e: { clientX: number; clientY: number }) {
     const box = f.el.getBoundingClientRect()
     const ndc = new T.Vector2(

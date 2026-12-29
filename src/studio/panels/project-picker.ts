@@ -25,6 +25,20 @@ interface Catalog {
   folders?: Record<string, FolderInfo>
 }
 
+interface CoverFillEvent {
+  type: "start" | "progress" | "item" | "done" | "error"
+  done?: number
+  total?: number
+  path?: string
+  entry?: string
+  title?: string
+  preview?: string
+  rendered?: number
+  failed?: number
+  aborted?: boolean
+  error?: string
+}
+
 export function bindProjectPicker(
   beforeOpen: () => Promise<void>,
   canPlace: () => boolean,
@@ -37,6 +51,7 @@ export function bindProjectPicker(
       ${icon(symbols.open, 18)}
       <h2 id="picker-heading">作品与素材</h2>
       <span class="spacer"></span>
+      <button id="fill-covers" type="button" class="cover-fill-btn" hidden></button>
       <button id="close-projects" aria-label="关闭" title="关闭 · Esc">${icon(symbols.x)}</button>
     </div>
     <form>
@@ -47,14 +62,22 @@ export function bindProjectPicker(
     </form>
     <div id="project-filters" role="group" aria-label="浏览根目"></div>
     <nav id="project-breadcrumbs" aria-label="目录层级"></nav>
+    <div id="cover-progress" role="status" hidden>
+      <div class="cover-progress-text"></div>
+      <div class="cover-progress-track"><div class="cover-progress-bar"></div></div>
+    </div>
     <div id="project-error" role="alert" hidden></div>
     <div id="project-list"></div>
     <div class="picker-note">${icon(symbols.code, 15)}打开和放置会运行 TypeScript，请只使用可信来源</div>`
   const input = dialog.querySelector<HTMLInputElement>("#project-search")!
   const submit = dialog.querySelector<HTMLButtonElement>("#project-open")!
+  const fillCoversBtn = dialog.querySelector<HTMLButtonElement>("#fill-covers")!
   const close = dialog.querySelector<HTMLButtonElement>("#close-projects")!
   const filters = dialog.querySelector<HTMLElement>("#project-filters")!
   const breadcrumbs = dialog.querySelector<HTMLElement>("#project-breadcrumbs")!
+  const coverProgress = dialog.querySelector<HTMLElement>("#cover-progress")!
+  const coverProgressText = coverProgress.querySelector<HTMLElement>(".cover-progress-text")!
+  const coverProgressBar = coverProgress.querySelector<HTMLElement>(".cover-progress-bar")!
   const list = dialog.querySelector<HTMLElement>("#project-list")!
   const error = dialog.querySelector<HTMLElement>("#project-error")!
 
@@ -63,6 +86,8 @@ export function bindProjectPicker(
   let currentDir = ""
   let generatorsOnly = false
   let request: AbortController
+  let fillAbort: AbortController | undefined
+  let fillState: { done: number; total: number; label: string } | undefined
 
   function message(text = "") {
     error.textContent = text
@@ -83,6 +108,131 @@ export function bindProjectPicker(
     input.value = ""
     render()
   }
+
+  function renderCoverButton() {
+    if (!catalog) {
+      fillCoversBtn.hidden = true
+      coverProgress.hidden = true
+      return
+    }
+    const missing = catalog.items.filter((i) => !i.preview).length
+    if (fillAbort) {
+      fillCoversBtn.hidden = false
+      fillCoversBtn.disabled = false
+      fillCoversBtn.dataset.filling = "1"
+      const stats = fillState && fillState.total > 0 ? ` ${fillState.done}/${fillState.total}` : ""
+      fillCoversBtn.innerHTML = `${icon(symbols.x, 14)} 停止补全${stats}`
+      fillCoversBtn.title = "停止自动生成缺失封面"
+      if (fillState) {
+        coverProgress.hidden = false
+        coverProgressText.textContent = fillState.label
+        const pct = fillState.total > 0 ? Math.min(100, Math.round((fillState.done / fillState.total) * 100)) : 0
+        coverProgressBar.style.width = pct + "%"
+      }
+      return
+    }
+    delete fillCoversBtn.dataset.filling
+    coverProgress.hidden = true
+    fillCoversBtn.hidden = false
+    if (missing > 0) {
+      fillCoversBtn.disabled = input.readOnly
+      fillCoversBtn.innerHTML = `${icon(symbols.camera, 14)} 补全缺失封面 <span>${missing}</span>`
+      fillCoversBtn.title = "自动渲染并保存所有尚未生成封面的建筑"
+    } else {
+      fillCoversBtn.disabled = true
+      fillCoversBtn.innerHTML = `${icon(symbols.check, 14)} 封面已齐全`
+      fillCoversBtn.title = "所有已扫描建筑均已有封面"
+    }
+  }
+
+  async function runFillCovers() {
+    if (!catalog) return
+    if (fillAbort) {
+      fillAbort.abort()
+      return
+    }
+    message()
+    const controller = new AbortController()
+    fillAbort = controller
+    fillState = { done: 0, total: 0, label: "正在扫描缺少封面的建筑…" }
+    renderCoverButton()
+    let summary = ""
+    try {
+      const response = await fetch("covers/fill", {
+        method: "POST",
+        signal: controller.signal,
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      })
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}))
+        throw new Error(data.error ?? "无法补全封面")
+      }
+      if (!response.body) throw new Error("浏览器不支持流式进度读取")
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ""
+      const handleLine = (line: string) => {
+        if (!line.trim()) return
+        const ev = JSON.parse(line) as CoverFillEvent
+        if (ev.type === "start") {
+          fillState = {
+            done: 0,
+            total: ev.total ?? 0,
+            label: ev.total ? `准备渲染 ${ev.total} 个缺失封面…` : "所有建筑都已有封面",
+          }
+          renderCoverButton()
+        } else if (ev.type === "progress") {
+          fillState = {
+            done: ev.done ?? 0,
+            total: ev.total ?? 0,
+            label: `正在生成封面 (${(ev.done ?? 0) + 1}/${ev.total ?? 0}) · ${ev.title ?? ev.path ?? ""}`,
+          }
+          renderCoverButton()
+        } else if (ev.type === "item") {
+          if (ev.preview && catalog) {
+            const target = catalog.items.find((i) => i.entry === ev.entry || i.path === ev.path)
+            if (target) target.preview = ev.preview + "?t=" + Date.now()
+          }
+          fillState = {
+            done: ev.done ?? 0,
+            total: ev.total ?? 0,
+            label: ev.error
+              ? `跳过 ${ev.title ?? ev.path}：${ev.error}`
+              : `已完成 (${ev.done ?? 0}/${ev.total ?? 0}) · ${ev.title ?? ev.path ?? ""}`,
+          }
+          render()
+        } else if (ev.type === "done") {
+          if (ev.failed) summary = `已补全 ${ev.rendered ?? 0} 个封面，${ev.failed} 个渲染失败`
+        } else if (ev.type === "error") {
+          throw new Error(ev.error ?? "补全封面失败")
+        }
+      }
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        let nl = buffer.indexOf("\n")
+        while (nl >= 0) {
+          handleLine(buffer.slice(0, nl))
+          buffer = buffer.slice(nl + 1)
+          nl = buffer.indexOf("\n")
+        }
+      }
+      if (buffer.trim()) handleLine(buffer)
+    } catch (e) {
+      if (!controller.signal.aborted) message(e instanceof Error ? e.message : String(e))
+    } finally {
+      if (fillAbort === controller) {
+        fillAbort = undefined
+        fillState = undefined
+      }
+      if (summary) message(summary)
+      render()
+    }
+  }
+
+  fillCoversBtn.onclick = () => void runFillCovers()
 
   function folderCard(folder: TreeFolder) {
     // If the folder is also an openable scene (e.g. atlas/islands), show it as a scene card with drill-down action.
@@ -266,6 +416,8 @@ export function bindProjectPicker(
     const query = input.value.trim()
     submit.disabled = input.readOnly || !query
     if (!catalog) return
+    const scrollTop = list.scrollTop
+    renderCoverButton()
     renderTopBar()
     breadcrumbs.replaceChildren()
     list.replaceChildren()
@@ -300,7 +452,7 @@ export function bindProjectPicker(
         for (const item of matched) section.append(assetCard(item, undefined, undefined, true))
         list.append(section)
       }
-      list.scrollTop = 0
+      list.scrollTop = fillAbort ? scrollTop : 0
       return
     }
 
@@ -369,7 +521,7 @@ export function bindProjectPicker(
         list.append(itemSec)
       }
     }
-    list.scrollTop = 0
+    list.scrollTop = fillAbort ? scrollTop : 0
   }
 
   async function load(signal: AbortSignal) {
@@ -393,11 +545,13 @@ export function bindProjectPicker(
     close.disabled = loading && inserting
     submit.disabled = loading || !input.value.trim()
     submit.textContent = loading ? (inserting ? "放置中…" : "打开中…") : "打开"
+    renderCoverButton()
   }
 
   async function run(path: string, inserting: boolean) {
     if (!path || input.readOnly) return
     const { signal } = request
+    fillAbort?.abort()
     message()
     busy(true, inserting)
     try {
@@ -463,11 +617,15 @@ export function bindProjectPicker(
     if (close.disabled) e.preventDefault()
   }
   dialog.onclose = () => {
-    if (!dialog.open) request.abort()
+    if (!dialog.open) {
+      request.abort()
+      fillAbort?.abort()
+    }
   }
   return (entry = "", library = false) => {
     if (dialog.open) return
     request?.abort()
+    fillAbort?.abort()
     request = new AbortController()
     root = library ? "library" : "project"
     currentDir = ""
@@ -479,6 +637,8 @@ export function bindProjectPicker(
     filters.replaceChildren()
     breadcrumbs.replaceChildren()
     breadcrumbs.hidden = true
+    coverProgress.hidden = true
+    fillCoversBtn.hidden = true
     list.textContent = "正在读取建筑列表…"
     dialog.showModal()
     input.select()
