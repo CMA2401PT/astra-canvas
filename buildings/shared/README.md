@@ -19,6 +19,17 @@
 | [朱廊厅堂](jade-hall/scene.ts) | `@/shared/jade-hall` | `bays` 开间、`rows` 进深、`floors` 层数、`gate` 门洞、`open` 通廊 |
 | [三券廊桥](jade-bridge/scene.ts) | `@/shared/jade-bridge` | `bays` 取 5、7、9，`bridgePlan` 算出桥头和河宽 |
 | [云冠花树](cloud-tree/scene.ts) | `@/shared/cloud-tree` | `height`、`width`、`blossom`，换 seed 改枝形 |
+| [锦阙楼群](jin-ensemble/scene.ts) | `@/shared/jin-ensemble` | [三种关系](../../docs/jinzhou.md)，`form` 折殿、错轴双塔、三券城门，`gap` 调间距 |
+| [重檐宫楼](jin-palace/scene.ts) | `@/shared/jin-palace` | `bays` 开间、`floors` 层数、`style` 屋顶、`links` 二层通桥 |
+| [八角塔](jin-pagoda/scene.ts) | `@/shared/jin-pagoda` | `floors` 五或七层，`tone` 瓦色 |
+| [廊墙](jin-walk/scene.ts) | `@/shared/jin-walk` | `kind` 月洞墙、游廊、城墙、廊桥，`length` 奇数，`gate` 侧门 |
+| [合院与前店后宅](jin-court/scene.ts) | `@/shared/jin-court` | `width`、`depth` 定地块，`market=1` 临街开铺，`peak` 控制后堂层数 |
+| [民居与茶楼](jin-house/scene.ts) | `@/shared/jin-house` | `kind` 业态，`form` 单座、偏厦、抱厦、双翼，`floors` 一至三层 |
+| [连檐瓦顶](joined-roof/scene.ts) | `@/shared/joined-roof` | [组合矩形](../../docs/atelier.md)或选 `form` 丁字、曲尺、十字、三合、回字，`reach` 伸出长度 |
+| [连檐水阁](jin-veranda/scene.ts) | `@/shared/jin-veranda` | 与瓦顶同参数，自带柱廊、灯和格扇，`upper=1` 加阁楼和木梯 |
+| [霞阶](kasumi-stair/scene.ts) | `@/shared/kasumi-stair` | 《樱花之灵寺》半砖长阶，`rise` 高差，`width` 含幡总宽，`spacing` 幡距 |
+| [悬晶鹰喙门](lume-gate/scene.ts) | `@/shared/lume-gate` | 《光与影的城堡》双钩拱，`span` 净跨，`height` 门高，`shadow` 深色，`pendant` 吊坠 |
+| [折坡红谷仓](mesa-barn/scene.ts) | `@/shared/mesa-barn` | 《Western》`span` 正面跨度，`bays` 纵向开间，`vents` 气楼数量，`silo` 筒仓箍层数 |
 
 从[新天堂实测](../../docs/transfer.md)得到的四种构件都可以独立生成。查找十件原貌素材可用 `node src/cli/main.ts list "@/shared/paradise" --search 新天堂`。
 

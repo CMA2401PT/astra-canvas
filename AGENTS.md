@@ -43,6 +43,10 @@
 
 参考已有地图做新设计时，先看同类建筑的立面与剖面，记录柱距、墙的退距、出檐和材料。优先检索可改形的共享构件，试做两种尺度验证规则。见[新天堂实验](docs/transfer.md)和[两岸书院](buildings/jade-river/scene.ts)。保留原貌可直接用 `import 分件.schem --out "@/shared/目录名"`，整图回拼交给 astra-analysis。
 
+中式楼群可以从[云津阙](docs/jinzhou.md)开始。用 `@/shared/jin-ensemble` 的 `form=0/1/2` 选折殿、错轴双塔或三券城门，`ensemblePlan` 给出楼位和占地范围。坊市用 `@/shared/jin-court` 的 `market=1`，单栋用 `@/shared/jin-house`。先给种子，需要时再约束尺寸。
+
+需要同檐高的折屋顶，先画含出檐的矩形，用 [cover](docs/atelier.md) 一次合坡。现成五式用 `@/shared/joined-roof`，带柱廊用 `@/shared/jin-veranda`。在[听云阁](buildings/tingyun/scene.ts)里可看如何让台基接上迎风幡阶。新建筑入库时保留选样出处和量过的尺寸，用两种规格检查特征和接缝。
+
 批量造楼先看[潮生埠](docs/city.md)。`@/shared/city-block` 加种子可直接生成连街楼群。需要选型时，用 `cityPlan` 预筛楼板，再在 `@/shared/city-house` 上试立面、内饰和店招。
 
 画路用 `road` 中心线接 `junction` 的吸附点。把平原、山体、河湖写进同一个 `terrain`，自动挖出河床和湖底。见[道路和地形](docs/landscape.md)与[松湾立交](buildings/crossing/scene.ts)。

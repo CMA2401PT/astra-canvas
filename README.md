@@ -70,6 +70,8 @@ npm ci
 | 作品 | 重点参考 |
 | --- | --- |
 | [潮生埠](buildings/tideway/scene.ts) | [从种子生成楼群](docs/city.md)，按凸体切楼层，布置店招、室内和楼间连廊 |
+| [云津阙](buildings/jinzhou/scene.ts) | [从新天堂的屋面关系生成中式楼群](docs/jinzhou.md)，折殿、双层廊桥、三券城门与前店后宅 |
+| [听云阁](buildings/tingyun/scene.ts) | [手定平面与建筑细部](docs/atelier.md)，合坡瓦顶、幡阶、鹰喙门和折坡谷仓的复用方法 |
 | [河畔新区](buildings/plan/scene.ts) | [框选地块](docs/workspace.md#先画一块地)并从菜单放置共享建筑 |
 | [松湾立交](buildings/crossing/README.md) | [画道路和地形](docs/landscape.md)，从路口拉出匝道，在山地开挖河湖 |
 | [山麓花园](buildings/garden/README.md) | 树根随地形起伏，控制树冠与花色 |

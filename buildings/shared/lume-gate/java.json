@@ -1,0 +1,15 @@
+{
+  "stone": "minecraft:andesite",
+  "pale": "minecraft:stone",
+  "clay": "minecraft:red_terracotta",
+  "basalt": "minecraft:polished_deepslate",
+  "slate": "minecraft:deepslate_bricks",
+  "crack": "minecraft:cracked_deepslate_bricks",
+  "ash": "minecraft:blackstone",
+  "glow": "minecraft:shroomlight",
+  "blue": "minecraft:light_blue_stained_glass",
+  "frost": "minecraft:white_stained_glass",
+  "ice": "minecraft:light_blue_stained_glass_pane",
+  "iron": "minecraft:iron_bars",
+  "chain": "minecraft:iron_chain[axis=y]"
+}

@@ -1,0 +1,9 @@
+{
+ "marble":"minecraft:smooth_stone","silver":"minecraft:polished_andesite",
+ "slate":"minecraft:stone_bricks","limestone":"minecraft:polished_diorite",
+ "graphite":"minecraft:polished_deepslate","granite":"minecraft:polished_granite",
+ "rock":"minecraft:andesite","clay":"minecraft:red_terracotta","wood":"minecraft:spruce_planks",
+ "oak":"minecraft:oak_planks","ebony":"minecraft:dark_oak_planks","brass":"minecraft:cut_sandstone",
+ "gold":"minecraft:gold_block","light":"minecraft:ochre_froglight","lattice":"minecraft:dark_oak_fence",
+ "rail":"minecraft:acacia_fence","cedar":"minecraft:acacia_planks","patina":"minecraft:prismarine_bricks"
+}

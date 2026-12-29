@@ -1,0 +1,23 @@
+{
+  "red": "minecraft:red_wool",
+  "teal": "minecraft:cyan_wool",
+  "cream": "minecraft:white_wool",
+  "stone": "minecraft:stone_bricks",
+  "rubble": "minecraft:cobblestone",
+  "carved": "minecraft:chiseled_stone_bricks",
+  "stoneCap": "minecraft:stone_brick_slab",
+  "post": "minecraft:oak_log",
+  "beam": "minecraft:oak_wood",
+  "plank": "minecraft:spruce_planks",
+  "cap": "minecraft:spruce_slab",
+  "oak": "minecraft:oak_planks",
+  "oakCap": "minecraft:oak_slab",
+  "rail": "minecraft:oak_fence",
+  "bars": "minecraft:iron_bars",
+  "hinge": "minecraft:iron_block",
+  "chain": "minecraft:iron_chain",
+  "lamp": "minecraft:lantern[hanging=true]",
+  "light": "minecraft:ochre_froglight",
+  "barrel": "minecraft:barrel[facing=up]",
+  "hay": "minecraft:hay_block"
+}
