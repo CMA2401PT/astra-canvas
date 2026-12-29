@@ -1,5 +1,5 @@
 import { defineBuilding, type Palette, type Part, type Point } from "astra-canvas"
-import { hash, sat, dist } from "../../survey.ts"
+import { hash, sat, dist } from "../../math.ts"
 const palette: Palette = {
   trunk: { name: "苔木", color: "#614042", pattern: "plank" },
   limb: { name: "分枝", color: "#88624b", pattern: "grain" },

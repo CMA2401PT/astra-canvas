@@ -1,5 +1,5 @@
 import { defineBuilding, type Fills, type Node } from "astra-canvas"
-import { box } from "../plan.ts"
+import { box } from "../shapes.ts"
 import sapling from "../sapling/scene.ts"
 import rotunda from "../rotunda/scene.ts"
 const fills: Fills = {

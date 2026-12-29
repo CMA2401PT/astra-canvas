@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["中式","牌楼","牌坊","入口","山门","三门"],
+  "use": "朝 ±Z 通行，路面 Y=0。span 控制中柱轴距，取偶数 14 到 34，side 取 9 到 19，height 为中门额枋标高 16 到 35。tone=1 换青釉。paifangPlan 返回柱位 a、b。",
+  "source": "回程桥 令人叹为观止的分层创作",
+  "sample": {"size":[59,43,13],"controls":["span","side","height","tone"]}
+}

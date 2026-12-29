@@ -1,0 +1,6 @@
+{
+  "category": "构件",
+  "tags": ["中式","新天堂","跨河","飞桥","廊桥","走廊","城墙","月洞门"],
+  "use": "kind 月洞墙、游廊、城墙、廊桥，length 奇数，gate 侧门",
+  "sample": {"size":[41,14,7],"controls":["length","kind","gate"]}
+}

@@ -1,14 +1,14 @@
+import { wheelPlan } from "@/shared/ferris.ts"
 import { defineBuilding, type Node } from "astra-canvas"
-import { arc, box, colors, TAU, limit } from "@/shared/harbor-style.ts"
+import { arc, box, colors, TAU } from "@/shared/harbor-style.ts"
 
 export default defineBuilding({
   name: "星盘摩天轮",
   seed: 21,
+  normalize: wheelPlan,
   params: { radius: 18, cabins: 12 },
   palette: colors("bayIvory", "bayCoral", "bayTurq", "bayAmber", "bayLight", "bayBlue", "bayLead", "bayMint"),
-  build({ params: p, random }) {
-    const r = limit(p.radius, 12, 36),
-      n = limit(p.cabins, 6, Math.floor(0.92 * r))
+  build({ params: { radius: r, cabins: n }, random }) {
     const h = r + 5
     const parts: Node[] = [
       box("plinth", [0, 1, 0], [r * 1.6, 2, 15], "bayIvory"),

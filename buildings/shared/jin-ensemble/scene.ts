@@ -9,15 +9,25 @@ import profiles from "./profiles.ts"
 const defaults = { form: 0, gap: 0, mirror: 0, peak: 0, bays: 7, tone: 0 }
 const clamp = (n: number, a: number, b: number) => Math.min(b, Math.max(a, Math.round(n)))
 
+function ensembleParams(options: Partial<typeof defaults>) {
+  const p = { ...defaults, ...options }
+  return {
+    form: clamp(p.form, 0, 2),
+    mirror: +!!p.mirror,
+    gap: clamp(p.gap, 0, 36),
+    peak: p.peak ? clamp(p.peak, 3, 4) : 0,
+    tone: clamp(p.tone, 0, 2),
+    bays: 5 + 2 * clamp((p.bays - 5) / 2, 0, 3),
+  }
+}
+
 // 只拿高处瓦面的中心和层序。尺寸、柱网和门洞由本次生成的楼重新决定。
 // 第一式以折角为原点，第二式以两塔间的转折台为原点。
 export function ensemblePlan(seed: number, options: Partial<typeof defaults> = {}) {
-  const p = { ...defaults, ...options },
-    form = clamp(p.form, 0, 2)
-  const gap = clamp(p.gap, 0, 36),
-    turn = p.mirror ? -1 : 1
-  const peak = clamp(p.peak || (form === 0 ? 3 : 4), 3, 4),
-    bays = 5 + 2 * clamp((p.bays - 5) / 2, 0, 3)
+  const p = ensembleParams(options)
+  const { form, gap, bays } = p
+  const turn = p.mirror ? -1 : 1
+  const peak = p.peak || (form === 0 ? 3 : 4)
   const halls: {
     id: string
     x: number
@@ -59,6 +69,11 @@ export default defineBuilding({
   name: "锦阙 · 连殿与双塔",
   seed: 23,
   params: defaults,
+  normalize(params): Record<string, number> {
+    const { form, gap, bays, peak, mirror, tone } = ensembleParams(params)
+    // 城门不用楼间距，折殿和双塔也不按城门柱距排布。
+    return form === 2 ? { form, bays } : { form, gap, peak, mirror, tone }
+  },
   fills: {
     court: {
       name: "海棠花心铺地",

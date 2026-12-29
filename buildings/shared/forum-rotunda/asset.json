@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["古罗马","古典","圆顶","圆厅","天窗"],
+  "use": "地板 Y=0，+Z 留七格宽九格高的门。radius 为 11 到 31，height 控制墙高 12 到 30。tone=1 白石铜顶，glass=1 封天窗。内半径 radius−4 留空，rotundaPlan 的 oculus 是玻璃所在高度。",
+  "source": "The Roman City by Kaizen87",
+  "sample": {"size":[33,25,33],"controls":["radius","height","tone","glass"]}
+}

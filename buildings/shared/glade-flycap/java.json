@@ -1,0 +1,17 @@
+{
+  "scarlet": "minecraft:red_terracotta",
+  "red": "minecraft:red_mushroom_block",
+  "purple": "minecraft:purple_terracotta",
+  "plum": "minecraft:purple_wool",
+  "jade": "minecraft:cyan_concrete",
+  "turquoise": "minecraft:warped_wart_block",
+  "spot": "minecraft:white_concrete",
+  "rim": "minecraft:white_terracotta",
+  "gill": "minecraft:birch_planks",
+  "spore": "minecraft:ochre_froglight",
+  "core": "minecraft:mushroom_stem",
+  "birch": "minecraft:birch_wood",
+  "foot": "minecraft:stripped_birch_wood",
+  "chain": "minecraft:copper_chain",
+  "bell": "minecraft:lantern[hanging=true]"
+}

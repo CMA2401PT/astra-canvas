@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["日式","楼梯","高差","斜坡","灯笼","幡旗"],
+  "use": "下平台中央地砖为原点，沿 −Z 上行，上平台中央在 (0,rise,−2×rise)。rise 5–64，width 为含幡奇数总宽 15–49，spacing 8–18，tone 0 朱、1 青。",
+  "source": "樱花之灵寺",
+  "sample": {"size":[35,56,83],"controls":["rise","width","spacing","tone"]}
+}

@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["天文台","望远镜","观测","仪器"],
+  "use": "台座中心 Y=0，朝 +Z 仰起。length 取 17–59，angle 取 12–72 度，radius 为 3 到镜长的四分之一。tone=1 换木筒银边。scopePlan 的 north、south 是前后预留边界，pivot 是转轴高度。",
+  "source": "行星宝库",
+  "sample": {"size":[21,38,34],"controls":["length","angle","radius","tone"]}
+}

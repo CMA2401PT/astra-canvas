@@ -1,0 +1,6 @@
+{
+  "category": "组合",
+  "tags": ["中式","新天堂","城门","双塔","宫殿","连体","楼群"],
+  "use": "form 为 0 折殿、1 错轴双塔、2 三券城门。连殿和双塔用 gap 调间距，城门用 bays 选开间。",
+  "sample": {"size":[115,83,148],"controls":["form","gap","mirror","peak","bays","tone"]}
+}

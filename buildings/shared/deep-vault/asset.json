@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["奇幻","入口","兽首","兽面","拱门","山洞","隧道","闸门"],
+  "use": "地面 Y=0，兽面朝 +Z，通道沿 Z。width 为拱洞名义宽度 11–31 的奇数，实际净宽受獠牙影响。depth 为主体深度 15–53，horns 控制每侧 1–4 道触须。gate=1 落栅，tone=1 换砂岩。gate=0 时 vaultPlan 返回中央保守净高 clear。",
+  "source": "WardenNP68",
+  "sample": {"size":[83,59,40],"controls":["width","depth","horns","gate","tone"]}
+}

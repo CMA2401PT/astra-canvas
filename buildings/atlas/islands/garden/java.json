@@ -1,4 +1,10 @@
 {
   "soil": "minecraft:grass_block",
-  "sand": "minecraft:smooth_sandstone"
+  "sand": "minecraft:smooth_sandstone",
+  "reef": "minecraft:stone",
+  "aqua": "minecraft:light_blue_concrete",
+  "glaze": "minecraft:cyan_stained_glass",
+  "cedar": "minecraft:acacia_planks",
+  "pile": "minecraft:dark_oak_log",
+  "rim": "minecraft:birch_planks"
 }

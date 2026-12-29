@@ -286,6 +286,7 @@ export function importOBJ(text: string, options: ObjOptions = {}): Building {
     palette,
     fills,
     params: { scale: positive(options.scale ?? 1, "OBJ 缩放") },
+    normalize: ({ scale }) => ({ scale: positive(scale, "OBJ 缩放") }),
     build({ params }) {
       const scale = positive(params.scale, "OBJ 缩放")
       const multiplier = transform?.scale ?? 1

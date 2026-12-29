@@ -1,5 +1,5 @@
 import { defineBuilding, type Fills, type Node } from "astra-canvas"
-import { tau, disc, box } from "../plan.ts"
+import { tau, disc, box } from "../shapes.ts"
 
 const fills: Fills = {
   dome: {

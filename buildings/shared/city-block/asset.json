@@ -1,0 +1,6 @@
+{
+  "category": "组合",
+  "tags": ["现代","城市","高层","街区","连体","楼群","商业"],
+  "use": "count 栋数、peak 主楼层数、rhythm 天际线、joined 连接楼层",
+  "sample": {"size":[197,102,40],"controls":["count","peak","rhythm","depth","theme","joined","signs","interiors","stage"]}
+}

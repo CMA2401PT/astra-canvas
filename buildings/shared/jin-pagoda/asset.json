@@ -1,0 +1,6 @@
+{
+  "category": "建筑",
+  "tags": ["中式","新天堂","楼阁","佛塔","宝塔","八角塔"],
+  "use": "floors 五或七层，tone 瓦色",
+  "sample": {"size":[33,86,33],"controls":["floors","tone"]}
+}

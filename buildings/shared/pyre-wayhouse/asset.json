@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["中式","廊桥","桥亭","瓦顶","通廊"],
+  "use": "原点在桥面中央格，通道沿 Z，bays 为 1–5 间，span 为 8–20 偶数柱距，height 控制梁高 12–32，tone=1 换碧瓦，lanterns=0 收灯。桥面长 16×bays+5，檐口另有出挑。",
+  "source": "熔岩骨龙—熔火之镜",
+  "sample": {"size":[27,42,51],"controls":["bays","span","height","tone","lanterns"]}
+}

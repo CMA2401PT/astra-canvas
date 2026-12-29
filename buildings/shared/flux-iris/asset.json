@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["科幻","赛博朋克","舷窗","灯窗","涡轮"],
+  "use": "锚点在背板中央格，向 +Z 伸出。diameter 取奇数 13–49，depth 6–19，blades 0–12，tone 0 黄、1 蓝、2 红。irisPlan 返回实际尺寸。",
+  "source": "赛博朋克城",
+  "sample": {"size":[19,19,8],"controls":["diameter","depth","blades","tone"]}
+}

@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["奇幻","天使","翅膀","神殿","雕塑","雕像","石像"],
+  "use": "固定比例的人物配可调羽翼和台座。正面朝 +Z，底座中心落地。pose 取 0 捧盏、1 垂绶、2 守望、3 执剑。人物固定尺度，reach 取 54–115，fold 选翼形，sweep 控制前掠，tone 换翼色和基座。rise 取 0–28。执剑时可改 length 或用 blades=0 去剑。",
+  "source": "AngelSTv18-160",
+  "sample": {"size":[197,180,93],"controls":["pose","reach","fold","sweep","tone","rise","blades","length"]}
+}

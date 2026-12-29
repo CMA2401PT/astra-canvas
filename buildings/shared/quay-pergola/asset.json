@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["海港","水上","棚架","格棚","水台","码头"],
+  "use": "bays 取 1–4 间，台宽为 10×bays+3，height 为 6–11 格净架高，tone 取 0–2，shade=0 收起伞台。与吊脚楼共用 stilts 桩高，向 +Z 平移 housePlan().front+5 格即齐平接通。",
+  "source": "The Haven Island by Kaizen87",
+  "sample": {"size":[13,13,17],"controls":["bays","stilts","height","shade","tone"]}
+}

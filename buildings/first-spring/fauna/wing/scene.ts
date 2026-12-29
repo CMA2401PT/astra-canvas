@@ -5,6 +5,12 @@ export default defineBuilding({
   name: "越冬鹤",
   namespace: "spring-crane",
   params: { stroke: 0.6, span: 17, bank: 0, small: 0 },
+  normalize: ({ span, small, bank, stroke }) => ({
+    span: 2 * Math.max(3, Math.floor(span / 2)) + 1,
+    small: Number(small > 0.5),
+    bank,
+    stroke,
+  }),
   palette: {
     wing: { name: "覆羽", color: "#fffcf2", texture: 0.09 },
     silver: { name: "次级飞羽", color: "#d5e4ef", texture: 0.18 },
@@ -14,7 +20,7 @@ export default defineBuilding({
   },
   build({ params }) {
     const c = new Detail(),
-      n = Math.max(3, Math.floor(params.span / 2)),
+      n = (params.span - 1) / 2,
       small = params.small > 0.5
     c.box("breast", "wing", [0.5, 0.5, 0.5], [1.46, 1, small ? 3 : 5])
     if (!small) {

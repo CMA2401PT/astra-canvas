@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["欧式","城市","旅馆","酒店","客房","钟楼"],
+  "use": "首层入口向 +Z，地面 Y=0。bays 取奇数 5 到 11，depth 取 17、27、37，含檐总深多 8 格，floors 控制客房层数 2 到 8，tone=1 换白墙铜顶。hotelPlan 返回尺寸，−Z 一侧有木梯。",
+  "source": "连结城镇",
+  "sample": {"size":[43,69,25],"controls":["bays","depth","floors","tone"]}
+}

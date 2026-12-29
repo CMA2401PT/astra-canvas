@@ -1,7 +1,7 @@
 import { defineBuilding, type Node } from "astra-canvas"
 import { curve, type XZ } from "../../roads.ts"
 import { Region } from "../../terrain/coast.ts"
-import { box } from "../../plan.ts"
+import { box } from "../../shapes.ts"
 import { shoreline, groves, paths } from "../site.ts"
 import beacon from "../beacon/scene.ts"
 

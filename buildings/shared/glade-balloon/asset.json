@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["气球","节庆","礼物","礼盒"],
+  "use": "礼盒落在原点。radius 取 4–12，tether 为 6–29 格系绳，drift 控制沿 X 的偏移，bunch=1 系三只，tone 选 0 红、1 金、2 蓝、3 紫。balloonPlan 返回占地左右界 west、east。",
+  "source": "万圣风格pvp",
+  "sample": {"size":[18,35,15],"controls":["radius","tether","drift","bunch","tone"]}
+}

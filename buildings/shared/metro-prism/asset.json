@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["科幻","灯具","灯台","祭坛","底座"],
+  "use": "原点是底层中心格，diameter 取奇数 9–29，stem 0–12，tone 0 紫、1 青、2 橙。prismPlan 给出总高与每边灯数。",
+  "source": "2B2T 太空女武神 3",
+  "sample": {"size":[9,7,9],"controls":["diameter","stem","tone"]}
+}

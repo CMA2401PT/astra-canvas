@@ -1,0 +1,6 @@
+{
+  "category": "组合",
+  "tags": ["中式","新天堂","市井","合院","四合院","商铺","前店后宅"],
+  "use": "width、depth 定地块，market=1 临街开铺，peak 控制后堂层数",
+  "sample": {"size":[95,38,77],"controls":["width","depth","market","spring","peak"]}
+}

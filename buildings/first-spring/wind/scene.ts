@@ -1,6 +1,6 @@
 import { defineBuilding, type Part } from "astra-canvas"
 import { assembly, Detail, range } from "../works.ts"
-import { dist, mix, sat } from "../survey.ts"
+import { dist, mix, sat } from "../math.ts"
 
 export default defineBuilding({
   name: "候风 · 霜岭风机",

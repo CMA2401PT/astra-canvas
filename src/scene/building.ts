@@ -30,6 +30,8 @@ export interface Building {
   namespace?: string
   seed?: number
   params?: Parameters
+  /** Resolve controls before building, measuring or displaying them. Return only the keys checked. */
+  normalize?(params: Readonly<Parameters>, seed: number): Parameters
   palette?: Palette
   fills?: Fills
   selection?: string

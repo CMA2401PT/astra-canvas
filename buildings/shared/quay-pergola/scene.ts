@@ -86,6 +86,10 @@ export default defineBuilding({
   name: "帆港 · 晴棚水台",
   environment: "ink",
   params: defaults,
+  normalize(params) {
+    const { bays, stilts, canopy, front, tone } = pergolaPlan(params)
+    return { bays, stilts, height: canopy, shade: Number(front > 4), tone }
+  },
   cameras: [
     {
       id: "pier",

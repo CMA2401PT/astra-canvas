@@ -458,7 +458,7 @@ export default defineBuilding({
       const spacing = Math.floor(130 / trade)
       for (let i = 0; i < trade; i++) {
         const id = "quay-" + s + "-" + i
-        const w = spacing - 5 + 2 * (seedFor(id + "/w") % 3)
+        const w = 2 * Math.floor(spacing / 2) - 5 + 2 * (seedFor(id + "/w") % 3)
         const z = 163 + Math.round(random(id + "/z") * 5)
         nodes.push(
           place(id, house, {

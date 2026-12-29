@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["海港","水上","临水","吊脚楼","木屋","住宅"],
+  "use": "width、depth 取 11、15、19、23，floors 取 2–4，stilts 为 1–12 格桩高，tone 选 0 木褐、1 青瓦、2 赤瓦。门朝 +Z，廊口在 (0, stilts, housePlan().front)。",
+  "source": "盗贼贸易岛",
+  "sample": {"size":[15,37,16],"controls":["width","depth","floors","stilts","tone"]}
+}

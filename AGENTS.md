@@ -1,9 +1,13 @@
 # 在 AstraCanvas 中协作创作
 
-先用只读的 `list --search` 查找作品或部件，再用 `files` 查看依赖、默认参数与实例数。加载作品会执行 TypeScript，请只打开可信代码。作品放在 `buildings/<作品>/`，私有子建筑留在作品目录内，复用前先查[共享建筑](buildings/shared/README.md)。
+做新作品时，先把构图拆成建筑群、单体、构件和陈设。用只读的 `find` 查可用素材，`find --all` 补查作品内案例。按实际尺寸、锚点和参数用 `fit` 比较少数可信候选。看 `unmet` 和 `check` 决定哪些能直接放置，哪些要改，再为缺的部分写新设计。没有搜到整件时换用部件名。见[选材方法与示例](docs/assets.md)。
+
+`find` 与 `list` 不运行作品。`fit`、`files`、打开和放置会执行 TypeScript，请只使用可信源码。通用部件可放在[共享建筑](buildings/shared/README.md)，作品内成熟素材可以用同目录的 `asset.json` 标记共享，保留原路径。
 
 ```sh
-./astra-canvas list --search "摩天轮"
+./astra-canvas find "游乐园 座舱"
+./astra-canvas fit "@/atlas/islands/wheel" "@/harbor/island/wheel" --size 46,50,12 --param radius=20 --param cabins=20
+./astra-canvas find "林线" --all
 ./astra-canvas list "@/shared"
 ./astra-canvas files "@/shared/helix-tower"
 ```
@@ -48,6 +52,8 @@
 需要同檐高的折屋顶，先画含出檐的矩形，用 [cover](docs/atelier.md) 一次合坡。现成五式用 `@/shared/joined-roof`，带柱廊用 `@/shared/jin-veranda`。在[听云阁](buildings/tingyun/scene.ts)里可看如何让台基接上迎风幡阶。新建筑入库时保留选样出处和量过的尺寸，用两种规格检查特征和接缝。
 
 查找带接口的成套构件可看[拾构图录](docs/folio.md)。例如吊脚楼和晴棚水台对齐 `stilts`，台心在廊沿向 +Z 五格处。引入其他地图的细节前，用对应的规划函数确认净空和锚点，按需要选用即可。
+
+[拾构卷二](docs/collection.md)按建筑、构件、陈设和主题地标列出 36 件素材的锚点、实测尺寸和参数。按原地图反查用[来源表](docs/collection-sources.md)。曲桥接岸看[灯市渡](buildings/lantern-quay/scene.ts)，换天使姿态和殿内灯饰看[暮星门](buildings/vesper/scene.ts)。
 
 批量造楼先看[潮生埠](docs/city.md)。`@/shared/city-block` 加种子可直接生成连街楼群。需要选型时，用 `cityPlan` 预筛楼板，再在 `@/shared/city-house` 上试立面、内饰和店招。
 

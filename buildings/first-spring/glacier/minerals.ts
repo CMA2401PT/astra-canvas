@@ -1,4 +1,4 @@
-import { dist, hash, noise, smooth } from "../survey.ts"
+import { dist, hash, noise, smooth } from "../math.ts"
 import { facets, halo, layers, shards, swatch, vein } from "./colors.ts"
 import { type Grotto, centre, fissure } from "./passage.ts"
 import { at, plane, width, count } from "./strata.ts"

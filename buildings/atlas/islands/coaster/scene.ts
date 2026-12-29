@@ -1,5 +1,5 @@
 import { defineBuilding, type Node, type Point } from "astra-canvas"
-import { box } from "../../plan.ts"
+import { box } from "../../shapes.ts"
 import mill from "../barrel/scene.ts"
 
 const towers = [

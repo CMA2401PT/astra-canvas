@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["雪山","瞭望塔","观景台","哨塔"],
+  "use": "锚点在四桩之间的地面，入口朝 +Z。stages 1–6，span 取奇数 7–13，snow 0 铜顶、1 雪顶。lookoutPlan 给出平台高 deck 和梯轴。",
+  "source": "阿巴拉契亚战役",
+  "sample": {"size":[13,46,13],"controls":["span","stages","snow"]}
+}

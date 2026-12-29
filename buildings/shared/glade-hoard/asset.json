@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["奇幻","宝箱","宝库","宝剑","藏宝"],
+  "use": "地板 Y=0，锁眼朝 +Z。width、depth 为箱体宽深，奇数 13–29 与 9–19。body 取 7–15，blade 取 4–19，tone=1 黑金红宝石，open=0 封闭宝箱。hoardPlan 给出廊前 front 与屋脊 crest。",
+  "source": "剑与宝箱",
+  "sample": {"size":[17,25,12],"controls":["width","depth","body","blade","open","tone"]}
+}

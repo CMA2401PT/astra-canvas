@@ -7,6 +7,13 @@ export default defineBuilding({
   namespace: "spring-panel",
   palette: cells,
   params: { width: 23, depth: 15, tilt: 32, rise: 9, foot: 3 },
+  normalize: ({ width, depth, tilt, rise, foot }) => ({
+    width: Math.max(5, width),
+    depth: Math.max(3, depth),
+    tilt,
+    rise: Math.max(4, rise),
+    foot: Math.max(0, foot),
+  }),
   fills: {
     grid: {
       name: "低反射光伏栅格",
@@ -50,7 +57,14 @@ export default defineBuilding({
       p.box("rib" + a, "carbon", [a * w * 0.32, -1, 0], [1.2, 1, d - 0.5])
     }
     m.box("crossbar", "steel", [0, h - 1, 0], [w * 0.92, 1.5, 1.5])
-    p.list.push({ id: "cell", kind: "box", center: [0, 0, 0], size: [w, 1.68, d], fill: "grid", params: { w, d } })
+    p.list.push({
+      id: "cell",
+      kind: "box",
+      center: [0, 0, 0],
+      size: [w, 1.68, d],
+      fill: "grid",
+      params: { w, d },
+    })
     return [
       assembly("base", m.list),
       assembly("face", p.list, { translate: [0, h + 0.5, 0], rotate: [params.tilt, 0, 0] }),

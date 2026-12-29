@@ -1,5 +1,5 @@
 import { defineBuilding, type Node, type Fills } from "astra-canvas"
-import { box } from "../plan.ts"
+import { box } from "../shapes.ts"
 
 const fills: Fills = {
   deck: {
@@ -20,6 +20,7 @@ const fills: Fills = {
 export default defineBuilding({
   name: "南岬悬索桥",
   params: { span: 376 },
+  normalize: ({ span }) => ({ span: Math.max(120, span) }),
   palette: {
     rust: { name: "耐候桥钢", color: "#773c3b", pattern: "metal" },
     iron: { name: "铸铁", color: "#33343c", pattern: "metal" },
@@ -28,7 +29,7 @@ export default defineBuilding({
   },
   fills,
   build({ params: p }) {
-    const span = Math.max(120, Math.round(p.span)),
+    const span = p.span,
       height = Math.round(span * 0.091) + 8
     const piers = [span * 0.23, span * 0.77]
     const parts: Node[] = [box("span", [0, 5, span / 2], [10, 10, span], "deck", { span })]

@@ -1,4 +1,4 @@
-import { dist } from "../survey.ts"
+import { dist } from "../math.ts"
 
 // 保留小块近水平草坡，避免树干从鹿群中穿过。
 export const animals = [

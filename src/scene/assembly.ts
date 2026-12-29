@@ -23,6 +23,7 @@ export interface Occurrence {
   definition: Building
   params: Record<string, number>
   seed: number
+  checked?: Record<string, number>
 }
 export interface Expansion {
   project: Project
@@ -162,9 +163,18 @@ class Assembler {
         }
       }
     }
-    const params = (group.controls = parameters(def.params, group.controls, id))
     const seed = group.seed!
     if (!Number.isSafeInteger(seed)) throw Error(id + " 种子应为整数")
+    const requested = parameters(def.params, group.controls, id)
+    const checked = def.normalize?.(Object.freeze(requested), seed)
+    const params = checked ? parameters(requested, checked, id) : requested
+    if (checked) {
+      for (const key of Object.keys(checked)) {
+        if (params[key] !== requested[key])
+          this.warnings.push(`${id} · ${def.name} 的 ${key} 从 ${requested[key]} 调整为 ${params[key]}`)
+      }
+    }
+    group.controls = params
     if (
       this.stack.length >= MAX_DEPTH ||
       this.stack.some(
@@ -178,7 +188,7 @@ class Assembler {
         "建筑循环引用或超过 64 层 " + [...this.stack.map((b) => b.definition.name), def.name].join(" → "),
       )
 
-    const current = { definition: def, params, seed }
+    const current = { definition: def, params, seed, checked }
     this.instances.set(id, current)
     const resolve = this.assets.scope(def)
     const prefix = id === ROOT ? "" : id + "/"

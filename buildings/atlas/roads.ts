@@ -1,6 +1,6 @@
 // 坐标取自总平面，向东为 X 正向，向南为 Z 正向。宽度以格为单位。
 export type XZ = [number, number]
-export type Route = { width: number; points: XZ[] }
+export type Route = { width: number; points: XZ[]; controls?: XZ[] }
 export const street = (width: number, ...points: XZ[]): Route => ({ width, points })
 
 // 共用一份中心线，供选址、路面铺设、桥墩放样和两侧林木退让使用。
@@ -22,7 +22,7 @@ export function curve(width: number, ...controls: XZ[]): Route {
       points.push([f(0), f(1)])
     }
   }
-  return { width, points }
+  return { width, points, controls }
 }
 
 export const forestRoads: Route[] = [

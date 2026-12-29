@@ -1,6 +1,6 @@
 # 共享建筑
 
-可以跨作品使用的建筑直接放在这里，一座建筑一个目录。只为某件作品设计的部件跟着作品放。用 `./astra-canvas list "@/shared"` 查看当前目录，用 `files` 查实际参数与依赖。
+可以跨作品使用的建筑直接放在这里，一座建筑一个目录。作品中的优质素材也能在原位共享。用 `./astra-canvas find "中式 城门"` 查询两处，用 `list "@/shared"` 单列当前目录。详见[选材与试放](../../docs/assets.md)。
 
 | 想放什么 | 导入路径 | 常用参数 |
 | --- | --- | --- |
@@ -48,6 +48,68 @@
 从[新天堂实测](../../docs/transfer.md)得到的四种构件都可以独立生成。查找十件原貌素材可用 `node src/cli/main.ts list "@/shared/paradise" --search 新天堂`。
 
 [harbor-style.ts](harbor-style.ts) 提供几种楼型共用的色样和造型函数。它是普通的 TS 模块，不能独立打开。
+
+## 拾构图录 · 卷二
+
+[建筑 9 件](#建筑) · [构件 11 件](#构件) · [陈设 8 件](#陈设) · [主题地标 8 件](#主题地标)
+
+取样与复用见[卷二](../../docs/collection.md)。看[灯市渡](../lantern-quay/scene.ts)如何用曲桥接通高低两岸，或看[暮星门](../vesper/scene.ts)如何对齐天使像、吊炉和灯盘。
+
+### 建筑
+
+| 想放什么 | 导入路径 | 常用参数 |
+| --- | --- | --- |
+| [白鹭 · 双山墙旅馆](arc-mansard/scene.ts) | `@/shared/arc-mansard` | `bays` 正面开间，`depth` 进深，`floors` 客房层数 |
+| [泽畔 · 药草小屋](glade-cottage/scene.ts) | `@/shared/glade-cottage` | `width`、`depth` 墙体宽深，`stilts` 桩高，`pitch` 坡檐圈数 |
+| [鹿径 · 拼布营帐](glade-tent/scene.ts) | `@/shared/glade-tent` | `bays` 纵深间数，`rise` 脊高，`porch=1` 加门篷 |
+| [炉湾 · 双烟囱工坊](arc-foundry/scene.ts) | `@/shared/arc-foundry` | `bays` 开间，`height` 墙高，`steam=0` 熄烟 |
+| [红线 · 双翼候车厅](metro-depot/scene.ts) | `@/shared/metro-depot` | `bays` 两翼进深，`court` 前庭宽，`tower=1` 加钟楼 |
+| [霜杉 · 折撑瞭望台](metro-lookout/scene.ts) | `@/shared/metro-lookout` | `stages` 层数，`span` 跨度，`snow=1` 换雪顶 |
+| [飞烬 · 银脊桥亭](pyre-wayhouse/scene.ts) | `@/shared/pyre-wayhouse` | `bays` 间数，`span` 柱距，`lanterns=0` 收灯 |
+| [流商 · 卷云乐台](arc-zither/scene.ts) | `@/shared/arc-zither` | `width`、`depth` 含檐宽深，`height` 柱高 |
+| [星扉 · 抱翼尖拱](seraph-arch/scene.ts) | `@/shared/seraph-arch` | `width` 净宽，`height` 起拱高度，`glass=1` 加彩玻 |
+
+### 构件
+
+| 想放什么 | 导入路径 | 常用参数 |
+| --- | --- | --- |
+| [花信 · 曲阶花桥](arc-promenade/scene.ts) | `@/shared/arc-promenade` | `length` 桥长，`rise` 两端高差，`bend` 弯向和偏移量 |
+| [雪线 · 双索吊椅站](glade-lift/scene.ts) | `@/shared/glade-lift` | `run` 跨长，`rise` 高差，`station=2` 续接下一跨 |
+| [照关 · 三门重脊牌楼](arc-paifang/scene.ts) | `@/shared/arc-paifang` | `span` 中柱轴距，`side` 侧间轴距，`height` 中门额枋标高 |
+| [镇垒 · 提栅闸楼](arc-grille/scene.ts) | `@/shared/arc-grille` | `span` 净跨，`lift` 栅下净高，设为 0 落栅 |
+| [浸蓝 · 蝠翼门冠](metro-wings/scene.ts) | `@/shared/metro-wings` | `reach` 单翼长度，`lift` 扬高，`fingers` 翼骨数 |
+| [朝祷 · 露钟亭](arc-belfry/scene.ts) | `@/shared/arc-belfry` | `radius` 半宽，`height` 支架高，`tone=1` 换青瓦金钟 |
+| [水镜 · 悬环采光顶](metro-halo/scene.ts) | `@/shared/metro-halo` | `radius` 外圈半径，`hub` 内圈半径，`rays` 辐条数 |
+| [鸦阁 · 四尖拱塔冠](glade-spire/scene.ts) | `@/shared/glade-spire` | `radius` 半宽，`wall` 墙高，`curl=1` 加歪顶 |
+| [苔钟 · 砖石尖塔](metro-spire/scene.ts) | `@/shared/metro-spire` | `stages` 层数，`spire` 塔尖高，`growth` 垂藤长度 |
+| [衔珠 · 脊兽龙首](wyrm-mouth/scene.ts) | `@/shared/wyrm-mouth` | `radius` 头部半径，`gape` 张口高度，`pearl=0` 去珠 |
+| [霜翎 · 层羽长翼](seraph-wings/scene.ts) | `@/shared/seraph-wings` | `reach` 单侧展幅，`fold` 翼形，`side` 选左翼、右翼或双翼 |
+
+### 陈设
+
+| 想放什么 | 导入路径 | 常用参数 |
+| --- | --- | --- |
+| [云樱 · 琉璃花灯](glade-glassblossom/scene.ts) | `@/shared/glade-glassblossom` | `stem` 干高，`petal` 花瓣半径，`full=1` 加四枝 |
+| [烬树 · 流苏灯冠](pyre-canopy/scene.ts) | `@/shared/pyre-canopy` | `spread` 展幅，`crowns` 冠数，`drop=0` 收灯 |
+| [焰核 · 棱晶供灯](arc-crystal/scene.ts) | `@/shared/arc-crystal` | `radius`、`height` 晶体半径和高度，`tone=1` 换冰蓝 |
+| [弦光 · 变色灯盘](metro-prism/scene.ts) | `@/shared/metro-prism` | `diameter` 盘径，`stem` 加高，`tone` 灯色 |
+| [炽链 · 悬火炉](metro-censer/scene.ts) | `@/shared/metro-censer` | `radius` 炉口半径，`links` 链节数，原点贴天花 |
+| [雨弦 · 拱门水庭](arc-halo/scene.ts) | `@/shared/arc-halo` | `radius` 拱圈半径，`length` 池长，`height` 拱顶标高 |
+| [灯会 · 系礼彩球](glade-balloon/scene.ts) | `@/shared/glade-balloon` | `tether` 绳长，`drift` 横移，`bunch=1` 系三只 |
+| [曙光 · 双锋仪剑](seraph-blade/scene.ts) | `@/shared/seraph-blade` | `length` 剑长，`lean` 倾角，`yaw` 朝向 |
+
+### 主题地标
+
+| 想放什么 | 导入路径 | 常用参数 |
+| --- | --- | --- |
+| [守望 · 四相天使像](seraph-vigil/scene.ts) | `@/shared/seraph-vigil` | `pose` 人物姿态，`reach` 单翼展幅，`fold` 翼形 |
+| [回澜 · 双环游龙](wyrm-orbit/scene.ts) | `@/shared/wyrm-orbit` | `stretch` 水平伸展，`lift` 起伏，`flip=1` 反向绕行 |
+| [潮鳞 · 盘龙灯柱](metro-coil/scene.ts) | `@/shared/metro-coil` | `radius` 盘绕半径，`turns` 圈数，`tone` 配色 |
+| [苔庭 · 托松木龙](wyrm-grove/scene.ts) | `@/shared/wyrm-grove` | `height` 后颈高度，`branches` 枝数，`season` 青松、樱花或积雪 |
+| [渊牙 · 守门兽窟](deep-vault/scene.ts) | `@/shared/deep-vault` | `width` 名义洞宽，`horns` 单侧触须数，`gate=1` 落栅 |
+| [菌灯 · 双冠伞塔](glade-flycap/scene.ts) | `@/shared/glade-flycap` | `radius` 伞盖半径，`stalk` 伞沿高度，`bud=0` 收副伞 |
+| [金匣 · 剑脊宝阁](glade-hoard/scene.ts) | `@/shared/glade-hoard` | `body` 箱高，`blade` 剑脊高度，`open=0` 合盖 |
+| [月面 · 兜帽假面](metro-masque/scene.ts) | `@/shared/metro-masque` | `width`、`depth` 宽深，`mood` 笑、眠、讶 |
 
 ## 在作品里种一棵山樱
 

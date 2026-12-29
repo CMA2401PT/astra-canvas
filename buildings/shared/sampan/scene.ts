@@ -18,6 +18,7 @@ export default defineBuilding({
   seed: 1,
   // 0 随种子，1 青篷，2 绛红篷。
   params: { canopy: 0 },
+  normalize: ({ canopy }) => ({ canopy: canopy ? (canopy === 2 ? 2 : 1) : 0 }),
   environment: "coast",
   cameras: [
     {

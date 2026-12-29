@@ -4,6 +4,8 @@
 
 ## 建筑自己的材质与填充
 
+参数有取整、联动或上下限时，可在定义中提供 `normalize(params, seed)`。返回校验过的参数及其实际值，其他键照旧。它在生成和测量前执行，输出只能包含已声明的有限数值。参数变化会在工作台和命令行产生提示。未指定的随机选项尽量保留原来的自动值，让换种子仍然有效。可参考[摩天轮](../buildings/shared/ferris.ts)、[锦巷民居](../buildings/shared/jin-house/scene.ts)与[选材方法](assets.md)。
+
 把下面的文件放在作品的 `art/block/tower/scene.ts` 中。它可以在没有父场景、没有相机配置时直接运行。
 
 ```ts

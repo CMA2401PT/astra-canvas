@@ -1,11 +1,13 @@
+import { wheelPlan } from "@/shared/ferris.ts"
 import { defineBuilding, type Node, type Point } from "astra-canvas"
-import { box, tau } from "../../plan.ts"
+import { box, tau } from "../../shapes.ts"
 
 export default defineBuilding({
   name: "滨湖摩天轮",
   namespace: "ferris",
-  params: { radius: 20 },
-  build({ params: { radius: r } }) {
+  normalize: wheelPlan,
+  params: { radius: 20, cabins: 16 },
+  build({ params: { radius: r, cabins } }) {
     const y = r + 5
     const nodes: Node[] = [
       box("platform", [0, 0.5, 0], [r * 2 + 3, 1, 9], "slate"),
@@ -43,8 +45,8 @@ export default defineBuilding({
           ],
         },
       )
-    for (let i = 0; i < 16; i++) {
-      const a = (tau * i) / 16
+    for (let i = 0; i < cabins; i++) {
+      const a = (tau * i) / cabins
       const x = r * Math.cos(a),
         b = y + r * Math.sin(a)
       const color = ["copper", "orange", "patina", "blush"][i % 4]

@@ -1,5 +1,5 @@
 import { defineBuilding, loft, regular } from "astra-canvas"
-import { disc } from "../../plan.ts"
+import { disc } from "../../shapes.ts"
 
 export default defineBuilding({
   name: "紫晶尖阁",

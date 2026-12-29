@@ -1,0 +1,6 @@
+{
+  "category": "陈设",
+  "tags": ["城市","商铺","店招","招牌","广告牌","灯箱"],
+  "use": "kind 业态、index 店名、vertical 竖排、tone 配色",
+  "sample": {"size":[19,9,3],"controls":["kind","vertical","tone","compact","index"]}
+}

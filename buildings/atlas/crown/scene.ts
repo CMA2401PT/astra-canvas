@@ -1,5 +1,5 @@
 import { defineBuilding, type Fills } from "astra-canvas"
-import { disc, tau } from "../plan.ts"
+import { disc, tau } from "../shapes.ts"
 
 const fills: Fills = {
   flutes: {

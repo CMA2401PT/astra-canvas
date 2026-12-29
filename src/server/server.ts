@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises"
+import { join } from "node:path"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { Worker } from "node:worker_threads"
 import { readBindings, writeBinding } from "../java/files.ts"
 import { javaResources } from "../java/resources.ts"
 import { composeProject } from "../scene/document.ts"
 import { projectEntry, projectList } from "../workspace/catalog.ts"
+import { covers, coverExists } from "../workspace/covers.ts"
 import { atomicWrite, fileStamp } from "../workspace/fs.ts"
 import { hash, loadDocument, stamps, type LoadedDocument, type ViewOptions } from "../workspace/load.ts"
 import { address, type Workspace } from "../workspace/paths.ts"
@@ -148,11 +150,14 @@ async function handleSave(
   if (revision !== doc.snapshot.revision)
     return out.json({ error: "其他窗口或脚本已修改作品，已暂停写入" }, 409)
   if (!layer || typeof layer !== "object" || Array.isArray(layer)) throw Error("修改格式无效")
-  const composed = composeProject(doc.base, layer)
+  const changed = JSON.stringify(layer.imports) !== JSON.stringify(doc.snapshot.layer.imports)
+  const next = changed
+    ? await loadDocument(doc.layout.entry, { layer }, doc.layout.library)
+    : { ...doc, ...composeProject(doc.base, layer) }
   const raw = JSON.stringify(layer, null, 2) + "\n"
   let conflicted = false
   await atomicWrite(doc.layout.layerPath, raw, async () => {
-    if (doc.stamp !== (await stamps(doc.files))) {
+    if (doc.stamp !== (await stamps(doc.files)) || (changed && next.stamp !== (await stamps(next.files)))) {
       conflicted = true
       throw Error("作品在保存时已变化")
     }
@@ -161,12 +166,12 @@ async function handleSave(
     throw e
   })
   if (conflicted) return
-  const code = doc.snapshot.code
+  const code = next.snapshot.code
   const snapshot = { revision: hash(code + raw), code, layer, solo: doc.snapshot.solo }
   // Only the layer was written here. A concurrent source edit still needs a reload.
-  const updated = doc.stamp.split("|")
-  updated[doc.files.indexOf(doc.layout.layerPath)] = await fileStamp(doc.layout.layerPath)
-  registry.remember(prefix, { ...doc, ...composed, snapshot, stamp: updated.join("|") })
+  const updated = next.stamp.split("|")
+  updated[next.files.indexOf(doc.layout.layerPath)] = await fileStamp(doc.layout.layerPath)
+  registry.remember(prefix, { ...next, snapshot, stamp: updated.join("|") })
   out.json(snapshot)
 }
 
@@ -206,6 +211,13 @@ export async function serve(dir: string, port = 0, readonly = false, options: Vi
         return void projectList(project.layout, project.sources, [...registry.records.values()])
           .then((data) => out.json(data))
           .catch((e: Error) => out.json({ error: e.message }, 400))
+      }
+      if (path.startsWith("/covers/") && !readonly) {
+        const name = path.slice(8)
+        return void coverExists(name).then(async (ok) => {
+          if (!ok) return out.json({}, 404)
+          out.send("image/jpeg", await readFile(join(covers, name)))
+        }).catch(() => out.json({}, 404))
       }
       if (
         !["/snapshot", "/sources", "/source", "/java/bindings"].includes(path) &&

@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["工业","蒸汽朋克","工厂","烟囱","车间"],
+  "use": "大门朝 +Z，地坪 Y=0，−X 一侧留八格给吊篮。bays 取 4 到 6，height 控制墙高 10 到 21。大门中央三格净高为墙高减二，两边各一格再矮一格。steam=0 熄烟，tone=1 为白墙砖瓦。foundryPlan 返回带吊臂的尺寸。",
+  "source": "四结构岛屿（中式-中世纪-蒸汽朋克）",
+  "sample": {"size":[41,43,27],"controls":["bays","height","steam","tone"]}
+}

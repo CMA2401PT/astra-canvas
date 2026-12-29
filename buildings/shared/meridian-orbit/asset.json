@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["科幻","天文台","星仪","天球","轨道"],
+  "use": "台座中心 Y=0，radius 为轨道半径 7–20，tilt 为 12–50 度，stars 取 3–7，tone=1 换铜木。orbitPlan 返回球心标高 center、总高和各颗星的位置。轨道外还要给星体留 4 格。",
+  "source": "阿曼-不朽之地",
+  "sample": {"size":[27,33,28],"controls":["radius","tilt","tone","stars"]}
+}

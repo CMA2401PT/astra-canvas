@@ -8,6 +8,18 @@ export { housePlan } from "./plan.ts"
 export default defineBuilding({
   name: "锦巷 · 民居与茶楼",
   params: defaults,
+  normalize(params, seed) {
+    // 只校验指定的值。0 和 -1 留给生成器，换种子时仍能改变未锁定的部分。
+    const plan = housePlan(seed, params)
+    return {
+      width: params.width ? plan.width : 0,
+      depth: params.depth ? plan.depth : 0,
+      floors: params.floors ? plan.floors : 0,
+      kind: params.kind < 0 ? -1 : plan.kind,
+      tone: params.tone < 0 ? -1 : plan.tone,
+      form: params.form < 0 ? -1 : plan.form,
+    }
+  },
   seed: 37,
   environment: "ink",
   palette: {

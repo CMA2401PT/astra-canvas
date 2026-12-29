@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["奇幻","巨龙","飞龙","雕塑","神龙","盘旋"],
+  "use": "悬空使用，原点在龙首后颈。radius 取 7–16，stretch 控制水平伸展 85–150%，lift 控制起伏 70–148%，flip=1 换绕行方向，ring=0 去环，tone 取 0–2。",
+  "source": "DRAGAL149",
+  "sample": {"size":[227,110,175],"controls":["radius","stretch","lift","flip","tone","ring"]}
+}

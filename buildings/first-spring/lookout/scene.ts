@@ -1,6 +1,6 @@
 import { defineBuilding, type Point } from "astra-canvas"
 import { Detail, range, assembly } from "../works.ts"
-import { dist } from "../survey.ts"
+import { dist } from "../math.ts"
 import crawler from "./crawler/scene.ts"
 
 function dish() {

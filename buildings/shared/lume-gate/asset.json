@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["奇幻","城门","入口","高拱","拱门","水晶"],
+  "use": "锚点在门洞地面中央，沿 X 展开，沿 Z 通行。span 为奇数净跨 17–97，height 61–181，shadow=1 换深色，pendant=0 去悬晶。lumePlan 给出外框尺寸。",
+  "source": "光与影的城堡",
+  "sample": {"size":[133,121,21],"controls":["span","height","shadow","pendant"]}
+}

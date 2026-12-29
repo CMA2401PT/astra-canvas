@@ -2,6 +2,7 @@ import { bindingPath, buildingFiles } from "../java/files.ts"
 import { constants, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { isFile, pathExists } from "./fs.ts"
+import { assetPath } from "./catalog.ts"
 import { address, inside, modulePath, resolveInput } from "./paths.ts"
 import { loadDocument, type LoadedDocument } from "./load.ts"
 
@@ -139,10 +140,12 @@ export async function pack(doc: LoadedDocument, out: string, defaults = false) {
         await copyFile(src, target, constants.COPYFILE_EXCL)
       }
       for (const src of buildingFiles(doc).values()) {
-        try {
-          await copyFile(bindingPath(src), bindingPath(join(dir, destination(src))), constants.COPYFILE_EXCL)
-        } catch (e) {
-          if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e
+        for (const sidecar of [bindingPath, assetPath]) {
+          try {
+            await copyFile(sidecar(src), sidecar(join(dir, destination(src))), constants.COPYFILE_EXCL)
+          } catch (e) {
+            if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e
+          }
         }
       }
       if (wrapped)

@@ -1,0 +1,8 @@
+{
+  "share": true,
+  "category": "地标",
+  "tags": ["港口","灯塔","航标","帆船","OBJ"],
+  "source": "星海图志",
+  "use": "以 scale 缩放白帆信标。保留 OBJ、MTL 和材质绑定，岸边基座另配。",
+  "sample": {"size":[51,47,73],"controls":["scale"]}
+}

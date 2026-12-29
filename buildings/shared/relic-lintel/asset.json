@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["古典","神殿","门楣","金饰","入口"],
+  "use": "沿 X 架在两柱上，正面朝 +Z，原点在承托面中央，柱轴取 ±lintelPlan().post。span 取奇数 29–71，含翼总宽加 26，中央下探 2 格。drop 3–16，crown 0 回钩、1 高冠，tone 0 金、1 铜、2 象牙红。",
+  "source": "黄金骷髅神殿",
+  "sample": {"size":[63,21,10],"controls":["span","drop","tone","crown"]}
+}

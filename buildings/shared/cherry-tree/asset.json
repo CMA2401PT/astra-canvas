@@ -1,0 +1,6 @@
+{
+  "category": "自然物",
+  "tags": ["樱花","乔木","花树","园林"],
+  "use": "height 树高，crown 树冠比例，blossom 花量",
+  "sample": {"size":[9,13,9],"controls":["width","height","blossom","crown"]}
+}

@@ -1,5 +1,5 @@
 import { defineBuilding, loft, regular, type Node } from "astra-canvas"
-import { disc, tau } from "../../plan.ts"
+import { disc, tau } from "../../shapes.ts"
 import { radial } from "../site.ts"
 
 export default defineBuilding({

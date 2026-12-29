@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["古罗马","古典","神庙","柱廊","门廊"],
+  "use": "柱廊正面朝 +Z，地板 Y=0。bays 为正面柱数，取 4 到 10 的偶数，rows 为进深模数，取 2 到 12 的偶数，height 控制柱高 8 到 22，cell=1 在 rows≥6 时加入内殿，tone=1 为白石铜瓦。porticoPlan 返回尺寸。",
+  "source": "The Roman City by Kaizen87",
+  "sample": {"size":[35,29,41],"controls":["bays","rows","height","tone","cell"]}
+}

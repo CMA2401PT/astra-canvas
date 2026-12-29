@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["中世纪","废墟","尖塔","钟楼","塔顶"],
+  "use": "底板中央为锚点。width 是含檐奇数宽 15–25，stages 1–5，spire 3–15，growth 0–100，tone 0 红砖、1 浅石。",
+  "source": "辐射区：废城",
+  "sample": {"size":[15,57,15],"controls":["width","stages","spire","growth","tone"]}
+}

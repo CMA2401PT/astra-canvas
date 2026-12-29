@@ -2,6 +2,7 @@ import { defineBuilding, type Part, type Sample } from "astra-canvas"
 import { range, Detail, assembly } from "../works.ts"
 import { W, X, Z, index, lines, route, dist, hash, type Chain } from "../survey.ts"
 import { land } from "../basin/land.ts"
+import { marsh, marshFills } from "./marsh.ts"
 
 // 将格点投影到桥轴，记录里程、桥面标高与横向偏移。同一个截面连续扫过所有弯道。
 interface Section {
@@ -286,8 +287,10 @@ export default defineBuilding({
     "daisies",
     "poppy",
     "red",
+    "water",
   ),
   fills: {
+    ...marshFills,
     bridge: {
       name: "放样桥拱与路面",
       preview: "chalk",
@@ -296,8 +299,12 @@ export default defineBuilding({
       },
     },
   },
-  build() {
-    return [...routes.map(assemble), switchyard("west-valve", -189, -65, 1), switchyard("east-valve", 144, -65, -1)]
+  build(ctx) {
+    return [
+      ...routes.map((id, i) => id === "hide" ? marsh(ctx) : assemble(id, i)),
+      switchyard("west-valve", -189, -65, 1),
+      switchyard("east-valve", 144, -65, -1),
+    ]
   },
   cameras: [
     { id: "route", name: "供热环线", eye: [108, 272, 497], target: [-37, 0, 20], fov: 47, rect: [0, 0, 1, 0.6] },

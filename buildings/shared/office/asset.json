@@ -1,0 +1,6 @@
+{
+  "category": "建筑",
+  "tags": ["现代","城市","办公楼","写字楼","高层"],
+  "use": "floors 楼层，pitch 层高，setbacks 退台",
+  "sample": {"size":[24,84,22],"controls":["width","depth","floors","pitch","tone","style","setbacks"]}
+}

@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["雕像","面具","雕塑","假面","表情"],
+  "use": "锚点在底座中央格，面向 +Z。width 取奇数 15–37，depth 取奇数 7–29，mood 0 笑、1 眠、2 讶，tone 0 紫、1 靛、2 红。",
+  "source": "[二创盒子君]心灵终结-尤里雕像(迫真)",
+  "sample": {"size":[21,26,17],"controls":["width","depth","mood","tone"]}
+}

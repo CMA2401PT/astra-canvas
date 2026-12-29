@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["西部","美式","农场","仓库","谷仓","筒仓"],
+  "use": "主仓正门朝 +Z。span 取 12–24 的偶数，bays 1–6，vents 不超过开间数，silo 0–3 表示筒仓箍层数，shed=0 可去掉耳房和马栏。tone 0 红、1 蓝绿、2 米白。",
+  "source": "Western",
+  "sample": {"size":[36,21,23],"controls":["span","bays","silo","vents","shed","tone"]}
+}

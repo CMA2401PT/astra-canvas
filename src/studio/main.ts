@@ -226,6 +226,7 @@ class StudioApp {
     return (
       this.sync.dirty ||
       this.sync.writing ||
+      Boolean(document.querySelector("#project-picker[open]")) ||
       this.stage.pending ||
       !!this.stage.sketch ||
       Boolean(document.activeElement?.matches("input:not(#query),select,textarea"))
@@ -454,7 +455,7 @@ class StudioApp {
     return cameras?.length ? cameras : [frameBounds(this.doc.bounds)]
   }
 
-  private install(next: Layer, cameraOnly = false, syncCameras = false) {
+  private install(next: Layer, cameraOnly = false, syncCameras = false, saved = false) {
     if (cameraOnly) {
       // 首次移动相机前修改层可能没有 cameras，撤销时直接取预设。
       const cameras = next.cameras ?? this.initialCameras()
@@ -475,7 +476,7 @@ class StudioApp {
     }
     this.update()
     if (!cameraOnly) this.rebuild()
-    if (!this.trial) this.sync.markDirty(() => this.layer)
+    if (!saved && !this.trial) this.sync.markDirty(() => this.layer)
   }
 
   private commit(fn: (draft: Layer) => void, cameraOnly = false, sync = false) {
@@ -528,7 +529,8 @@ class StudioApp {
     const last = from.pop()
     if (!last) return
     to.push({ layer: this.layer, cameraOnly: last.cameraOnly })
-    this.install(last.layer, last.cameraOnly, true)
+    // A menu import survives undoing the placement, so redo can use the same definition.
+    this.install({ ...last.layer, imports: this.layer.imports }, last.cameraOnly, true)
   }
 
   private revealAncestors() {
@@ -918,6 +920,34 @@ class StudioApp {
     return this.doc.instances.get("$root")?.definition.catalog ?? {}
   }
 
+  private async placeShared(design: string) {
+    if (this.trial || !this.source || !isBuilding(this.source)) throw Error("请先打开可组合的作品")
+    if (this.solo) this.showOnly()
+    const [x, , z] = this.stage.current().camera.target
+    const translate: Point = [Math.round(x), 0, Math.round(z)]
+    if (Object.hasOwn(this.catalog(), design)) return this.addDesign(design, translate)
+    const id = "site-" + crypto.randomUUID().slice(0, 8)
+    const layer: Layer = {
+      ...this.layer,
+      imports: [...(this.layer.imports ?? []), design],
+      placements: [...(this.layer.placements ?? []), { id, design, seed: newSeed(), transform: { translate } }],
+    }
+    // First use changes the module graph. Compile and save the instance together, under the usual revision lock.
+    const response = await this.sync.save(layer, this.sync.revision)
+    const snapshot = await response.json()
+    if (!response.ok) throw Error(snapshot.error ?? "无法引入素材")
+    const module = await import(new URL(snapshot.code + ".js", location.href).href)
+    this.source = module.default
+    this.units = module.__astraUnits
+    this.sync.accept(snapshot)
+    this.history.push({ layer: this.layer, cameraOnly: false })
+    if (this.history.length > 80) this.history.shift()
+    this.redo.length = 0
+    this.install(snapshot.layer, false, false, true)
+    this.search.value = ""
+    this.choose(id)
+  }
+
   private addDesign(design: string, translate: Point, values?: Record<string, number>) {
     const id = "site-" + crypto.randomUUID().slice(0, 8)
     this.commit((draft) =>
@@ -1116,6 +1146,7 @@ class StudioApp {
       return
     }
     if (key.startsWith("open-source:")) return this.openFiles(key.slice(12))
+    if (key === "library") return this.openPicker(true)
     if (key.startsWith("unmark:"))
       return this.commit((draft) => draft.marks!.splice(Number(key.slice(7)), 1))
     if (key.startsWith("camera:")) return this.stage.activate(key.slice(7), true)
@@ -1244,12 +1275,12 @@ class StudioApp {
     }
   }
 
-  private openPicker() {
+  private openPicker(library = false) {
     if (this.stage.parcel || this.stage.sketch) this.selectTool("select")
     for (const popover of document.querySelectorAll<HTMLElement>(":popover-open")) popover.hidePopover()
     for (const modal of document.querySelectorAll<HTMLDialogElement>("dialog[open]:not(#project-picker)"))
       modal.close()
-    this.showProjects()
+    this.showProjects("", library)
   }
 
   private onKeyDown(e: KeyboardEvent, guide: HTMLDialogElement) {
@@ -1316,7 +1347,7 @@ class StudioApp {
         !confirm("切换建筑将离开单独试验并丢弃试验中的修改。继续打开吗？")
       )
         throw Error("已取消，当前试验仍保留。")
-    })
+    }, () => !this.trial && !!this.source && isBuilding(this.source), (path) => this.placeShared(path))
     byId("open-project").onclick = () => this.openPicker()
     bindWorkbench(() => {
       if (!this.source) return

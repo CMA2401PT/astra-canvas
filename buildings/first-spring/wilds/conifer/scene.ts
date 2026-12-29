@@ -6,6 +6,11 @@ export default defineBuilding({
   name: "雪线冷杉",
   namespace: "spring-fir",
   params: { height: 18, spread: 4, cap: 0.68 },
+  normalize: ({ height, spread, cap }) => ({
+    height: Math.min(92, Math.max(5, Math.round(height))),
+    spread: Math.min(28, Math.max(1, Math.round(spread))),
+    cap: Math.min(1, Math.max(0, cap)),
+  }),
   palette: {
     stem: { name: "冷杉干", color: "#463538", pattern: "plank" },
     deep: { name: "背光针叶", color: "#132c35", pattern: "leaf" },
@@ -25,8 +30,7 @@ export default defineBuilding({
     },
   },
   build({ params, random }) {
-    const h = Math.min(92, Math.max(5, Math.round(params.height))),
-      r = Math.min(28, Math.max(1, Math.round(params.spread)))
+    const { height: h, spread: r } = params
     return [
       {
         id: "fir",

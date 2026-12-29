@@ -1,5 +1,5 @@
 import { defineBuilding, type Fills } from "astra-canvas"
-import { box } from "../plan.ts"
+import { box } from "../shapes.ts"
 
 const fills: Fills = {
   village: {

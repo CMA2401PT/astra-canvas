@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["工业","科幻","飞机","机库","厂房"],
+  "use": "锚点在地板中央格，前门朝 +Z。span 取奇数 33–93，bays 1–10，open 0 关、1 开，tone 0 蓝、1 橙、2 青，vents 0–4。hangarPlan 返回尺寸、门净高和风机中心。",
+  "source": "[二创盒子君]心灵终结-命运科技机库",
+  "sample": {"size":[49,28,85],"controls":["span","bays","open","tone","vents"]}
+}

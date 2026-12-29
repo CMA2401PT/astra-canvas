@@ -1,0 +1,6 @@
+{
+  "category": "构件",
+  "tags": ["中式","新天堂","跨河","桥梁","廊桥","拱桥","两岸"],
+  "use": "bays 取 5、7、9，bridgePlan 算出桥头和河宽",
+  "sample": {"size":[79,34,17],"controls":["bays"]}
+}

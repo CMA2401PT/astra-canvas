@@ -1,5 +1,5 @@
-import type { BuildContext, Node, Point } from "astra-canvas"
-import { paint, roadCheck, tau } from "../plan.ts"
+import { road, type BuildContext, type Node, type Point } from "astra-canvas"
+import { roadCheck, tau } from "../plan.ts"
 import { type Route, type XZ } from "../roads.ts"
 import { regionAt } from "../terrain/coast.ts"
 import tree from "./forest/scene.ts"
@@ -14,16 +14,8 @@ export const loop = (x: number, z: number, r: number, width: number, depth = r):
 })
 export const offset = ([x, z]: XZ, u: number, v: number, y = 0): Point => [u - x, y, v - z]
 export function paths(origin: XZ, routes: Route[], fill: string) {
-  return routes.map(({ points, width }, i) =>
-    paint(
-      "path" + i,
-      {
-        width,
-        points: points.map(([x, z]) => [x - origin[0], z - origin[1]]),
-      },
-      0,
-      fill,
-    ),
+  return routes.map(({ points, controls, width }, i) =>
+    road("path" + i, (controls ?? points).map(([x, z]) => offset(origin, x, z, 1)), { width, fill }),
   )
 }
 

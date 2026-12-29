@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["中式","灯笼","亭灯","石灯","照明"],
+  "use": "灯底中心 Y=0，四面相同。width 为含翘角的奇数宽度 9–19，height 控制灯身 5–24。tone=0 朱檐绢灯，tone=1 铜檐玉灯。beaconPlan 返回含刹总高 height。",
+  "source": "春之小径",
+  "sample": {"size":[11,23,11],"controls":["width","height","tone"]}
+}

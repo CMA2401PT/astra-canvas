@@ -1,6 +1,6 @@
 import { defineBuilding } from "astra-canvas"
 import { Detail, assembly, range } from "../works.ts"
-import { sat } from "../survey.ts"
+import { sat } from "../math.ts"
 import { cells } from "./enamel.ts"
 
 // 追光镜在塔顶折成两层碗状的花序。每片有独立的中肋、晶片和暖色边框。

@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["奇幻","雕塑","龙","松树","树冠"],
+  "use": "原点在龙颈下方的地面，底盘中心向 +X 偏移 0.36 倍半径，正面朝 +Z。radius 为 7–14，height 控制后颈高度，限制在半径的 5–10 倍。branches 取 3–10，season 为 0 青松、1 樱花、2 积雪，种子改变枝位。",
+  "source": "ForestDragon128",
+  "sample": {"size":[92,99,85],"controls":["radius","height","season","branches"]}
+}

@@ -1,0 +1,7 @@
+{
+  "category": "地标",
+  "tags": ["奇幻","森林","菌菇","蘑菇","伞塔"],
+  "use": "菌柄根部在 (0,0,0)，radius 取 7–23，stalk 是 11–36 格的主伞沿高度，bud=0 收掉副伞，tone 取 0 红、1 紫、2 青。flycapPlan 给出主伞中心 cx 和占地界线 west、east。",
+  "source": "神秘蘑菇地",
+  "sample": {"size":[42,29,33],"controls":["radius","stalk","bud","tone"]}
+}

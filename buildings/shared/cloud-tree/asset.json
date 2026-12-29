@@ -1,0 +1,6 @@
+{
+  "category": "自然物",
+  "tags": ["新天堂","樱花","花树","乔木","园林"],
+  "use": "height、width、blossom，换 seed 改枝形",
+  "sample": {"size":[16,18,13],"controls":["height","width","blossom"]}
+}

@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["雪山","滑雪场","索道","缆车","吊椅","车站","高差"],
+  "use": "沿 +Z 出站。run 取 15–60 格，rise 控制升高且不超过跨长一半。gauge 为 4–7 格半轨距，tone=1 换蓝边。station=0 仅留双塔，station=2 只加下一跨，平移 (0, rise, run) 后接前段。liftPlan 返回 cable、rear 与 front。",
+  "source": "滑雪场",
+  "sample": {"size":[13,16,45],"controls":["run","rise","gauge","tone","station"]}
+}

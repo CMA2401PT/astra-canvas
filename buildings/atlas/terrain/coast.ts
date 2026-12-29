@@ -204,7 +204,7 @@ const uplandLake: XY[] = [
   [560, 224],
 ]
 
-const gardens: XY[] = [
+export const gardens: XY[] = [
   [1094, 610],
   [1121, 606],
   [1144, 612],
@@ -248,7 +248,7 @@ const gardens: XY[] = [
   [1013, 637],
   [1050, 622],
 ]
-const gardenLake: XY[] = [
+export const gardenLake: XY[] = [
   [986, 733],
   [1000, 722],
   [1018, 727],

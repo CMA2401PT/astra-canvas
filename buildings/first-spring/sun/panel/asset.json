@@ -1,0 +1,8 @@
+{
+  "share": true,
+  "category": "构件",
+  "tags": ["太阳能","光伏板","发电","能源","追日架"],
+  "source": "初春号",
+  "use": "单架宽深用 width、depth，倾角用 tilt。原点是地面中心，foot 向下伸入坡面。",
+  "sample": {"size":[23,17,13],"controls":["width","depth","tilt","rise","foot"]}
+}

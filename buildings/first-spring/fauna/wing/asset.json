@@ -1,0 +1,8 @@
+{
+  "share": true,
+  "category": "陈设",
+  "tags": ["飞鸟","仙鹤","白鹤","动物","羽翼","翅膀"],
+  "source": "初春号",
+  "use": "以胸部为原点，朝 −Z 飞行。span 为不小于 7 的奇数翼展，stroke 控制振翅，bank 调侧倾。航线由作品设计。",
+  "sample": {"size":[17,5,11],"controls":["stroke","span","bank","small"]}
+}

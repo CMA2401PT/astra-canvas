@@ -6,7 +6,7 @@ import { BundleInputs } from "./unit-versions.ts"
 
 // Keep the mapping by object identity, independent of human-readable names,
 // minification, repeated imports and how many instances happen to be visible.
-function unitsPlugin(w: Workspace, inputs: BundleInputs): Plugin {
+function unitsPlugin(w: Workspace, inputs: BundleInputs, imports: string[]): Plugin {
   return {
     name: "building-directories",
     setup(ctx) {
@@ -18,7 +18,9 @@ function unitsPlugin(w: Workspace, inputs: BundleInputs): Plugin {
         resolveDir: dirname(path),
         loader: "default",
       }))
-      ctx.onResolve({ filter: /^astra:implementation$/, namespace: "building" }, (args) => ({ path: args.importer }))
+      ctx.onResolve({ filter: /^astra:implementation$/, namespace: "building" }, (args) => ({
+        path: args.importer,
+      }))
       ctx.onResolve({ filter: /^(?:@\/|\.|\/|[a-zA-Z]:[\\/])/ }, (args) => {
         const alias = args.path.startsWith("@/")
         let file = alias ? shared(w.library, args.path) : resolve(args.resolveDir, args.path)
@@ -28,12 +30,21 @@ function unitsPlugin(w: Workspace, inputs: BundleInputs): Plugin {
       })
       ctx.onLoad({ filter: /.*/, namespace: "building" }, (args) => {
         const label = address(w, args.path)
+        const selected = args.path === w.entry ? [...new Set(imports)] : []
         const contents = [
           'import definition from "astra:implementation"',
           'import { register, units, unitVersion } from "astra:registry"',
+          ...selected.map((path, i) => "import asset" + i + " from " + JSON.stringify(path + "/scene.ts")),
           'export * from "astra:implementation"',
           "export default definition",
           "register(definition," + JSON.stringify(label) + ")",
+          ...(selected.length
+            ? [
+                "definition.catalog = { ...definition.catalog, " +
+                  selected.map((path, i) => JSON.stringify(path) + ": asset" + i).join(", ") +
+                  " }",
+              ]
+            : []),
           args.path === w.entry ? "export {units as __astraUnits, unitVersion as __astraVersion}" : "",
         ].join("\n")
         inputs.wrapper(args.path, label, contents)
@@ -44,12 +55,18 @@ function unitsPlugin(w: Workspace, inputs: BundleInputs): Plugin {
 }
 
 export const threeModule = import.meta.resolve("three")
-export async function bundle(entry: string, three = "/three.js", workspace?: Workspace, inputs = new BundleInputs()) {
+export async function bundle(
+  entry: string,
+  three = "/three.js",
+  workspace?: Workspace,
+  inputs = new BundleInputs(),
+  imports: string[] = [],
+) {
   const result = await build({
     entryPoints: [entry],
     // The editor and hot-reloaded designs must share the same Three.js classes.
     plugins: [
-      ...(workspace ? [unitsPlugin(workspace, inputs)] : []),
+      ...(workspace ? [unitsPlugin(workspace, inputs, imports)] : []),
       {
         name: "shared-three",
         setup(ctx) {
@@ -59,6 +76,7 @@ export async function bundle(entry: string, three = "/three.js", workspace?: Wor
     ],
     bundle: true,
     write: false,
+    preserveSymlinks: true,
     platform: "browser",
     loader: { ".obj": "text", ".mtl": "text", ".schem": "binary" },
     target: "es2023",

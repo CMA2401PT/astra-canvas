@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["中式","舞台","戏台","乐台","卷脊"],
+  "use": "台面 Y=0，朝 +Z，柱位为 (±a,±b)。width 含檐宽 25 到 49，depth 含檐深 15 到 27，均取奇数。height 为 7 到 17，tone=1 换青瓦桦木。daisPlan 返回柱位和总尺寸。",
+  "source": "天宫PVP",
+  "sample": {"size":[35,28,21],"controls":["width","depth","height","tone"]}
+}

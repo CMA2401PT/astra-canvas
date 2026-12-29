@@ -27,5 +27,6 @@
   "sod": "minecraft:moss_block",
   "daisies": "minecraft:oxeye_daisy",
   "poppy": "minecraft:dandelion",
-  "red": "minecraft:redstone_block"
+  "red": "minecraft:redstone_block",
+  "water": "minecraft:water"
 }

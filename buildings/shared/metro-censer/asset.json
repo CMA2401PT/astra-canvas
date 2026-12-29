@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["吊灯","悬挂","垂挂","天花","灯具","火炉","铁链"],
+  "use": "原点贴天花中央，向 -Y 垂挂。radius 4–10 控制炉口，links 2–7 调整垂链，tone 0 熔岩、1 冰、2 紫。censerPlan 给出总下垂高度。",
+  "source": "MON185",
+  "sample": {"size":[15,34,15],"controls":["radius","links","tone"]}
+}

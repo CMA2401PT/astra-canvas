@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["乡村","住宅","小屋","草药","花园","门廊"],
+  "use": "+Z 朝门，width、depth 为墙体宽深的奇数格，分别取 7–17 与 5–17。stilts 为 1–8 格柱高，pitch 选 0–2 圈坡檐，tone=1 换铜檐浅木。cottagePlan 给出入口 front 和地板标高 stilts。",
+  "source": "原版生存区域1000x1000",
+  "sample": {"size":[11,11,10],"controls":["width","depth","stilts","pitch","tone"]}
+}

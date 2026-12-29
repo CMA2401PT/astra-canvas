@@ -1,0 +1,22 @@
+{
+  "sand": "minecraft:cut_sandstone",
+  "slab": "minecraft:smooth_sandstone_slab",
+  "quartz": "minecraft:quartz_block",
+  "azure": "minecraft:cyan_wool",
+  "aqua": "minecraft:diamond_block",
+  "gold": "minecraft:gold_block",
+  "bronze": "minecraft:cut_copper",
+  "ochre": "minecraft:yellow_terracotta",
+  "window": "minecraft:yellow_stained_glass",
+  "glow": "minecraft:sea_lantern",
+  "coal": "minecraft:polished_blackstone",
+  "iron": "minecraft:iron_block",
+  "grip": "minecraft:stripped_dark_oak_wood",
+  "board": "minecraft:spruce_planks",
+  "loot": "minecraft:barrel[facing=south]",
+  "book": "minecraft:bookshelf",
+  "dark": "minecraft:polished_deepslate",
+  "garnet": "minecraft:redstone_block",
+  "ruby": "minecraft:red_wool",
+  "obsidian": "minecraft:polished_blackstone_slab"
+}

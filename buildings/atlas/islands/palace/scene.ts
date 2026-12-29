@@ -1,5 +1,5 @@
 import { defineBuilding, type Node } from "astra-canvas"
-import { disc, tau, box } from "../../plan.ts"
+import { disc, tau, box } from "../../shapes.ts"
 import { radial } from "../site.ts"
 import spire from "../spire/scene.ts"
 

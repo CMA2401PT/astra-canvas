@@ -139,9 +139,12 @@ export function bindCreationMenu(getCatalog: () => Catalog | undefined) {
     const catalog = getCatalog()
     if (!catalog) return
     const menu = byId("creation")
-    const entries = Object.entries(catalog)
+    const entries = Object.entries(catalog).filter(([, child], i, all) =>
+      all.findIndex(([, other]) => child === other) === i,
+    )
     const rectangles = entries.filter(([, child]) => child.parcel)
     menu.innerHTML =
+      button("stack", "共享素材…", "浏览并放置库中的建筑与构件", "library") +
       (rectangles.length
         ? "<h4>框选地块</h4>" +
           rectangles

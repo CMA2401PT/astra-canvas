@@ -1,0 +1,17 @@
+{
+  "rose": "minecraft:red_stained_glass",
+  "ruby": "minecraft:pink_stained_glass",
+  "amber": "minecraft:orange_stained_glass",
+  "lemon": "minecraft:yellow_stained_glass",
+  "blue": "minecraft:blue_stained_glass",
+  "sky": "minecraft:light_blue_stained_glass",
+  "violet": "minecraft:purple_stained_glass",
+  "lavender": "minecraft:magenta_stained_glass",
+  "cloud": "minecraft:white_stained_glass",
+  "glow": "minecraft:ochre_froglight",
+  "brass": "minecraft:gold_block",
+  "box": "minecraft:red_wool",
+  "jade": "minecraft:cyan_wool",
+  "bow": "minecraft:yellow_wool",
+  "trim": "minecraft:spruce_slab[type=top]"
+}

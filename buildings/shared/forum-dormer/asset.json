@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["欧式","屋顶","老虎窗","山墙"],
+  "use": "地板 Y=0，前沿 Z=run，后口 Z=−run，玻璃退入两格。radius 为 4 到 10，run 控制半进深 2 到 7，knee 控制檐高 5 到 10，tone=1 换朱瓦蓝玻。dormerPlan 返回尺寸。",
+  "source": "巨人花园修复版",
+  "sample": {"size":[13,14,7],"controls":["radius","run","knee","tone"]}
+}

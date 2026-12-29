@@ -1,4 +1,4 @@
-import { hash, noise, smooth } from "../survey.ts"
+import { hash, noise, smooth } from "../math.ts"
 import { echo, sunset, swatch, glaze, skim, palette } from "./colors.ts"
 import { islet, lake, type Grotto } from "./passage.ts"
 

@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["奇幻","天使","武器","圣剑","仪剑"],
+  "use": "length 取 22–115，width 取奇数 5–15，短剑按比例收窄。lean 从朝上 0° 到朝下 180°，yaw 从 +Z 向 +X 转。tone 取 0 银、1 火、2 玄铁。bladePlan().tip 返回相对握心的尖端。",
+  "source": "WarAngelST160",
+  "sample": {"size":[35,70,27],"controls":["length","width","lean","yaw","tone"]}
+}

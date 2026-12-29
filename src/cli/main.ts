@@ -3,16 +3,20 @@ import { existsSync } from "node:fs"
 import { cp, mkdir, readdir } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { listBuildings } from "../workspace/catalog.ts"
+import { findAssets, listBuildings, recordSample } from "../workspace/catalog.ts"
 import { loadDocument, type ViewOptions } from "../workspace/load.ts"
 import { importModel, importSchematic, inventory, pack } from "../workspace/package.ts"
-import { buildings, resolveInput } from "../workspace/paths.ts"
+import { buildings, resolveInput, workspace } from "../workspace/paths.ts"
+import { coverName, covers } from "../workspace/covers.ts"
 import { evaluate } from "./evaluate.ts"
 import { writeOutput } from "./output.ts"
 
 const usage = `AstraCanvas · 统一工作台（只打开可信的 TS 作品）
   ./astra-canvas new 作品目录
-  ./astra-canvas list [目录] [--search 名称或路径]   只读检索。共享建筑在 @/shared
+  ./astra-canvas find [关键词] [--all] [--limit 8]   只读检索共享素材，加 --all 包含作品与内部部件
+  ./astra-canvas fit 建筑目录 [更多候选...] [--size 宽,高,深] [--param 名=值] [--seed 整数]   忽略编辑层，试算体素与参数
+  ./astra-canvas fit 建筑目录 --record  更新现有 asset.json 的默认样例
+  ./astra-canvas list [目录] [--search 关键词]   只读列出目录中的建筑
   ./astra-canvas files 作品目录       显示实际使用的建筑和资源
   ./astra-canvas pack 作品目录 --out 新目录 [--defaults]
   ./astra-canvas import 模型.obj --out 新目录 [--mtl 颜色.mtl] [--solid] [--scale 数值]
@@ -22,7 +26,7 @@ const usage = `AstraCanvas · 统一工作台（只打开可信的 TS 作品）
   ./astra-canvas export 作品目录 --out building.schem [--force]
   ./astra-canvas studio [作品目录] [--web] [--port 0] [--mode model|voxel|java]
   ./astra-canvas evaluate [作品目录] [--cell x,y,z] [--part ID] [--tree] [--structure] [--out scene.json] [--force]
-  ./astra-canvas render [作品目录] [--mode model|voxel|java] [--camera ID|all] [--out view.png]
+  ./astra-canvas render [作品目录] [--mode model|voxel|java] [--camera ID|all] [--out view.png | --cover]
                          [--pick u,v] [--width 1200] [--height 1200] [--force]
   evaluate / render / export 还支持 [--solo 实例路径] [--subtree 路径] [--param 名=值] [--seed 整数] [--defaults]，可直接传 .ts。
 未指定作品时打开 @/solstice，未指定相机时输出第一台相机。可用 ASTRA_CHROME 指定 Chromium 路径。`
@@ -33,6 +37,10 @@ const argsConfig = {
   options: {
     shape: { type: "string" },
     search: { type: "string" },
+    all: { type: "boolean" },
+    size: { type: "string" },
+    record: { type: "boolean" },
+    cover: { type: "boolean" },
     color: { type: "string" },
     limit: { type: "string" },
     file: { type: "string" },
@@ -70,6 +78,7 @@ type Values = ReturnType<typeof parseArgs<typeof argsConfig>>["values"]
 type Mode = "model" | "voxel" | "java"
 interface CommandContext {
   path?: string
+  extra: string[]
   dir: string
   values: Values
   options: ViewOptions
@@ -118,7 +127,7 @@ function parsePick(pick?: string) {
 
 function rejectTrialOptions(options: ViewOptions) {
   if (Object.values(options).some((val) => val !== undefined))
-    throw Error("试验参数只用于 evaluate、render、export 和查询 bindings。打开独立建筑可直接传入 .ts 文件")
+    throw Error("试验参数只用于 fit、evaluate、render、export 和查询 bindings。打开独立建筑可直接传入 .ts 文件")
 }
 
 function openBrowser(url: string) {
@@ -148,6 +157,31 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
     const input = path ?? "@/"
     const library = input.startsWith("@/") ? resolveInput("@/") : undefined
     printJson(await listBuildings(resolveInput(input), library, v.search))
+  },
+
+  async find({ path, extra, values: v, options }) {
+    rejectTrialOptions(options)
+    printJson(await findAssets(resolveInput("@/"), [path, ...extra].join(" "), v.all, Number(v.limit ?? 8)))
+  },
+
+  async fit({ path, extra, options, values: v }) {
+    if (!path) throw Error("请指定要试放的可信建筑路径")
+    if (options.solo || options.subtree) throw Error("fit 只接受独立建筑路径，检查局部实例请用 evaluate")
+    const { fitAsset } = await import("./fit.ts")
+    if (v.record) {
+      if (extra.length || v.size !== undefined || v.param || v.seed !== undefined)
+        throw Error("--record 仅记录单件素材的默认造型")
+      const result = await fitAsset(path, {})
+      if (!result.occupied || result.check.length) throw Error("默认造型为空或有警告，请先用 fit 检查")
+      await recordSample(workspace(path).entry, { size: result.occupied.size, controls: Object.keys(result.params) })
+      return printJson(result)
+    }
+    if (!extra.length) return printJson(await fitAsset(path, options, v.size))
+    const results = []
+    for (const candidate of new Set([path, ...extra])) {
+      results.push(await fitAsset(candidate, options, v.size))
+    }
+    printJson({ ready: results.filter((r) => r.decision === "可直接用").map((r) => r.path), results })
   },
 
   async import({ path, dir, values: v }) {
@@ -219,10 +253,13 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
     printJson(await evaluate(await loadDocument(dir, options), v))
   },
 
-  async render({ dir, options, mode, values: v }) {
-    const [width, height] = parseRenderSize(v)
+  async render({ path, dir, options, mode, values: v }) {
+    if (v.cover && (!path || v.out || v.param || v.seed !== undefined || v.solo || v.subtree))
+      throw Error("--cover 需要指定建筑目录，使用默认造型，不接受 --out 或局部参数")
+    const [width, height] = parseRenderSize(v.cover ? {width:"640",height:"480",...v} : v)
     parsePick(v.pick)
-    const out = resolve(v.out ?? "view.png")
+    const out = v.cover ? join(covers, coverName(workspace(dir).entry)) : resolve(v.out ?? "view.png")
+    if (v.cover) options.defaults = true
     if (!v.force && existsSync(out)) throw Error(out + " 已存在，需要覆盖时加 --force")
     const { serve } = await import("../server/server.ts")
     const { capture, launchBrowser } = await import("../server/render.ts")
@@ -231,6 +268,7 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
       const browser = await launchBrowser()
       try {
         const { image, ...report } = await capture(browser, service, {
+          cover: v.cover,
           width,
           height,
           camera: v.camera,
@@ -254,12 +292,17 @@ async function main() {
     values: v,
   } = parseArgs(argsConfig)
   if (v.help || !cmd) return console.log(usage)
-  if (extra.length || !Object.hasOwn(commands, cmd)) throw Error(usage)
+  if ((extra.length && cmd !== "fit" && cmd !== "find") || !Object.hasOwn(commands, cmd)) throw Error(usage)
   if (v.search !== undefined && cmd !== "list") throw Error("--search 只用于 list")
+  if (v.all !== undefined && cmd !== "find") throw Error("--all 只用于 find")
+  if (v.size !== undefined && cmd !== "fit") throw Error("--size 只用于 fit")
+  if (v.record !== undefined && cmd !== "fit") throw Error("--record 只用于 fit")
+  if (v.cover !== undefined && cmd !== "render") throw Error("--cover 只用于 render")
   if (v.structure && cmd !== "evaluate")
     throw Error("--structure 用于 evaluate 查看几何结构，不支持 --out 和 --cell")
   const ctx: CommandContext = {
     path,
+    extra,
     dir: path ? resolveInput(path) : join(buildings, "solstice"),
     values: v,
     options: parseViewOptions(v),

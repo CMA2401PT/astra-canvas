@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["奇幻","水晶","照明","火焰","灯柱"],
+  "use": "底座中心 Y=0。radius 为 3 到 12，height 控制晶体高度，下限为 2×radius+4，上限 48。tone=1 换冰蓝，crystalPlan 返回含底座尺寸。",
+  "source": "地狱之塔 (史上最高塔2200x384x2000)",
+  "sample": {"size":[17,28,17],"controls":["radius","height","tone"]}
+}

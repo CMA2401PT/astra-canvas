@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { dist, hash, noise, smooth } from "../survey.ts"
+import { dist, hash, noise, smooth } from "../math.ts"
 import { leaves, petals, swatch, flowers, soil } from "./colors.ts"
 import { type Grotto, centre, islet } from "./passage.ts"
 import { attached } from "./minerals.ts"

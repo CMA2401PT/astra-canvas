@@ -1,6 +1,7 @@
 import type { Fill, Material, Palette, Part } from "astra-canvas"
 import { depth, dry, Region, width } from "./coast.ts"
 import { clamp, hash, landscape, noise } from "./topography.ts"
+import { lagoon } from "./lagoon.ts"
 
 export const palette: Palette = {}
 const ramp = (
@@ -121,13 +122,26 @@ const sample: Fill["apply"] = ({ local, params }) => {
   if (x < 0 || z < 0 || x >= width || z >= depth) return
   const i = z * width + x
   const { region, hills } = landscape()
+  if (region[i] === Region.Gardens) return
   const top = dry(region[i]) ? Math.round(hills[i] * params.relief) : -1
   if (y > top) return
   if (y === top) return groundAt(i, x, z, top, params.tide)
   if (y > level(foot(hills, i), params.relief))
     return pick(granite, noise(x, z, 6, 33) * 0.5 + 0.47 * hash(x + y, z, 23))
 }
+const island: Fill["apply"] = ({ local: [u, y, v], terrain: c, params }) => {
+  if (!c) return
+  const x = Math.floor(u),
+    z = Math.floor(v)
+  if (c.water !== undefined) {
+    if (y > c.ground) return waterOf(x, z, 12 * (c.water - c.ground), false, params.tide, hash(x, z, 2))
+    if (y > c.ground - 1) return pick(sand, hash(x, z, 7))
+  }
+  if (y > c.ground - 1) return groundAt(z * width + x, x, z, 0, params.tide)
+  return pick(granite, hash(x + Math.floor(y), z, 9))
+}
 export const fills = {
+  lagoon: { name: "游园岛湖床", preview: park[2], apply: island },
   seabed: { name: "浅滩与深海", preview: sea[22], apply: sample },
   hillside: { name: "山脊与林床", preview: ground[3], apply: sample },
   bank: { name: "滨岸与平地", preview: meadow[1], apply: sample },
@@ -187,7 +201,7 @@ function divide() {
 let tiles: Tile[] | undefined
 export function terrain(relief: number, tide: number): Part[] {
   tiles ??= divide()
-  return tiles.map(({ id, x, z, w, d, low, high, rim, fill }) => {
+  const parts: Part[] = tiles.map(({ id, x, z, w, d, low, high, rim, fill }) => {
     const bottom = Math.min(level(low, relief), level(rim, relief) + 1)
     const top = level(high, relief)
     return {
@@ -199,4 +213,6 @@ export function terrain(relief: number, tide: number): Part[] {
       params: { relief: high > 0 ? relief : 1, tide: low < 0 ? tide : 1 },
     }
   })
+  parts.push({ ...lagoon("garden-bed", [0, 0], 1, "lagoon"), params: { tide } })
+  return parts
 }

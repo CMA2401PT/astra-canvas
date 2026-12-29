@@ -5,14 +5,25 @@ import { roof } from "./roof.ts"
 const defaults = { bays: 5, floors: 2, tone: 0, style: -1, links: 0, cross: 0 }
 const limit = (v: number, max: number) => Math.min(max, Math.max(0, Math.round(v)))
 
+function palaceParams(p: Partial<typeof defaults>) {
+  const v = { ...defaults, ...p }
+  return {
+    bays: 3 + 2 * limit((v.bays - 3) / 2, 2),
+    floors: 1 + limit(v.floors - 1, 3),
+    style: v.style < 0 ? -1 : limit(v.style, 2),
+    tone: limit(v.tone, 2),
+    links: +!!v.links,
+    cross: +!!v.cross,
+  }
+}
+
 // 柱心取明间十二格、次间八格。首层柱外挑檐八格，上层每次退入一圈。
 // style 0 单脊歇山，1 重檐攒尖，2 十字歇山。tone 0 碧瓦，1 鎏金，2 黛蓝。
 export function palacePlan(seed: number, p: Partial<typeof defaults> = {}) {
-  const options = { ...defaults, ...p }
-  const style = options.style < 0 ? seedFor(seed, "palace/style") % 3 : limit(options.style, 2)
-  const bays = 3 + 2 * limit((options.bays - 3) / 2, 2)
-  const tone = limit(options.tone, 2)
-  const floorY = Array.from({ length: 1 + limit(options.floors - 1, 3) }, (_, i) => (i ? i * 20 + 4 : 0))
+  const options = palaceParams(p)
+  const { bays, tone, floors } = options
+  const style = options.style < 0 ? seedFor(seed, "palace/style") % 3 : options.style
+  const floorY = Array.from({ length: floors }, (_, i) => (i ? i * 20 + 4 : 0))
   const levels = floorY.map((y, i) => {
     const B = 22 - i * 3,
       A = Math.max(B, bays * 4 + 10 - i * (style === 1 ? 6 : 4))
@@ -42,6 +53,7 @@ export function palacePlan(seed: number, p: Partial<typeof defaults> = {}) {
 export default defineBuilding({
   name: "锦阙 · 重檐宫楼",
   params: defaults,
+  normalize: palaceParams,
   seed: 3,
   cameras: [
     {

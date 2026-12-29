@@ -1,5 +1,5 @@
 import { defineBuilding, type Node } from "astra-canvas"
-import { box, disc } from "../plan.ts"
+import { box, disc } from "../shapes.ts"
 export default defineBuilding({
   name: "小艇码头",
   params: { mast: 1 },

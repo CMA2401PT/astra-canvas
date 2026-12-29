@@ -10,6 +10,8 @@
 
 ```sh
 npm ci
+./astra-canvas find "中式 连体"
+./astra-canvas fit "@/shared/jin-house" --param floors=2 --param width=35 --param form=3
 ./astra-canvas list "@/shared"
 ./astra-canvas list --search "旋塔"
 ./astra-canvas files "@/shared/helix-tower"
@@ -17,7 +19,8 @@ npm ci
 ./astra-canvas render "@/shared/helix-tower" --param floors=21 --pick 0.5,0.5 --out out/tower.png
 ```
 
-- `list` 仅静态扫描名称，不执行作品代码；加载作品会运行 TypeScript，请只打开可信源码。
+- [选材与试放](docs/assets.md)用 `find` 找可复用素材，`find --all` 补查作品与内部案例，`list` 列出指定目录。这些检索都只读文件。
+- `fit` 可一次试放多个候选，报告实测宽高深、有效参数、限制和示例代码。加载作品会运行 TypeScript，请只打开可信源码。
 - `files` 输出源文件、默认参数、材质与实例数；`evaluate --structure` 只算形体与边界，去掉后附带体素统计。
 - `render` 需要 Chrome / Edge / Chromium（可用 `ASTRA_CHROME` 指定路径）。`--pick u,v` 以左上角为原点归一化到 `[0, 1)`，命中后返回源文件与实例 ID。
 
@@ -40,6 +43,7 @@ npm ci
 | 整件作品 | `buildings/<作品>/` | `@/atlas` |
 | 作品私有子建筑 | 作品目录内 | `./tree/scene.ts` |
 | 跨作品复用部件 | [buildings/shared/](buildings/shared/README.md) | `@/shared/cherry-tree` |
+| 原位共享部件 | 作品内的 `asset.json` 标记 `share` | `@/atlas/islands/maze` |
 
 `@/` 默认指向 [buildings/](buildings/)，外部工程可通过 `astra.json` 自定义根目录。旧路径迁移见[迁移说明](docs/workspace.md#建筑库和迁移)。
 
@@ -73,6 +77,7 @@ npm ci
 | [云津阙](buildings/jinzhou/scene.ts) | [从新天堂的屋面关系生成中式楼群](docs/jinzhou.md)，折殿、双层廊桥、三券城门与前店后宅 |
 | [听云阁](buildings/tingyun/scene.ts) | [手定平面与建筑细部](docs/atelier.md)，合坡瓦顶、幡阶、鹰喙门和折坡谷仓的复用方法 |
 | [昼星馆](buildings/asterion/scene.ts) | [拾构 · 建筑图录](docs/folio.md)，从 11 张地图取样的 12 件可调构件，含水台接廊和星仪入厅的组合示例 |
+| [灯市渡](buildings/lantern-quay/scene.ts)与[暮星门](buildings/vesper/scene.ts) | [拾构 · 卷二](docs/collection.md)，36 件建筑、构件、陈设与地标，含曲桥接岸、天使换翼与游龙造型。[按地图查找](docs/collection-sources.md) |
 | [河畔新区](buildings/plan/scene.ts) | [框选地块](docs/workspace.md#先画一块地)并从菜单放置共享建筑 |
 | [松湾立交](buildings/crossing/README.md) | [画道路和地形](docs/landscape.md)，从路口拉出匝道，在山地开挖河湖 |
 | [山麓花园](buildings/garden/README.md) | 树根随地形起伏，控制树冠与花色 |

@@ -1,4 +1,4 @@
-import { hash, dist } from "../../survey.ts"
+import { hash, dist } from "../../math.ts"
 
 type Params = Record<string, number>
 const keys = ["", "stem", "deep", "low", "young", "edge", "snow", "dim"]

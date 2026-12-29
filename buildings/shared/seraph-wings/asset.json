@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["奇幻","天使","翅膀","羽翼","单翼","双翼"],
+  "use": "原点为翼根，朝 +Z。reach 取 24–115 控制单侧展幅，sweep 在 ±42% 展幅内前掠。fold 为 0 上扬、1 扇展、2 收拢，side 为 0 双翼、−1 左、1 右。tone 取 0–3。",
+  "source": "AngelSTv7-164",
+  "sample": {"size":[165,109,20],"controls":["reach","fold","sweep","tone","side"]}
+}

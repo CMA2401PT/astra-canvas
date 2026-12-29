@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["科幻","天窗","玻璃","采光顶","屋顶","吊顶"],
+  "use": "锚点在内圈支座中央。radius 10–33，hub 4–16，rays 4–24，tone 0 蓝、1 粉、2 琥珀。haloPlan 给出内环和高度。",
+  "source": "弹丸论破 V3 - 终极学院",
+  "sample": {"size":[35,11,35],"controls":["radius","hub","rays","tone"]}
+}

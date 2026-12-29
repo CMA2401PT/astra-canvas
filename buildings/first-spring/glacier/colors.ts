@@ -1,5 +1,5 @@
 import type { Material, Palette } from "astra-canvas"
-import { sat } from "../survey.ts"
+import { sat } from "../math.ts"
 
 export const palette: Palette = {}
 export const blocks: Record<string, string> = {}

@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["中世纪","城门","监狱","闸门","栅栏","升降"],
+  "use": "地面 Y=0，沿 ±Z 通行。span 为奇数净跨 9 到 23，height 为 11 到 27，lift 为栅下净高 0 到 height−1，调到 0 落栅。tone=1 换青釉瓦。grillePlan 返回尺寸。",
+  "source": "监狱风云类主城",
+  "sample": {"size":[25,29,13],"controls":["span","height","lift","tone"]}
+}

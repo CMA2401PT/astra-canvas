@@ -1,0 +1,6 @@
+{
+  "category": "构件",
+  "tags": ["中式","新天堂","瓦顶","屋顶","飞檐"],
+  "use": "width、depth 含出檐，rise 正脊高，flare 起翘",
+  "sample": {"size":[31,15,23],"controls":["width","depth","rise","flare","finial","cutWidth","cutDepth"]}
+}

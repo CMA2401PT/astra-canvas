@@ -4,6 +4,7 @@ import { chromium, type Browser } from "playwright-core"
 import type { serve } from "./server.ts"
 
 export interface Shot {
+  cover?: boolean
   width: number
   height: number
   camera?: string
@@ -58,7 +59,7 @@ export async function capture(browser: Browser, service: Awaited<ReturnType<type
     await page.waitForFunction(() => document.body.dataset.result, null, { timeout: 120000 })
     const data = await page.evaluate(() => ({ ...document.body.dataset }))
     if (data.result !== "ok") throw Error(data.result)
-    const image = await page.screenshot({ type: "png" })
+    const image = await page.screenshot(shot.cover ? { type: "jpeg", quality: 88 } : { type: "png" })
     return {
       image,
       mode,

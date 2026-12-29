@@ -61,7 +61,7 @@ export class SyncClient {
     )
   }
 
-  private async save(layer: Layer, revision: string) {
+  async save(layer: Layer, revision: string) {
     return fetch("save", {
       method: "POST",
       headers: { "Content-Type": "application/json" },

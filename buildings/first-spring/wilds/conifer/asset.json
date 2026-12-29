@@ -1,0 +1,8 @@
+{
+  "share": true,
+  "category": "自然物",
+  "tags": ["冷杉","雪树","松树","雪山","森林","植被"],
+  "source": "初春号",
+  "use": "树根在原点。height 为 5–92，spread 为 1–28，cap 控制冠雪。整片林线由场地另行决定。",
+  "sample": {"size":[9,18,9],"controls":["height","spread","cap"]}
+}

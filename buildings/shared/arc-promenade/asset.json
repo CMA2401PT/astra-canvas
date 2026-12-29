@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["园林","花桥","弯桥","曲桥","跨河","高差","连接","两岸","台阶"],
+  "use": "两端在 X=±l、Z=0，左端路面 Y=0，右端 Y=rise。length 取奇数 25 到 73，width 取奇数 7 到 15，rise 为 0 到 l，bend 可正负，绝对值不超过 l/2。tone=1 换蓝花。promenadePlan 的 path 列出各阶坐标。",
+  "source": "天堂门",
+  "sample": {"size":[43,28,23],"controls":["length","width","rise","bend","tone"]}
+}

@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["露营","森林","营地","帐篷"],
+  "use": "地垫 Y=0，入口朝 +Z。width 取 11–23 的奇数，bays 取 1–5，每间深六格。rise 控制 7–16 格的脊高，porch=1 加门篷，tone 选 0 猩红、1 野绿、2 蓝白。tentPlan 给出帐口 b 与篷口 front。",
+  "source": "natural-studio-2022-森林-RPGC",
+  "sample": {"size":[15,9,9],"controls":["width","bays","rise","tone","porch"]}
+}

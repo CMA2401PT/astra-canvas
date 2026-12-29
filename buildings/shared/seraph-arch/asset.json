@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "tags": ["奇幻","天使","翅膀","拱门","入口","神殿","彩窗"],
+  "use": "地面 Y=0，width 为净宽 11–35 的奇数，height 为起拱高度 16–48。fold 和 tone 与长翼相同。glass=0 留空，1 加彩玻。archPlan().root 为翼根标高。",
+  "source": "AngelWingsNPv3-74",
+  "sample": {"size":[99,73,32],"controls":["width","height","glass","tone","fold"]}
+}

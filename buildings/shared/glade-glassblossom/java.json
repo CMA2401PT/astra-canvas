@@ -1,0 +1,17 @@
+{
+  "trunk": "minecraft:acacia_wood",
+  "plank": "minecraft:birch_planks",
+  "bronze": "minecraft:cut_copper",
+  "foot": "minecraft:dark_oak_wood",
+  "tip": "minecraft:spruce_fence",
+  "bud": "minecraft:ochre_froglight",
+  "stamen": "minecraft:yellow_stained_glass",
+  "white": "minecraft:white_stained_glass",
+  "pink": "minecraft:pink_stained_glass",
+  "pearl": "minecraft:pearlescent_froglight",
+  "aqua": "minecraft:light_blue_stained_glass",
+  "amber": "minecraft:orange_stained_glass",
+  "leaf": "minecraft:flowering_azalea_leaves[persistent=true]",
+  "drop": "minecraft:lantern[hanging=true]",
+  "chain": "minecraft:copper_chain"
+}

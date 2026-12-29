@@ -1,5 +1,5 @@
 import { defineBuilding, type Fills, type Palette } from "astra-canvas"
-import { box } from "../plan.ts"
+import { box } from "../shapes.ts"
 
 const palette: Palette = {
   smoke: { name: "石板灰", color: "#505868", pattern: "tile" },

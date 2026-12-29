@@ -1,0 +1,20 @@
+{
+  "brick": "minecraft:nether_bricks",
+  "oak": "minecraft:dark_oak_planks",
+  "edge": "minecraft:dark_oak_slab",
+  "shade": "minecraft:dark_oak_slab[type=top]",
+  "frame": "minecraft:stripped_dark_oak_log",
+  "joint": "minecraft:chiseled_polished_blackstone",
+  "metal": "minecraft:cut_copper",
+  "fire": "minecraft:orange_stained_glass",
+  "glow": "minecraft:shroomlight",
+  "white": "minecraft:calcite",
+  "slate": "minecraft:polished_deepslate",
+  "aqua": "minecraft:light_blue_stained_glass",
+  "copper": "minecraft:oxidized_cut_copper",
+  "pearl": "minecraft:sea_lantern",
+  "molding": "minecraft:oxidized_cut_copper_slab[type=top]",
+  "eave": "minecraft:oxidized_cut_copper_slab",
+  "gold": "minecraft:gold_block",
+  "rod": "minecraft:lightning_rod"
+}

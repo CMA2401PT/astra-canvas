@@ -5,6 +5,7 @@ import { ROOT } from "../scene/assembly.ts"
 import { isBuilding, type Source } from "../scene/building.ts"
 import { composeProject, isolate, type Layer } from "../scene/document.ts"
 import { bundle, threeModule } from "./bundle.ts"
+import { checkImports } from "./catalog.ts"
 import { BundleInputs } from "./unit-versions.ts"
 import type { UnitVersion } from "../scene/assets.ts"
 import { fileStamp } from "./fs.ts"
@@ -41,10 +42,17 @@ export async function loadDocument(
   const layout = workspace(dir, inheritedLibrary)
   const { entry, layerPath } = layout
   const inputs = new BundleInputs()
+  await inputs.observe(layerPath)
+  const raw = options.layer
+    ? JSON.stringify(options.layer)
+    : options.defaults
+      ? "{}"
+      : await readLayer(layerPath)
+  let layer: Layer = JSON.parse(raw)
+  await checkImports(layout, layer.imports)
   const [browserBundle, nodeBundle] = await Promise.all([
-    bundle(entry, undefined, layout, inputs),
-    bundle(entry, threeModule, layout, inputs),
-    inputs.observe(layerPath),
+    bundle(entry, undefined, layout, inputs, layer.imports),
+    bundle(entry, threeModule, layout, inputs, layer.imports),
     layout.config && inputs.observe(layout.config),
   ])
   const module = await import("data:text/javascript;base64," + Buffer.from(nodeBundle.text).toString("base64"))
@@ -53,12 +61,7 @@ export async function loadDocument(
   const unitVersion: UnitVersion | undefined = module.__astraVersion
   if (!entrySource || (!isBuilding(entrySource) && (!entrySource.scene || !entrySource.palette || !entrySource.fills)))
     throw Error(entry + " 需要默认导出建筑定义")
-  const raw = options.layer
-    ? JSON.stringify(options.layer)
-    : options.defaults
-      ? "{}"
-      : await readLayer(layerPath)
-  let layer: Layer = JSON.parse(raw)
+  if (layer.imports?.length && !isBuilding(entrySource)) throw Error("加入素材需要 defineBuilding 作品")
   if (options.subtree) layer = { branch: { path: options.subtree, context: layer } }
   if (options.seed !== undefined || options.params) {
     if (!isBuilding(entrySource)) throw Error("参数试验需要 defineBuilding 作品")

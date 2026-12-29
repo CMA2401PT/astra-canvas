@@ -1,6 +1,6 @@
 import { defineBuilding } from "astra-canvas"
 import { assembly, Detail, range } from "../works.ts"
-import { dist, hash } from "../survey.ts"
+import { dist, hash } from "../math.ts"
 import cherry from "../wilds/orchard/scene.ts"
 
 function lodge() {

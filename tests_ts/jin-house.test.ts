@@ -3,7 +3,7 @@ import { test } from "node:test"
 import { measure, rasterize, ROOT } from "astra-canvas"
 import house, { housePlan } from "../buildings/shared/jin-house/scene.ts"
 
-function inspect(seed: number, controls: Record<string, number>) {
+function inspect(seed: number, controls: Record<string, number>, adjustments: RegExp[] = []) {
   const plan = housePlan(seed, controls)
   const { width, depth, height, front } = plan
   const w = (width - 1) / 2,
@@ -14,7 +14,8 @@ function inspect(seed: number, controls: Record<string, number>) {
   const { cells, materials, sources, warnings } = rasterize(house, {
     changes: { [ROOT]: { seed, controls } },
   })
-  assert.deepEqual(warnings, [])
+  assert.equal(warnings.length, adjustments.length)
+  adjustments.forEach((pattern, i) => assert.match(warnings[i], pattern))
   const result = new Map<string, string>()
   let top = 0,
     letters = 0
@@ -51,7 +52,10 @@ test("民居、商铺与客栈能在含檐范围内组合四种形制", () => {
     }
   }
   inspect(17, { width: 21, depth: 17, floors: 1, kind: 1 })
-  inspect(23, { width: 22, depth: 18, floors: 3 })
+  inspect(23, { width: 22, depth: 18, floors: 3 }, [/width 从 22 调整为 21/, /depth 从 18 调整为 17/])
+  const narrow = inspect(9, { width: 23, depth: 21, floors: 2, form: 3 }, [/form 从 3 调整为 0/])
+  assert.equal(narrow.plan.form, 0)
+  assert.equal(inspect(9, { width: 31, depth: 21, floors: 2, form: 3 }).plan.form, 3)
 })
 
 test("同种子可重建楼房，青灰换瓦保持屋面轮廓与楼梯位置", () => {

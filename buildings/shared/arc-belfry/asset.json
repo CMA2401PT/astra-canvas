@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["宗教","钟亭","钟楼","钟架"],
+  "use": "底层 Y=0，四面透空。radius 取 4 到 8，height 为支架高度，从 radius+5 到 19，tone=1 换石英柱青瓦金钟。belfryPlan 的 lip 为钟口标高。",
+  "source": "普拉瓦尼亚",
+  "sample": {"size":[11,20,11],"controls":["radius","height","tone"]}
+}

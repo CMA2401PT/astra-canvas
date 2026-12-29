@@ -42,7 +42,7 @@ export default defineBuilding({
         children.push(
           place(name, wing, {
             params: {
-              span: (small ? 7 : 13) + 6 * random(name + "size"),
+              span: 1 + 2 * Math.floor((small ? 3.5 : 6.5) + 3 * random(name + "size")),
               bank: random(name + "roll") - 0.5,
               stroke: 1.55 * random(name + "flap") - 0.5,
               small,

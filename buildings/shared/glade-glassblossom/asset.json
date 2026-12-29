@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["樱花","花灯","照明","琉璃","庭院"],
+  "use": "底座中心在原点。stem 取 6–20，petal 是 2–5 格花瓣半径，reach 是枝梢到主轴的水平距离，最短为花瓣半径加一。full=1 加四枝，tone 选 0 粉、1 青、2 金。blossomPlan 返回总宽深与花顶高度。",
+  "source": "天空之境BYmccaca",
+  "sample": {"size":[17,17,17],"controls":["stem","petal","reach","full","tone"]}
+}

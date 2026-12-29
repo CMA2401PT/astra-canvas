@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["入口","公园","园林","拱门","水池","喷泉"],
+  "use": "池底中心 Y=0，跌水朝 +Z。radius 为 7 到 18，length 取奇数 13 到 33，height 在 radius+3 与 2×radius+2 之间，tone=1 换铜拱碧水。haloPlan 返回含池沿尺寸。",
+  "source": "巴洛克城市",
+  "sample": {"size":[27,23,21],"controls":["radius","length","height","tone"]}
+}

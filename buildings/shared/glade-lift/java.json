@@ -1,0 +1,22 @@
+{
+  "snow": "minecraft:snow_block",
+  "shell": "minecraft:white_concrete",
+  "glass": "minecraft:black_stained_glass",
+  "wire": "minecraft:iron_bars",
+  "hub": "minecraft:polished_blackstone",
+  "steel": "minecraft:smooth_stone",
+  "plate": "minecraft:smooth_stone_slab[type=top]",
+  "column": "minecraft:iron_block",
+  "base": "minecraft:stone_bricks",
+  "slat": "minecraft:iron_trapdoor[half=top]",
+  "red": "minecraft:red_nether_bricks",
+  "blue": "minecraft:blue_concrete",
+  "orange": "minecraft:orange_concrete",
+  "teal": "minecraft:cyan_concrete",
+  "lamp": "minecraft:ochre_froglight",
+  "grip": "minecraft:polished_deepslate",
+  "seat": "minecraft:polished_blackstone_slab",
+  "line": "minecraft:end_rod[facing=south]",
+  "pivot": "minecraft:smooth_stone_slab",
+  "pane": "minecraft:light_blue_stained_glass_pane"
+}

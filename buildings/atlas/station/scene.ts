@@ -1,5 +1,5 @@
 import { defineBuilding, type Fills, type Node } from "astra-canvas"
-import { box } from "../plan.ts"
+import { box } from "../shapes.ts"
 const fills: Fills = {
   vault: {
     name: "拱形采光棚",

@@ -1,0 +1,7 @@
+{
+  "category": "陈设",
+  "tags": ["奇幻","花灯","灯树","流苏","路灯","植物"],
+  "use": "底座中心，height 取 16–64，spread 取 6–20，crowns 取 2–9，tone=1 换雪绿，drop=0 收灯。canopyPlan(seed, params) 给出每个冠心。",
+  "source": "熔岩骨龙—熔火之镜",
+  "sample": {"size":[25,38,24],"controls":["height","spread","crowns","tone","drop"]}
+}

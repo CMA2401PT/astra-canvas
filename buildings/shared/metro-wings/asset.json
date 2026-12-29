@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["奇幻","翅膀","蝙蝠","膜翼","门楼","门冠"],
+  "use": "中央底座架在门梁上，面朝 +Z。reach 14–40 控制单翼长度，lift 7–25 控制扬高，fingers 3–6 调整翼骨，tone 0 蓝红、1 金紫、2 绿白。",
+  "source": "JG185",
+  "sample": {"size":[55,25,11],"controls":["reach","lift","fingers","tone"]}
+}

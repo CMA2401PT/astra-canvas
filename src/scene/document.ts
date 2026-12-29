@@ -24,6 +24,8 @@ export interface Layer {
   /** Stable instance path within a specific chain of building types. */
   variants?: Record<string, Record<string, Partial<Part>>>
   added?: Part[]
+  /** Shared scenes deliberately added to the current work's insertion menu. */
+  imports?: string[]
   placements?: (Options & { id: string; design: string })[]
   cameras?: Camera[]
   marks?: Mark[]

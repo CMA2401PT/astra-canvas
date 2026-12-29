@@ -1,0 +1,6 @@
+{
+  "category": "建筑",
+  "tags": ["中式","新天堂","茶楼","民居","商铺","住宅"],
+  "use": "kind 选业态。form 为 0 单座、1 偏厦、2 抱厦、3 双翼。双翼需宽至少 31 格、两层以上。width 和 depth 取奇数，floors 一至三层。",
+  "sample": {"size":[35,39,31],"controls":["width","depth","floors","kind","tone","form"]}
+}

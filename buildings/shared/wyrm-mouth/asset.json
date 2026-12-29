@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["龙头","龙头雕刻","龙首","龙角","屋脊","脊兽"],
+  "use": "安装点在后颈，鼻端朝 +Z。radius 取 7–21，gape 取 2 到半径加 2，间隙至 5 格才容纳明珠。pearl、whiskers 取 0 关闭，tone 为 0 青石、1 碧鳞、2 木雕。mouthPlan 返回下颌底线 chin 和鼻端 nose。",
+  "source": "DragonHeadV03-93",
+  "sample": {"size":[55,45,43],"controls":["radius","gape","tone","whiskers","pearl"]}
+}

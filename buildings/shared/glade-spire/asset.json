@@ -1,0 +1,7 @@
+{
+  "category": "构件",
+  "tags": ["中世纪","奇幻","塔尖","塔顶","屋顶","尖拱"],
+  "use": "放在屋顶或塔身中央，Y=0 为底板。radius 取 5–10，wall 取 5–13，curl=1 加歪顶，tone=1 换石灰墙与铜绿檐。spirePlan 返回底板半宽 base、山尖 peak 与总高 height。",
+  "source": "君士坦丁岛-万圣节大厅",
+  "sample": {"size":[11,20,11],"controls":["radius","wall","curl","tone"]}
+}
