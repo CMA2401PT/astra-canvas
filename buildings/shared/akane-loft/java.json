@@ -1,0 +1,20 @@
+{
+  "red": "minecraft:nether_bricks",
+  "redHalf": "minecraft:nether_brick_slab",
+  "ridge": "minecraft:red_nether_bricks",
+  "ink": "minecraft:polished_deepslate",
+  "inkHalf": "minecraft:polished_deepslate_slab",
+  "wood": "minecraft:spruce_planks",
+  "log": "minecraft:spruce_wood",
+  "deck": "minecraft:oak_planks",
+  "stone": "minecraft:polished_andesite",
+  "fence": "minecraft:dark_oak_fence",
+  "lattice": "minecraft:oak_fence",
+  "paper": "minecraft:white_wool",
+  "lamp": "minecraft:ochre_froglight",
+  "rail": "minecraft:spruce_slab",
+  "bench": "minecraft:oak_slab",
+  "books": "minecraft:bookshelf",
+  "leaf": "minecraft:oak_leaves[persistent=true]",
+  "bud": "minecraft:flowering_azalea_leaves[persistent=true]"
+}

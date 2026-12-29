@@ -30,6 +30,20 @@
 | [霞阶](kasumi-stair/scene.ts) | `@/shared/kasumi-stair` | 《樱花之灵寺》半砖长阶，`rise` 高差，`width` 含幡总宽，`spacing` 幡距 |
 | [悬晶鹰喙门](lume-gate/scene.ts) | `@/shared/lume-gate` | 《光与影的城堡》双钩拱，`span` 净跨，`height` 门高，`shadow` 深色，`pendant` 吊坠 |
 | [折坡红谷仓](mesa-barn/scene.ts) | `@/shared/mesa-barn` | 《Western》`span` 正面跨度，`bays` 纵向开间，`vents` 气楼数量，`silo` 筒仓箍层数 |
+| [茜楼 · 叠檐客栈](akane-loft/scene.ts) | `@/shared/akane-loft` | 用 `floors` 控制叠檐，换种子改变墙线、挑台和檐藤 |
+| [日晷 · 山花柱廊](forum-portico/scene.ts) | `@/shared/forum-portico` | `bays` 正面柱数，`rows` 进深，`cell=0` 去内殿 |
+| [天光 · 铜窗圆厅](forum-rotunda/scene.ts) | `@/shared/forum-rotunda` | `radius` 半径，`height` 墙高，`glass=1` 封方天窗 |
+| [帆港 · 陡脊吊脚楼](quay-house/scene.ts) | `@/shared/quay-house` | `stilts` 桩高，`floors` 楼层，`housePlan` 给出廊沿 |
+| [帆港 · 晴棚水台](quay-pergola/scene.ts) | `@/shared/quay-pergola` | `bays` 花格架间数，`shade=0` 收起双伞平台，与吊脚楼共用 `stilts` |
+| [松糖 · 卷草老虎窗](forum-dormer/scene.ts) | `@/shared/forum-dormer` | `radius` 控制卷草山墙，`knee` 檐高，`run` 半进深，背面留口 |
+| [春径 · 四隅檐灯](haru-beacon/scene.ts) | `@/shared/haru-beacon` | `width` 含翘角宽度，`height` 灯身高，`tone` 朱檐或绿铜 |
+| [子午 · 仰角望远镜](meridian-scope/scene.ts) | `@/shared/meridian-scope` | `angle` 仰角，`length` 镜长，`radius` 口径半径 |
+| [子午 · 垂珠星轨仪](meridian-orbit/scene.ts) | `@/shared/meridian-orbit` | `radius` 轨道半径，`tilt` 黄道倾角，`stars` 星体数量 |
+| [日轮 · 翼角垂楣](relic-lintel/scene.ts) | `@/shared/relic-lintel` | `span` 跨度，`drop` 垂距，`crown` 端饰，`lintelPlan` 给出柱轴 |
+| [星环 · 涡轮灯窗](flux-iris/scene.ts) | `@/shared/flux-iris` | `diameter` 直径，`depth` 厚度，`blades=0` 拆叶成舷窗 |
+| [拓翼 · 分舱机库](flux-hangar/scene.ts) | `@/shared/flux-hangar` | `span` 跨度，`bays` 纵深模数，`open` 舱门，`vents` 复用灯窗作风机 |
+
+[拾构图录](../../docs/folio.md)记录这 12 件的原作坐标、设计取舍、可调范围与两套尺寸。可先试[昼星馆](../asterion/scene.ts)的圆厅、柱廊和观星设备。
 
 从[新天堂实测](../../docs/transfer.md)得到的四种构件都可以独立生成。查找十件原貌素材可用 `node src/cli/main.ts list "@/shared/paradise" --search 新天堂`。
 

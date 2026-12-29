@@ -1,0 +1,16 @@
+{
+  "brick": "minecraft:bricks",
+  "wall": "minecraft:quartz_block",
+  "jade": "minecraft:oxidized_cut_copper",
+  "ink": "minecraft:dark_prismarine",
+  "sun": "minecraft:ochre_froglight",
+  "moon": "minecraft:sea_lantern",
+  "brown": "minecraft:dark_oak_planks",
+  "gold": "minecraft:cut_copper",
+  "vermilion": "minecraft:acacia_planks",
+  "stone": "minecraft:stone_bricks",
+  "lip0": "minecraft:acacia_slab",
+  "lip1": "minecraft:cut_copper_slab",
+  "lath": "minecraft:spruce_fence",
+  "pin": "minecraft:oak_fence"
+}

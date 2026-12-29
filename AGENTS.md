@@ -47,6 +47,8 @@
 
 需要同檐高的折屋顶，先画含出檐的矩形，用 [cover](docs/atelier.md) 一次合坡。现成五式用 `@/shared/joined-roof`，带柱廊用 `@/shared/jin-veranda`。在[听云阁](buildings/tingyun/scene.ts)里可看如何让台基接上迎风幡阶。新建筑入库时保留选样出处和量过的尺寸，用两种规格检查特征和接缝。
 
+查找带接口的成套构件可看[拾构图录](docs/folio.md)。例如吊脚楼和晴棚水台对齐 `stilts`，台心在廊沿向 +Z 五格处。引入其他地图的细节前，用对应的规划函数确认净空和锚点，按需要选用即可。
+
 批量造楼先看[潮生埠](docs/city.md)。`@/shared/city-block` 加种子可直接生成连街楼群。需要选型时，用 `cityPlan` 预筛楼板，再在 `@/shared/city-house` 上试立面、内饰和店招。
 
 画路用 `road` 中心线接 `junction` 的吸附点。把平原、山体、河湖写进同一个 `terrain`，自动挖出河床和湖底。见[道路和地形](docs/landscape.md)与[松湾立交](buildings/crossing/scene.ts)。

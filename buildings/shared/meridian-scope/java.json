@@ -1,0 +1,13 @@
+{
+  "barrel": "minecraft:cyan_terracotta",
+  "brass": "minecraft:cut_copper",
+  "gold": "minecraft:gold_block",
+  "iron": "minecraft:polished_deepslate",
+  "stud": "minecraft:waxed_copper_block",
+  "wood": "minecraft:spruce_wood",
+  "stone": "minecraft:stone_bricks",
+  "rim": "minecraft:iron_block",
+  "light": "minecraft:sea_lantern",
+  "lens": "minecraft:light_blue_stained_glass",
+  "frost": "minecraft:white_stained_glass"
+}

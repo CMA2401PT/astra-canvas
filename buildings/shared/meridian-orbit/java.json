@@ -1,0 +1,13 @@
+{
+  "gold": "minecraft:gold_block",
+  "bronze": "minecraft:cut_copper",
+  "ivory": "minecraft:smooth_sandstone",
+  "wood": "minecraft:dark_oak_planks",
+  "blue": "minecraft:blue_terracotta",
+  "sun": "minecraft:ochre_froglight",
+  "crystal": "minecraft:yellow_stained_glass",
+  "jade": "minecraft:oxidized_copper",
+  "pearl": "minecraft:sea_lantern",
+  "rust": "minecraft:red_terracotta",
+  "chain": "minecraft:iron_bars"
+}
