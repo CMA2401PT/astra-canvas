@@ -1,7 +1,7 @@
 import { defineBuilding } from "astra-canvas"
 import bank from "./bank/scene.ts"
 import crankshaft from "./crankshaft/scene.ts"
-import { crankPose, driveEnd, outletY, passageEnd, rear, shaftFrame } from "./crankshaft/layout.ts"
+import { driveEnd, outletY, passageEnd, rear, shaftFrame } from "./crankshaft/layout.ts"
 import crankcase from "./crankcase/scene.ts"
 import passages from "./passages/scene.ts"
 
@@ -64,7 +64,7 @@ export default defineBuilding({
     {
       id: "cross",
       name: "轴心连廊",
-      eye: shaftFrame(0.5, -1, driveEnd - 10),
+      eye: shaftFrame(0, 0, driveEnd - 7),
       target: [0.5, outletY, passageEnd + 5],
       fov: 65,
       rect: [0, 0, 1, 1],
@@ -91,7 +91,7 @@ export default defineBuilding({
       place("left", bank, { name: "左列", transform: { scale: [-1, 1, 1] }, params: { spread, guides } }),
       place("right", bank, { name: "右列", params: { spread, guides } }),
       place("case", crankcase),
-      place("crank", crankshaft, { transform: crankPose, params: { phase } }),
+      place("crank", crankshaft, { params: { phase } }),
       place("passages", passages),
     ]
   },

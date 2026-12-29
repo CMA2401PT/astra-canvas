@@ -1,7 +1,8 @@
 import { defineBuilding, type Leaf, type Node, type Point } from "astra-canvas"
 import {
+  galleryLength,
+  galleryPoint,
   oilRadius,
-  outletHeight,
   outletY,
   passageEnd,
   passageFloor,
@@ -27,7 +28,7 @@ function box(id: string, fill: string, center: Point, size: Point): Leaf {
   return { id, fill, center, size, kind: "box" }
 }
 
-// 斜油孔在 Z=408 截出椭圆。过渡板只封住洞口外沿，平段止于序厅甲板前一格。
+// 斜切口沿花键端面取样，短套筒逐渐转为竖直圆口。踏板从斜坡末端铺到序厅甲板。
 function crossPassage(): Node[] {
   const ring: Frame = (x, y, z) => [x + 0.5, y, z]
   const section: UV[] = [
@@ -46,13 +47,19 @@ function crossPassage(): Node[] {
     [6, 199.5],
     [6, passageFloor],
   ]
-  const length = passageEnd - passageStart
-  const centre = (passageStart + passageEnd) / 2
-  const outlet = circle(oilRadius, -0.5, outletY, 40, 0, outletHeight)
+  const throat = 407
+  const length = passageEnd - throat
+  const centre = (throat + passageEnd) / 2
+  const outlet = circle(oilRadius, -0.5, outletY)
   const parts: Node[] = [
-    plate("adapter", "iron", ring, passageStart, outlet, [section]),
+    skin("sleeve", "graphite", [
+      points(galleryPoint, circle(oilRadius), galleryLength),
+      points(ring, outlet, throat),
+    ]),
+    plate("adapter", "iron", ring, throat, outlet, [section]),
+    box("landing", "walk", [0.5, passageFloor, (passageStart + throat) / 2], [11, 1, throat - passageStart]),
     box("floor", "walk", [0.5, passageFloor, centre], [15, 1, length]),
-    skin("wall", "enamel", [points(ring, section, passageStart), points(ring, section, passageEnd)], false),
+    skin("wall", "enamel", [points(ring, section, throat), points(ring, section, passageEnd)], false),
     box("keel", "graphite", [0.5, 202.5, centre], [3, 1, length]),
   ]
   for (const s of [-1, 1]) {
@@ -63,7 +70,7 @@ function crossPassage(): Node[] {
       box("arch-" + s, "honed", [0.5 + s * 3, 202.5, centre], [1, 1, length]),
     )
   }
-  const stops = [passageStart + 1, centre - 1, passageEnd - 3]
+  const stops = [throat + 1, centre - 1, passageEnd - 3]
   for (const [i, z] of stops.entries()) {
     const bright = i !== 1
     parts.push(

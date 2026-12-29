@@ -1,5 +1,5 @@
 import type { Fill, Node, Point } from "astra-canvas"
-import { driveEnd, galleryFloor, rear } from "./layout.ts"
+import { galleryFloor, galleryLength, tread } from "./layout.ts"
 import { path, tau } from "../machine.ts"
 
 // 每一站在两壁分别画出位置曲线与一对气门的升程示意。编号朝过道内侧读。
@@ -43,17 +43,23 @@ export const gauge: Fill = {
   },
 }
 
-const firstArch = rear + 2
-export const pitch = (driveEnd - firstArch) / 8
+const firstArch = 2
+export const pitch = (galleryLength - firstArch - 2) / 8
 export const firstDial = firstArch + pitch / 2
 
 export function instruments(): Node[] {
   const parts: Node[] = []
-  const mid = (rear + driveEnd + 1) / 2
-  const length = driveEnd + 1 - rear
+  const length = galleryLength
+  const mid = length / 2
   for (const side of [-1, 1]) {
     parts.push(
-      { kind: "box", id: "sill-" + side, fill: "iron", center: [6 * side, -4, mid], size: [2, 2, length] },
+      {
+        kind: "box",
+        id: "sill-" + side,
+        fill: "iron",
+        center: [6 * side, (galleryFloor - 3) / 2, mid],
+        size: [2, -3 - galleryFloor, length],
+      },
       {
         kind: "box",
         id: "cap-" + side,
@@ -95,18 +101,18 @@ export function instruments(): Node[] {
   for (let i = 0; i <= 8; i++) {
     const t = firstDial + (i - 0.5) * pitch
     const arch = (z: number): Point[] => [
-      [-6.5, -4, z],
+      [-6.5, galleryFloor, z],
       [-6.5, 4, z],
       [-3, 7, z],
       [3, 7, z],
       [6.5, 4, z],
-      [6.5, -4, z],
+      [6.5, galleryFloor, z],
     ]
     parts.push(
       path("arch-" + i, "oxide", arch(t), 1.1),
       path("inlay-" + i, "silver", arch(t - 0.9)),
       { kind: "box", id: "lamp-" + i, fill: "beacon", center: [0, 6.5, t], size: [4, 1, 3] },
-      { kind: "box", id: "threshold-" + i, fill: "oxide", center: [0, galleryFloor, t], size: [10, 1, 1] },
+      { kind: "box", id: "threshold-" + i, fill: "oxide", center: [0, galleryFloor, t], size: [10, tread, 1] },
     )
   }
   return parts

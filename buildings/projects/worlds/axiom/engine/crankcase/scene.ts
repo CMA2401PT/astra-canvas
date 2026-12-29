@@ -1,6 +1,14 @@
 import { defineBuilding, type Node } from "astra-canvas"
 import { alloy, gaussian, shade, turning } from "../alloy.ts"
-import { counterweightRadii, mainRadius, mainStations, rear, shaftFrame } from "../crankshaft/layout.ts"
+import {
+  counterweightRadius,
+  mainRadius,
+  mainStations,
+  rear,
+  scale,
+  shaftFrame,
+  shaftLocal,
+} from "../crankshaft/layout.ts"
 import {
   circle,
   grouped,
@@ -71,58 +79,57 @@ const hood = mirror([
   [0, 535],
 ])
 
-// 各道主轴承横截面，坐标为距轴心的半宽和高度。沿缸裙实测折点收脚，
-// 特别避开第二、三道下方伸向谷内的缸体下唇。pad 是纵向回油筋的搭接面。
+// 轴承中心截面内的局部尺寸。第二道横隔板避开缸裙下唇，回油筋从其上方绕过。
 const sections: { pad: UV; skirt: UV[] }[] = [
   {
-    pad: [67, -12],
+    pad: [98, 18],
     skirt: [
-      [78, -12],
-      [78, -20],
-      [68.4, -29],
-      [64, -42],
-      [52, -48],
+      [136, 18],
+      [135, 6],
+      [118, -12],
+      [82, -35],
+      [54, -49],
     ],
   },
   {
-    pad: [73, 3],
+    pad: [82, 32],
     skirt: [
-      [95, 3],
-      [95, -9],
-      [76, -28],
-      [60, -36],
-      [46, -46],
+      [92, 32],
+      [79, 18],
+      [68, 3],
+      [63.2, -11],
+      [67, -25],
+      [54, -49],
     ],
   },
   {
-    pad: [87, 10],
+    pad: [82, 17],
     skirt: [
-      [106, 10],
-      [106, -12],
-      [89, -17],
-      [70, -25],
-      [54, -45],
+      [93, 17],
+      [85.3, 5],
+      [85.3, -6],
+      [71, -30],
+      [54, -49],
     ],
   },
   {
-    pad: [110, 18],
+    pad: [91, 14],
     skirt: [
-      [138, 18],
-      [138, 9],
-      [116, 5],
-      [111, -2],
-      [97, -9],
-      [75, -35],
+      [105, 14],
+      [101.5, 5],
+      [94, -11],
+      [76, -31],
+      [54, -49],
     ],
   },
   {
-    pad: [136, 29],
+    pad: [102, 17],
     skirt: [
-      [163, 29],
-      [151, 18],
-      [130, 6],
+      [120, 17],
+      [116, 7],
       [107, -12],
-      [85, -30],
+      [79, -35],
+      [54, -49],
     ],
   },
 ]
@@ -132,14 +139,14 @@ const seat = seatArc(mainRadius + 7)
 const lining = [...seatArc(mainRadius + 2), ...seat.slice().reverse()]
 const groove = [...seatArc(mainRadius + 3), ...seat.slice().reverse()]
 
-function stud(f: Frame, side: number, x: number, y: number, outer: boolean): Node[] {
+function stud(f: Frame, side: number, x: number, y: number, outer: boolean, k: number): Node[] {
   const bolt: Frame = (u, v, h) => f(side * x + u, y + h, v)
   const tag = (outer ? "wing-" : "") + side
   const r = outer ? 5.8 : 3.7
   const foot = outer ? -12 : -40
   const shank = r * 0.78
   return [
-    path("shank-" + tag, "iron", [bolt(0, 0, foot + shank), bolt(0, 0, 6 - shank)], shank),
+    path("shank-" + tag, "iron", [bolt(0, 0, foot + shank), bolt(0, 0, 6 - shank)], shank * k),
     lathe(
       "column-" + tag,
       "oxide",
@@ -195,7 +202,7 @@ function saddle(i: number, t: number, r: number): Node {
     pad: [x, y],
     skirt,
   } = sections[i]
-  const top: UV[] = [[38, 0], [44, -6], [51, -6], [x - 10, y], skirt[0]]
+  const top: UV[] = [[38, 0], [44, -5], [51, -5], [x - 10, y], skirt[0]]
   const leg = [...top, ...skirt.slice(1), ...root(r).slice(1).reverse()]
   const web = [...seat, ...leg, ...reflect(leg)]
   const drains = [rounded(30, 18, 7, 0, -r * 0.67)]
@@ -214,20 +221,26 @@ function saddle(i: number, t: number, r: number): Node {
       path("ring-" + s, "graphite", points(f, seat, 3 * s)),
       path("bevel-" + s, "silver", points(f, seatArc(mainRadius + 3.5), 3 * s)),
       ...drains.map((hole, j) => trace("drain-" + s + "-" + j, "honed", f, hole, 2.65 * s)),
-      ...stud(f, s, 31, 0, false),
-      ...stud(f, s, x, y, true),
+      ...stud(f, s, 32, 0, false, scale(t)),
+      ...stud(f, s, x, y, true, scale(t)),
     )
     for (const q of [-1, 1]) {
       const key = s + "-" + q
       const edge = (u: number, v: number) => f(s * u, v, q * 2.65)
+      const bend = i === 1 ? [edge(60, -9)] : []
       parts.push(
         path(
           "ledge-" + key,
           q > 0 ? "nickel" : "honed",
           top.map(([u, v]) => edge(u, v)),
         ),
-        path("brace-" + key, "oxide", [edge(33, -42), edge(56 + i * 4, -35), edge(x, y - 5)], 1.05),
-        path("rib-" + key, "satin", [edge(34, -39), edge(54 + i * 4, -33), edge(x - 2, y - 4)]),
+        path(
+          "brace-" + key,
+          "oxide",
+          [edge(33, -42), edge(54 + i * 4, -38), ...bend, edge(x, y - 5)],
+          1.25 * scale(t),
+        ),
+        path("rib-" + key, "satin", [edge(34, -39), edge(53 + i * 4, -36), ...bend, edge(x - 2, y - 4)]),
       )
     }
   }
@@ -239,25 +252,25 @@ function endBraces(side: number): Node[] {
   const start = mainStations[0]
   const end = mainStations.at(-1)!
   const heel: Frame = (x, t, h) => shaftFrame(side * x, sections[0].pad[1] + h, t)
-  const toe: Frame = (x, t, h) => shaftFrame(side * x, (x - 51) * 0.38 - 6 + h, end + t)
+  const toe: Frame = (x, t, h) => shaftFrame(side * x, Math.min(17, (x - 51) * 0.54 - 5) + h, end + t)
   const back: UV[] = [
     [35, start],
     [35, rear],
     [41, rear - 5],
     [60, rear - 5],
-    [74, -4],
-    [74, start],
+    [92, -4],
+    [92, start],
   ]
   const front: UV[] = [
     [53, 0],
-    [139, 0],
-    [139, 22],
-    [132, 29],
+    [112, 0],
+    [112, 22],
+    [105, 29],
     [90, 29],
     [53, 15],
   ]
-  const eye = rounded(21, 8, 3, 53, -4)
-  const slots = [rounded(19, 10, 4, 76, 10), rounded(30, 15, 6, 112, 14)]
+  const eye = rounded(29, 9, 3, 59, 4)
+  const slots = [rounded(19, 10, 4, 70, 10), rounded(14, 15, 5, 98, 14)]
   return [
     ...shell("heel-" + side, "iron", "graphite", heel, back, -8, 0, [eye]),
     trace("heel-cut-" + side, "honed", heel, eye, 0),
@@ -299,12 +312,12 @@ function oilReturns(side: number): Node[] {
     path("return-lip-" + side, "nickel", run(-4, 1)),
     path("return-edge-" + side, "honed", run(4, 1)),
   )
-  for (const [i, radius] of counterweightRadii.entries()) {
+  for (let i = 0; i < mainStations.length - 1; i++) {
     const a = mainStations[i]
     const length = mainStations[i + 1] - a
     const [x0, y0] = sections[i].pad
     const [x1, y1] = sections[i + 1].pad
-    const inner = radius + 5
+    const inner = counterweightRadius + 5
     const frame: Frame = (x, z, h) => shaftFrame(side * x, y0 + ((y1 - y0) * z) / length + h, a + z)
     const outline: UV[] = [
       [inner, 0],
@@ -312,10 +325,10 @@ function oilReturns(side: number): Node[] {
       [x1, length],
       [inner, length],
     ]
-    // 孔随斜拉板变宽。前两跨为窄油孔，后两跨留出宽筋并铣出斜口。
-    const margin = [1.5, 2, 4.5, 7][i]
+    // 孔宽跟随两端搭接面，靠近正时盖的两跨再铣一道斜口。
+    const margin = 1.5
     const opening = (inset: number) => {
-      const width = (x0 + x1) / 2 - inner - 5 - 2 * (margin + inset)
+      const width = (x0 + x1) / 2 - inner - 4 - 2 * (margin + inset)
       return rounded(width, length - 15 - 2 * inset, Math.min(6, width * 0.4)).map(([x, z]): UV => {
         const span = width + ((x1 - x0) * z) / length
         return [inner + margin + inset + (0.5 + x / width) * span, z + length / 2]
@@ -342,88 +355,112 @@ function oilReturns(side: number): Node[] {
   return parts
 }
 
-function valley(): Node[] {
-  // 四段等半径油槽在主轴颈下变径。底部两道开窗的竖筋落在水平底板上。
-  const start = mainStations[0] - 4
-  const end = mainStations.at(-1)! + 4
-  const rise = shaftFrame(0, 1, 0)[1] - shaftFrame(0, 0, 0)[1]
-  const foot = (t: number) => (front(0, 0, 74)[1] - shaftFrame(0, 0, t)[1]) / rise
-  const radii = counterweightRadii.map((r) => r + 4.5)
-  const cuts = radii.flatMap((r, i) => [
-    { t: i ? mainStations[i] + 3 : start, r },
-    { t: i === radii.length - 1 ? end : mainStations[i + 1] - 3, r },
-  ])
-  function bed(r: number) {
-    const flange: UV[] = [
-      ...root(r),
-      ...[45, 60, 75].map((angle): UV => {
-        const a = (angle * Math.PI) / 180
-        return [r * Math.sin(a), -r * Math.cos(a)]
-      }),
-      [r - 2, -11],
-      [r + 1, -11],
-      [r + 1, -16],
-    ]
-    return [...reflect(flange.slice(1)), ...flange]
-  }
-  const side: UV[] = [
-    ...cuts.map(({ t, r }): UV => [t, root(r)[2][1]]),
-    [end, foot(end)],
-    [start, foot(start)],
-  ]
-  const windows = radii.map((r, i) => {
-    const a = mainStations[i]
-    const b = mainStations[i + 1]
-    const bottom = foot(a) + 6
-    const top = root(r)[2][1] - 6
-    return rounded(b - a - 14, top - bottom, 5, (a + b) / 2, (bottom + top) / 2)
-  })
+// 在背板中央折出一只浅槽。两侧仍与原铸壳相接，槽底从 Y=44.5 逐渐升到 74.5。
+const backY = 74.5
+const foldZ = 351
+const ramp = 30 / (foldZ - hood[0][1])
+const floorY = (z: number) => backY + (z - foldZ) * ramp
+
+function backing(): Node[] {
+  const halfWidth = 55
+  const [x0, z0] = hood[1]
+  const [x1, z1] = hood[2]
+  const joinZ = z0 + ((halfWidth - x0) * (z1 - z0)) / (x1 - x0)
+  const notch: UV[] = [[0, foldZ], [halfWidth, foldZ], [halfWidth, joinZ]]
+  const lip: UV[] = [...notch, hood[1], hood[0]]
+  const floor: Frame = (x, z) => [x, floorY(z), z]
   const parts: Node[] = [
     plate(
       "wall",
       "carbon",
       front,
       74,
-      hood,
-      [-1, 1].map((q) => rounded(182, 103, 13, q * 97, 465)),
+      mirror([...notch, ...hood.slice(2, hood.length / 2 + 1)]),
+      [-1, 1].map((q) => rounded(145, 103, 13, q * 115.5, 465)),
     ),
-    skin(
-      "bed",
-      "valleySteel",
-      cuts.map(({ t, r }) => points(shaftFrame, bed(r), t)),
-      false,
-    ),
+    plate("floor", "carbon", floor, 0, mirror(lip)),
   ]
-  for (const [index, { t, r }] of [cuts[0], cuts.at(-1)!].entries()) {
-    const cap = mirror([...root(r), [35, root(r)[2][1]], [35, foot(t)], [0, foot(t)]])
+  for (const side of [-1, 1]) {
+    const edge = lip.slice(2).map(([x, z]): UV => [x * side, z])
+    parts.push(
+      plate("cheek-" + side, "graphite", (z, y) => [halfWidth * side, y, z], 0, [
+        [foldZ, backY],
+        [joinZ, floorY(joinZ)],
+        [joinZ, backY],
+      ]),
+      skin("fold-" + side, "graphite", [points(floor, edge), points(front, edge, 74)], false),
+    )
+  }
+  return parts
+}
+
+function valley(): Node[] {
+  const start = mainStations[0] - 4
+  const end = mainStations.at(-1)! + 4
+  const r = counterweightRadius + 6
+  // 求每道法截面与两段底板的交线。竖筋在坡折处随底板转平。
+  const foot = (t: number) => {
+    const [, y, z] = shaftFrame(0, 0, t)
+    const [, up, back] = shaftFrame(0, 1, t)
+    return Math.min((backY - y) / (up - y), (floorY(z) - y) / (up - y - (back - z) * ramp))
+  }
+  const corner = shaftLocal([0, backY, foldZ])[2]
+  const midpoints = mainStations.slice(1).map((b, i) => (mainStations[i] + b) / 2)
+  const cuts = [start, ...mainStations.slice(1, -1), ...midpoints, corner, end].sort((a, b) => a - b)
+  // 后两跨在缸裙下方提前收边。圆弧留六格回转余量，弧端向外翻边。
+  function bed(t: number) {
+    const u = (t - mainStations[1]) / (mainStations[2] - mainStations[1])
+    const angle = 60 + 19 * Math.min(1, Math.max(0, u))
+    const arc = (a: number, radius: number): UV => {
+      const rad = (a * Math.PI) / 180
+      return [radius * Math.sin(rad), -radius * Math.cos(rad)]
+    }
+    const flange: UV[] = [
+      ...root(r),
+      arc(38, r),
+      arc(49, r),
+      arc((49 + angle) / 2, r),
+      arc(angle, r),
+      arc(angle, r + 3),
+      arc(angle - 4, r + 3),
+    ]
+    return [...reflect(flange.slice(1)), ...flange]
+  }
+  const railTop = root(r)[2][1]
+  const side: UV[] = [
+    ...cuts.map((t): UV => [t, railTop]),
+    ...cuts.map((t): UV => [t, foot(t)]).reverse(),
+  ]
+  const windows = mainStations.slice(1).map((b, i) => {
+    const a = mainStations[i]
+    const bottom = Math.max(foot(a), foot(b)) + 6
+    const top = railTop - 6
+    return rounded(b - a - 14, top - bottom, 5, (a + b) / 2, (bottom + top) / 2)
+  })
+  const parts: Node[] = [
+    ...backing(),
+    skin("bed", "valleySteel", cuts.map((t) => points(shaftFrame, bed(t), t)), false),
+  ]
+  for (const [index, t] of [start, end].entries()) {
+    const cap = mirror([...root(r), [35, railTop], [35, foot(t)], [0, foot(t)]])
     parts.push(
       plate("end-" + index, "iron", shaftFrame, t, cap),
-      path("lip-" + index, "pewter", points(shaftFrame, bed(r), t)),
+      path("lip-" + index, "pewter", points(shaftFrame, bed(t), t)),
     )
   }
   for (const s of [-1, 1]) {
     const rail: Frame = (t, y, x) => shaftFrame(s * x, y, t)
+    const rim = (t: number, i: number) => shaftFrame(...bed(t).at(s > 0 ? -i : i - 1)!, t)
     parts.push(
       ...shell("rail-" + s, "oxide", "graphite", rail, side, 31, 35, windows, "carbon"),
       ...windows.map((hole, i) => trace("port-" + s + "-" + i, "pewter", rail, hole, 35)),
-      path(
-        "edge-" + s,
-        "satin",
-        cuts.map(({ t, r }) => rail(t, -11, r - 2)),
-      ),
-      path(
-        "seam-" + s,
-        "soot",
-        cuts.map(({ t, r }) => rail(t, -16, r + 1)),
-      ),
+      path("edge-" + s, "satin", cuts.map((t) => rim(t, 3))),
+      path("seam-" + s, "soot", cuts.map((t) => rim(t, 1))),
       ...oilReturns(s),
       ...endBraces(s),
     )
   }
-  for (const [i, t] of mainStations.entries()) {
-    const r = ((radii[i - 1] ?? radii[0]) + (radii[i] ?? radii.at(-1)!)) / 2
-    parts.push(saddle(i, t, r))
-  }
+  for (const [i, t] of mainStations.entries()) parts.push(saddle(i, t, r))
   return parts
 }
 
@@ -642,15 +679,17 @@ export default defineBuilding({
     },
   },
   build() {
-    return grouped(
-      [
-        { id: "valley", name: "缸间谷与主轴承盖", kind: "group", children: valley() },
-        { id: "sump", name: "散热油底壳", kind: "group", children: sump() },
-        { id: "timing", name: "正时前盖", kind: "group", children: timingCover() },
-        { id: "drive", name: "曲轴减振轮", kind: "group", children: damper() },
-      ],
-      1.03,
-    )
+    return [
+      ...grouped([{ id: "valley", name: "缸间谷与主轴承盖", kind: "group", children: valley() }], 1.3),
+      ...grouped(
+        [
+          { id: "sump", name: "散热油底壳", kind: "group", children: sump() },
+          { id: "timing", name: "正时前盖", kind: "group", children: timingCover() },
+          { id: "drive", name: "曲轴减振轮", kind: "group", children: damper() },
+        ],
+        1.03,
+      ),
+    ]
   },
   cameras: [
     {
