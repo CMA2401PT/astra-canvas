@@ -232,8 +232,8 @@ export function browseCatalog(
     }
   }
 
-  // Top-level project view
-  if (currentDir === rootDir) {
+  // External flat workspace root (without @/projects/ hierarchy)
+  if (!hasProjectsPrefix && currentDir === rootDir) {
     const tops = projectItems.filter((i) => i.group === "project")
     const visibleTops = generatorsOnly
       ? tops.filter(
@@ -252,7 +252,7 @@ export function browseCatalog(
     }
   }
 
-  // Inside a specific project or sub-folder (e.g. "@/projects/atlas" or "@/projects/atlas/islands" or external dir)
+  // Inside "@/projects" or any nested tier/project/sub-folder (e.g. "@/projects/worlds", "@/projects/worlds/atlas/islands")
   const basePrefix = currentDir.endsWith("/") ? currentDir.slice(0, -1) : currentDir
   const descendants = projectItems.filter(
     (i) => i.path !== basePrefix && i.path.startsWith(basePrefix + "/") && matchesFilter(i),
@@ -284,14 +284,24 @@ export function browseCatalog(
     }
   }
 
-  // Deduplicate items inside folderBuckets
+  // Include external standalone projects (e.g. opened outside buildings/projects/) at root level
+  if (currentDir === rootDir) {
+    for (const item of projectItems) {
+      if (item.group === "project" && !item.path.startsWith("@/projects/") && matchesFilter(item)) {
+        directItems.push(item)
+      }
+    }
+  }
+
+  // Deduplicate items inside folderBuckets; keep worlds -> towns -> showcase order at projects root
+  const tierOrder: Record<string, number> = { worlds: 0, towns: 1, showcase: 2 }
   const folders: TreeFolder[] = [...folderBuckets.entries()]
     .map(([path, rawList]) => {
       const unique = [...new Map(rawList.map((i) => [i.path, i])).values()]
       const name = path.split("/").at(-1) ?? path
       const selfItem = byPath.get(path)
-      const childCount = unique.filter((i) => i.path !== path).length
-      const previews = unique
+      const topList = selfItem ? unique.filter((i) => i.path !== path) : unique.filter((i) => i.group === "project")
+      const previews = (topList.length ? topList : unique)
         .map((i) => i.preview)
         .filter((p): p is string => !!p)
         .slice(0, 4)
@@ -300,13 +310,18 @@ export function browseCatalog(
         name,
         title: folderTitle(path, name),
         summary: folderSummary(path),
-        count: childCount || unique.length,
+        count: topList.length || unique.length,
         generatorCount: unique.filter(isGenerator).length,
         previews,
         item: selfItem,
       }
     })
-    .sort((a, b) => a.title.localeCompare(b.title, "zh-Hans"))
+    .sort((a, b) => {
+      const ao = tierOrder[a.name] ?? 99
+      const bo = tierOrder[b.name] ?? 99
+      if (ao !== bo) return ao - bo
+      return a.title.localeCompare(b.title, "zh-Hans")
+    })
 
   directItems.sort(
     (a, b) =>

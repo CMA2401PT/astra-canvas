@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { ROOT, composeProject, measure, rasterize, subtree } from "astra-canvas"
-import sanctuary from "../buildings/projects/fractal/scene.ts"
+import sanctuary from "../buildings/shared/landmarks/fantasy/cloud-citadel/scene.ts"
 
 test("云上丹阙在自己的定义中三岔递归，末梢仍能独立展开整座楼阁", () => {
   const scene = composeProject(sanctuary)

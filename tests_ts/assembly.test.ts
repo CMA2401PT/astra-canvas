@@ -17,7 +17,13 @@ import {
   type Node,
 } from "astra-canvas"
 import { loadDocument } from "../src/workspace/load.ts"
-const { base: city } = await loadDocument("buildings/projects/harbor", { defaults: true })
+import blockDistrict from "../buildings/shared/architecture/modern/district/scene.ts"
+const city = defineBuilding({
+  name: "测试街区",
+  build({ place }) {
+    return [place("block-0-0", blockDistrict, { params: { width: 40, depth: 30 } })]
+  },
+})
 import grove from "../buildings/shared/nature/trees/grove/scene.ts"
 
 function office(name: string, color: string) {
@@ -191,10 +197,10 @@ test("lots 考虑偏心、旋转、退界及选型失败，密度与排列可复
 })
 
 test("单文件、子树参数试验和无头求值不覆盖编辑文件", async () => {
-  const path = "buildings/projects/garden/edits.json"
+  const path = "buildings/projects/worlds/atlas/edits.json"
   const raw = await readFile(path, "utf8")
-  const trial = await loadDocument("buildings/projects/garden", {
-    subtree: "hills/grove/oak-0-0",
+  const trial = await loadDocument("buildings/projects/showcase/landscape-town", {
+    subtree: "boulevard/west-tree-0-0",
     params: { height: 20 },
     seed: 99,
   })

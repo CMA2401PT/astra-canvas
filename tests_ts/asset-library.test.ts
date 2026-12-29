@@ -19,16 +19,16 @@ async function temporary(t: TestContext) {
 }
 
 test("共享素材按引用出现一次，作品内保留归属，支持同时查类别、用途、来源和参数", async () => {
-  const items = (await projectList(workspace("@/projects/atlas"), [], [])).items
+  const items = (await projectList(workspace("@/projects/worlds/atlas"), [], [])).items
   const wheels = await findAssets(buildings, "游乐园 cabins")
   assert.deepEqual(wheels.matches.map((m) => m.path).sort(), [
-    "@/projects/atlas/islands/wheel",
-    "@/projects/harbor/island/wheel",
+    "@/projects/worlds/atlas/islands/wheel",
+    "@/shared/landmarks/monument/star-wheel",
   ])
   for (const { path, sample, owner } of wheels.matches) {
     const found = items.filter((i) => i.path === path)
     assert.equal(found.length, 1)
-    assert(isShared(found[0]) && found[0].group === "child")
+    assert(isShared(found[0]))
     assert.equal(found[0].owner, owner)
     assert.deepEqual(sample, found[0].info?.sample)
     assert(sample && sample.controls.includes("radius"))
@@ -36,20 +36,20 @@ test("共享素材按引用出现一次，作品内保留归属，支持同时�
   }
   assert(
     (await findAssets(buildings, "初春号 植被")).matches.some(
-      (m) => m.path === "@/projects/first-spring/wilds/conifer",
+      (m) => m.path === "@/projects/worlds/first-spring/wilds/conifer",
     ),
   )
-  assert(!(await findAssets(buildings, "林线")).matches.some((m) => m.path === "@/projects/first-spring/wilds"))
+  assert(!(await findAssets(buildings, "林线")).matches.some((m) => m.path === "@/projects/worlds/first-spring/wilds"))
   assert(
     (await findAssets(buildings, "林线", true)).matches.some(
-      (m) => m.path === "@/projects/first-spring/wilds" && m.category === "案例",
+      (m) => m.path === "@/projects/worlds/first-spring/wilds" && m.category === "案例",
     ),
   )
   const empty = await findAssets(buildings, "没有这种构件-0ff3", true)
   assert.equal(empty.total, 0)
   assert.match(empty.next, /不能说明/)
   const forest = JSON.parse(cli(["find", "初春号", "林线", "--all"]))
-  assert.equal(forest.matches[0].path, "@/projects/first-spring/wilds")
+  assert.equal(forest.matches[0].path, "@/projects/worlds/first-spring/wilds")
   assert.match(forest.matches[0].ownerTitle, /初春号/)
   const split = await findAssets(buildings, "天使像 廊桥")
   assert.equal(split.total, 0)
@@ -81,12 +81,12 @@ test("检索不执行自定义库的模块，损坏的说明不会阻塞其他�
 })
 
 test("试放比较实际体素占地，指出参数缺口与修正，不写入场景", async (t) => {
-  const path = "@/projects/atlas/islands/wheel"
+  const path = "@/projects/worlds/atlas/islands/wheel"
   const result = JSON.parse(
     cli([
       "fit",
       path,
-      "@/projects/harbor/island/wheel",
+      "@/shared/landmarks/monument/star-wheel",
       "--size",
       "46,50,12",
       "--param",
@@ -121,7 +121,7 @@ test("试放比较实际体素占地，指出参数缺口与修正，不写入�
 })
 
 test("资产目录按层级逐级浏览，不平铺摊开，并识别可编程生成标记", async () => {
-  const { items, folders } = await projectList(workspace("@/projects/atlas"), [], [])
+  const { items, folders } = await projectList(workspace("@/projects/worlds/atlas"), [], [])
   assert(folders["@/shared/architecture"]?.title === "建筑与建筑群")
   assert(folders["@/shared/architecture/chinese"]?.title === "中式建筑")
 
@@ -159,15 +159,20 @@ test("资产目录按层级逐级浏览，不平铺摊开，并识别可编程�
   assert.equal(cnGenOnly.folders.length, 0)
   assert(cnGenOnly.items.length > 0 && cnGenOnly.items.every(isGenerator))
 
-  // 作品根级只显示顶层作品；进入星海图志后逐级展开 islands -> wheel
+  // 作品根级按体量分三层目录（大型世界 / 城镇与建筑群 / 特性示例）；逐级展开 worlds -> atlas -> islands -> wheel
   const projRoot = browseCatalog(items, folders, "project")
-  assert(projRoot.items.some((i) => i.path === "@/projects/atlas"))
-  assert(!projRoot.items.some((i) => i.path === "@/projects/atlas/islands/wheel"))
-  const atlasLevel = browseCatalog(items, folders, "project", "@/projects/atlas")
-  assert(atlasLevel.folders.some((f) => f.path === "@/projects/atlas/islands"))
-  assert(!atlasLevel.items.some((i) => i.path === "@/projects/atlas/islands/wheel"))
-  const islandsLevel = browseCatalog(items, folders, "project", "@/projects/atlas/islands")
-  assert(islandsLevel.items.some((i) => i.path === "@/projects/atlas/islands/wheel" && isGenerator(i)))
+  assert.deepEqual(
+    projRoot.folders.map((f) => f.path),
+    ["@/projects/worlds", "@/projects/towns", "@/projects/showcase"],
+  )
+  const worldsLevel = browseCatalog(items, folders, "project", "@/projects/worlds")
+  assert(worldsLevel.folders.some((f) => f.path === "@/projects/worlds/atlas"))
+  assert(!worldsLevel.items.some((i) => i.path === "@/projects/worlds/atlas/islands/wheel"))
+  const atlasLevel = browseCatalog(items, folders, "project", "@/projects/worlds/atlas")
+  assert(atlasLevel.folders.some((f) => f.path === "@/projects/worlds/atlas/islands"))
+  assert(!atlasLevel.items.some((i) => i.path === "@/projects/worlds/atlas/islands/wheel"))
+  const islandsLevel = browseCatalog(items, folders, "project", "@/projects/worlds/atlas/islands")
+  assert(islandsLevel.items.some((i) => i.path === "@/projects/worlds/atlas/islands/wheel" && isGenerator(i)))
 
   // find 也能返回 generator 标记，并支持用中文文件夹主题词搜索
   const foundGen = await findAssets(buildings, "可编程 中式")
@@ -205,7 +210,7 @@ test("按需加入目录不更改 TS，默认版不读取引入项，打包带�
   const dir = join(root, "town")
   cli(["new", dir])
   const scene = await readFile(join(dir, "scene.ts"), "utf8")
-  const design = "@/projects/atlas/islands/maze"
+  const design = "@/projects/worlds/atlas/islands/maze"
   const layer: Layer = { imports: [design], placements: [{ id: "a", design, params: { cols: 6, rows: 8 } }] }
   await writeFile(join(dir, "edits.json"), JSON.stringify(layer))
   const doc = await loadDocument(dir)
@@ -221,12 +226,12 @@ test("按需加入目录不更改 TS，默认版不读取引入项，打包带�
   const reopened = await loadDocument(pkg)
   assert.deepEqual(rasterize(reopened.project).cells, rasterize(doc.project).cells)
   assert.equal(
-    JSON.parse(await readFile(join(pkg, "buildings/projects/atlas/islands/maze/asset.json"), "utf8")).share,
+    JSON.parse(await readFile(join(pkg, "buildings/projects/worlds/atlas/islands/maze/asset.json"), "utf8")).share,
     true,
   )
   for (const bad of [
-    "@/projects/atlas/precinct",
-    "@/projects/atlas/../shared/helix-tower",
+    "@/projects/worlds/atlas/precinct",
+    "@/projects/worlds/atlas/../shared/helix-tower",
     "@/../escape",
     "file.ts",
     "@/shared//sampan",

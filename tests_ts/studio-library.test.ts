@@ -5,8 +5,8 @@ import { fills, palette, terrainHeight } from "../src/scene/builtins.ts"
 import { composeProject } from "../src/scene/document.ts"
 import { rasterize } from "../src/voxel/raster.ts"
 import type { Part } from "../src/scene/types.ts"
-const { base: garden } = await loadDocument("buildings/projects/garden", { defaults: true })
-import solstice from "../buildings/projects/solstice/scene.ts"
+const { base: landscape } = await loadDocument("buildings/projects/showcase/landscape-town", { defaults: true })
+import solstice from "../buildings/projects/towns/solstice/scene.ts"
 
 function paint(part: Part) {
   const { cells, materials, warnings } = rasterize({
@@ -60,7 +60,18 @@ test("不同奇偶宽度的树都有树根、树冠和空隙", () => {
 })
 
 test("有厚度的四点面沿局部 Z 轴画虚线、橙线和双侧护栏", () => {
-  const drive = composeProject(garden).index.get("drive")!.part
+  const drive: Part = {
+    id: "drive",
+    kind: "face",
+    fill: "road",
+    thickness: 2,
+    points: [
+      [-9, 1, -36],
+      [-9, 1, 36],
+      [9, 1, 36],
+      [9, 1, -36],
+    ],
+  }
   const road = paint(drive)
   for (let z = -36; z < 36; z++) {
     assert.equal(road.get("0,0," + z) === "porcelain", (z + 36) % 8 < 4)
@@ -86,7 +97,7 @@ test("丘陵的草皮、土层和山岩按同一高度函数铺设", () => {
 })
 
 test("两件作品的相机、材质、部件和填充均可直接使用", () => {
-  for (const p of [solstice, garden]) {
+  for (const p of [solstice, landscape]) {
     const { project, warnings } = composeProject(p, {})
     assert.deepEqual(warnings, [])
     for (const fn of Object.values(project.fills)) assert(project.palette[fn.preview])

@@ -34,7 +34,7 @@ test("合院按实际檐宽安置厢房和铺面，转向后不与相邻屋面�
 test("城门展宽时相邻市集收进屋檐，临水树干让出翼角", async () => {
   for (const gateBays of [5, 7, 9, 11])
     for (const mirror of [0, 1]) {
-      const { index, instances } = await loadDocument("@/projects/jinzhou", { params: { gateBays, mirror } })
+      const { index, instances } = await loadDocument("@/projects/towns/jinzhou", { params: { gateBays, mirror } })
       const { half } = gatePlan(gateBays)
       for (const id of ["kiln", "east-bazaar", "silk-1-5", "silk--1-5", "lane-1-1", "lane--1-1"]) {
         const x = index.get(id)!.part.transform!.translate![0]
@@ -50,7 +50,7 @@ test("云津阙独立生成，南市经桥、城门、台阶和折殿到后殿�
     { gap: 0, mirror: 0, gateBays: 5, peak: 3 },
     { gap: 12, mirror: 1, gateBays: 11, peak: 4 },
   ]) {
-    const doc = await loadDocument("@/projects/jinzhou", { params })
+    const doc = await loadDocument("@/projects/towns/jinzhou", { params })
     assert(!doc.sources.some((s) => s.endsWith(".schem")))
     const { cells, warnings } = rasterize(doc.project)
     assert.deepEqual(warnings, [])

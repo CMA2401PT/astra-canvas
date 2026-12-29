@@ -120,7 +120,7 @@ test("OBJ 无效面和 MTL 色值有行号，非法参数给出诊断", () => {
 })
 
 test("工作台能加载独立地标和关联的 OBJ、MTL 文件", async () => {
-  const dir = fileURLToPath(new URL("../buildings/projects/atlas/islands/beacon", import.meta.url))
+  const dir = fileURLToPath(new URL("../buildings/projects/worlds/atlas/islands/beacon", import.meta.url))
   const doc = await loadDocument(dir, { defaults: true, params: { scale: 0.5 } })
   assert.equal(doc.project.scene.title, "白帆信标")
   assert(doc.files.some((path) => path.endsWith("beacon.obj")))

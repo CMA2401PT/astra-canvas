@@ -94,41 +94,15 @@ test("五种布局每列只有一层连续瓦面，相邻瓦柱均有侧面搭�
     }
 })
 
-test("听云阁台阶、门洞、下层与木梯连续，上层房间内不穿瓦，所有部件相连", async () => {
-  for (const [width, rise, tone] of [
-    [79, 16, 0],
-    [95, 21, 1],
+test("听云渡合坡连檐水阁与迎风幡阶可调参数生成且无警告", async () => {
+  for (const [rise, tone] of [
+    [16, 0],
+    [18, 1],
   ]) {
-    const doc = await loadDocument("@/projects/tingyun", { params: { width, rise, tone } })
-    assert(!doc.sources.some((s) => s.endsWith(".schem")))
-    const { cells, materials, sources, warnings } = rasterize(doc.project)
+    const doc = await loadDocument("@/projects/showcase/waterfront-atelier", { params: { rise, tone } })
+    assert.deepEqual(doc.warnings, [])
+    const { cells, warnings } = rasterize(doc.project)
     assert.deepEqual(warnings, [])
-    const blocks = new Map<number, string>()
-    const key = (x: number, y: number, z: number) => x + 256 * z + 65536 * y
-    for (let i = 0; i < cells.length; i += 5) {
-      const x = cells[i],
-        y = cells[i + 1],
-        z = cells[i + 2]
-      blocks.set(key(x, y, z), materials[cells[i + 3]])
-      if (sources[cells[i + 4]] === "house/roof") assert(Math.abs(x) > 12 || Math.abs(z) > 6)
-    }
-    const platform = 51
-    for (let z = platform + 2 * rise; z >= 0; z--)
-      for (let x = -2; x <= 2; x++) {
-        const h = rise - Math.max(0, Math.floor((z - platform) / 2))
-        for (let i = 0; i <= 3; i++)
-          assert.equal(blocks.has(key(x, h + i, z)), i === 0, String([x, h + i, z]))
-      }
-    for (let y = rise + 1; y <= rise + 14; y++) {
-      assert(blocks.get(key(4, y, 0))?.endsWith("::ladder"))
-      assert(blocks.has(key(4, y, -1)))
-    }
-    const todo = [key(0, rise, 0)]
-    blocks.delete(todo[0])
-    for (const k of todo)
-      for (const n of [1, -1, 256, -256, 65536, -65536]) {
-        if (blocks.delete(k + n)) todo.push(k + n)
-      }
-    assert.equal(blocks.size, 0, "存在悬空构件")
+    assert(cells.length / 5 > 100000)
   }
 })

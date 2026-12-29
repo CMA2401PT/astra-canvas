@@ -173,7 +173,7 @@ test("导出使用最终格子，保留负坐标、朝向、跨分块连接，�
 })
 
 test("工作台导出拒绝跨站或过期快照", async (t) => {
-  const service = await serve("buildings/projects/garden", 0, false, { defaults: true })
+  const service = await serve("buildings/projects/towns/solstice", 0, false, { defaults: true })
   t.after(service.close)
   const post = (origin: string) =>
     fetch(service.url + "/java/schem", {

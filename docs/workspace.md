@@ -10,7 +10,7 @@
 
 | 输入 | 从哪里找 |
 | --- | --- |
-| `buildings/projects/atlas` | AstraCanvas 仓库根目录 |
+| `buildings/projects/worlds/atlas` | AstraCanvas 仓库根目录 |
 | `./islands/beacon` 或 `../scene.ts` | 当前建筑目录 |
 | `@/shared/architecture/modern/helix-tower` | 当前工程配置的建筑库。独立打开外部库中的建筑时，若它没有自己的配置，会沿用这个库 |
 | `~/作品/钟楼` 或绝对路径 | 工作台所在电脑上的目录或 TypeScript 入口 |
@@ -19,10 +19,10 @@
 
 ## 看一个真实的建筑
 
-[白帆信标](../buildings/projects/atlas/islands/beacon/scene.ts)的几何来自模型文件，[白帆岛](../buildings/projects/atlas/islands/retreat/scene.ts)决定把它放在哪个台座上，[群岛](../buildings/projects/atlas/islands/scene.ts)再把整座岛放进[城市](../buildings/projects/atlas/scene.ts)。四层都有各自的默认参数。
+[白帆信标](../buildings/projects/worlds/atlas/islands/beacon/scene.ts)的几何来自模型文件，[白帆岛](../buildings/projects/worlds/atlas/islands/retreat/scene.ts)决定把它放在哪个台座上，[群岛](../buildings/projects/worlds/atlas/islands/scene.ts)再把整座岛放进[城市](../buildings/projects/worlds/atlas/scene.ts)。四层都有各自的默认参数。
 
 ```text
-buildings/projects/atlas/
+buildings/projects/worlds/atlas/
 ├── scene.ts
 ├── zones.ts
 ├── islands/
@@ -47,11 +47,11 @@ buildings/projects/atlas/
 
 | 想做什么 | 运行什么 |
 | --- | --- |
-| 查看实际加载的建筑、实例数、私有方块和依赖文件 | `./astra-canvas files "@/projects/atlas"` |
-| 确定某个实例来自哪份代码，查看实际参数和世界边界 | `./astra-canvas evaluate "@/projects/atlas" --structure --part islands/retreat/beacon` |
-| 只显示城里的这一件，保留当前位置与改动 | `./astra-canvas render "@/projects/atlas" --solo islands/retreat/beacon --camera all --out out/lamp.png` |
-| 从信标的默认参数开始，临时缩小一半 | `./astra-canvas evaluate "@/projects/atlas" --subtree islands/retreat/beacon --param scale=0.5` |
-| 直接编辑信标自己的工程 | `./astra-canvas studio "@/projects/atlas/islands/beacon" --web` |
+| 查看实际加载的建筑、实例数、私有方块和依赖文件 | `./astra-canvas files "@/projects/worlds/atlas"` |
+| 确定某个实例来自哪份代码，查看实际参数和世界边界 | `./astra-canvas evaluate "@/projects/worlds/atlas" --structure --part islands/retreat/beacon` |
+| 只显示城里的这一件，保留当前位置与改动 | `./astra-canvas render "@/projects/worlds/atlas" --solo islands/retreat/beacon --camera all --out out/lamp.png` |
+| 从信标的默认参数开始，临时缩小一半 | `./astra-canvas evaluate "@/projects/worlds/atlas" --subtree islands/retreat/beacon --param scale=0.5` |
+| 直接编辑信标自己的工程 | `./astra-canvas studio "@/projects/worlds/atlas/islands/beacon" --web` |
 
 ## 在工作台里找到它
 
@@ -126,7 +126,7 @@ export default defineBuilding({
 })
 ```
 
-一份定义可以只调用子建筑，可以直接产生几何形体，也能同时做这两件事。单个建筑的 `palette` 和 `fills` 随其定义一起加载。不同建筑可以各自定义 `glass`，同名建筑若还用了同名素材，需给它们分配不同且稳定的 `namespace`。只有要在「场景 ＋」菜单里出现的建筑才需要列入 `catalog`。参见[组合、测量与填充](buildings.md)、[用模型生成建筑](obj.md)和[有限递归](../buildings/projects/fractal/README.md)。
+一份定义可以只调用子建筑，可以直接产生几何形体，也能同时做这两件事。单个建筑的 `palette` 和 `fills` 随其定义一起加载。不同建筑可以各自定义 `glass`，同名建筑若还用了同名素材，需给它们分配不同且稳定的 `namespace`。只有要在「场景 ＋」菜单里出现的建筑才需要列入 `catalog`。参见[组合、测量与填充](buildings.md)、[用模型生成建筑](obj.md)和[有限递归](../buildings/shared/landmarks/fantasy/cloud-citadel/README.md)。
 
 ## 建筑库和迁移
 

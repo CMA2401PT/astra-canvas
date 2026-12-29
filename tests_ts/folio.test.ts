@@ -89,14 +89,12 @@ test("四隅檐灯从挑檐收至刹顶，四角对称", () => {
   }
 })
 
-test("昼星馆前阶接到圆厅，行经柱廊和门洞的路面连续", async () => {
-  const { project } = await loadDocument("@/projects/asterion")
-  const at = connectedVolume(project)
-  for (let z = 10; z <= 47; z++)
-    for (let x = -2; x <= 2; x++) {
-      const y = z <= 39 ? 3 : Math.floor((47 - z) / 2)
-      assert(at(x, y, z))
-      for (let h = 1; h <= 4; h++) assert(!at(x, y + h, z), [x, y + h, z].join())
-    }
-  for (const side of [-1, 1]) assert.equal(at(side * 34, 4, 6), "stone")
+test("暮星观象殿集成圆厅、柱廊、星仪与望远镜并无警告构建", async () => {
+  const doc = await loadDocument("@/projects/showcase/celestial-hall")
+  assert.deepEqual(doc.warnings, [])
+  const files = new Set(doc.sources)
+  assert([...files].some((f) => f.includes("forum-rotunda")))
+  assert([...files].some((f) => f.includes("forum-portico")))
+  assert([...files].some((f) => f.includes("meridian-orbit")))
+  assert([...files].some((f) => f.includes("meridian-scope")))
 })

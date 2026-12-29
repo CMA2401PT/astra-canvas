@@ -139,18 +139,23 @@ test("列表读取当前建筑及自定义库，打开失败保留原工程，�
 })
 
 test("检索结果可以直接打开，同名建筑按完整路径区分，工作台和 CLI 分组一致", async () => {
-  const { items } = await projectList(workspace(join(buildings, "projects", "plan")), [], [])
+  const { items } = await projectList(workspace(join(buildings, "projects", "showcase", "landscape-town")), [], [])
   const groups = new Map(items.map(({ path, group }) => [path, group]))
-  assert.equal(groups.get("@/projects/atlas"), "project")
-  assert.equal(groups.get("@/projects/atlas/islands/wheel"), "child")
+  assert.equal(groups.get("@/projects/worlds/atlas"), "project")
+  assert.equal(groups.get("@/projects/worlds/atlas/islands/wheel"), "child")
   assert.equal(groups.get("@/shared/architecture/modern/helix-tower"), "library")
   const paths = JSON.parse(cli(["list", "@/shared"])).buildings as string[]
   assert(paths.includes("@/shared/nature/trees/cherry-tree") && paths.includes("@/shared/nature/trees/street-tree"))
-  assert(paths.every((path) => groups.get(path) === "library" && !path.includes("\\")))
+  assert(
+    paths.every((path) => {
+      const g = groups.get(path)
+      return (g === "library" || g === "child") && !path.includes("\\")
+    }),
+  )
   const { matches } = JSON.parse(cli(["list", "--search", "摩天轮"]))
   const names = matches.map((item: { path: string }) => item.path)
-  assert(names.includes("@/projects/atlas/islands/wheel"))
-  assert(names.includes("@/projects/harbor/island/wheel"))
+  assert(names.includes("@/projects/worlds/atlas/islands/wheel"))
+  assert(names.includes("@/shared/landmarks/monument/star-wheel"))
   assert.equal(new Set(names).size, names.length)
   const helix = JSON.parse(cli(["list", "@/shared", "--search", "HELIX"]))
   assert.deepEqual(helix.matches, [{ path: "@/shared/architecture/modern/helix-tower", title: "白帆旋塔" }])

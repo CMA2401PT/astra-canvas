@@ -40,10 +40,10 @@ npm ci
 
 | 类别 | 位置 | 引用写法 |
 | --- | --- | --- |
-| 整件作品 | `buildings/projects/<作品>/` | `@/projects/atlas` |
+| 整件作品 | `buildings/projects/<作品>/` | `@/projects/worlds/atlas` |
 | 作品私有子建筑 | 作品目录内（逐级子节点） | `./tree/scene.ts` |
 | 跨作品复用部件 | `buildings/shared/<类别>/<主题>/`（[说明](buildings/shared/README.md)） | `@/shared/nature/trees/cherry-tree` |
-| 原位共享部件 | 作品内的 `asset.json` 标记 `share` | `@/projects/atlas/islands/maze` |
+| 原位共享部件 | 作品内的 `asset.json` 标记 `share` | `@/projects/worlds/atlas/islands/maze` |
 
 `@/` 默认指向 [buildings/](buildings/)，外部工程可通过 `astra.json` 自定义根目录。旧路径迁移见[迁移说明](docs/workspace.md#建筑库和迁移)。
 
@@ -51,41 +51,49 @@ npm ci
 
 ```sh
 ./astra-canvas list --search "摩天轮"
-./astra-canvas evaluate "@/projects/atlas" --structure --part islands/garden/wheel
-./astra-canvas render "@/projects/atlas" --solo islands/garden/wheel --camera all --out out/wheel.png
+./astra-canvas evaluate "@/projects/worlds/atlas" --structure --part islands/garden/wheel
+./astra-canvas render "@/projects/worlds/atlas" --solo islands/garden/wheel --camera all --out out/wheel.png
 ./astra-canvas render "@/projects/harbor" --subtree block-2-0/lot-1-1 --param floors=21 --out out/tall.png
 ```
 
-`@/projects/atlas/islands/wheel` 是**定义路径**，`islands/garden/wheel` 是城里的**实例 ID**。`--solo` 保留城内摆放、参数和笔触；`--subtree` 从定义的默认值独立试做；`evaluate --cell 8,1,0` 可反查单个体素的材质与来源。
+`@/projects/worlds/atlas/islands/wheel` 是**定义路径**，`islands/garden/wheel` 是城里的**实例 ID**。`--solo` 保留城内摆放、参数和笔触；`--subtree` 从定义的默认值独立试做；`evaluate --cell 8,1,0` 可反查单个体素的材质与来源。
 
 ## 绑定方块与导出
 
 ```sh
-./astra-canvas pack "@/projects/plan" --out out/river
+./astra-canvas pack "@/projects/showcase/landscape-town" --out out/river
 ./astra-canvas blocks 铁栏杆
-./astra-canvas bindings "@/projects/atlas" --solo islands/retreat/beacon --missing
-./astra-canvas export "@/projects/atlas" --solo islands/retreat/beacon --out out/beacon.schem
+./astra-canvas bindings "@/projects/worlds/atlas" --solo islands/retreat/beacon --missing
+./astra-canvas export "@/projects/worlds/atlas" --solo islands/retreat/beacon --out out/beacon.schem
 ```
 
 模型和体素创作无需游戏资源。查询方块、Java 预览及 Sponge v3 `.schem` 导出需要[本地 R3 资源包](docs/java.md#资源和精度)。未绑定的格子导出为空气。
 
 ## 参考作品
 
+### 大型世界（`projects/worlds/`）
+
 | 作品 | 重点参考 |
 | --- | --- |
-| [潮生埠](buildings/projects/tideway/scene.ts) | [从种子生成楼群](docs/city.md)，按凸体切楼层，布置店招、室内和楼间连廊 |
-| [云津阙](buildings/projects/jinzhou/scene.ts) | [从新天堂的屋面关系生成中式楼群](docs/jinzhou.md)，折殿、双层廊桥、三券城门与前店后宅 |
-| [听云阁](buildings/projects/tingyun/scene.ts) | [手定平面与建筑细部](docs/atelier.md)，合坡瓦顶、幡阶、鹰喙门和折坡谷仓的复用方法 |
-| [昼星馆](buildings/projects/asterion/scene.ts) | [拾构 · 建筑图录](docs/folio.md)，从 11 张地图取样的 12 件可调构件，含水台接廊和星仪入厅的组合示例 |
-| [灯市渡](buildings/projects/lantern-quay/scene.ts)与[暮星门](buildings/projects/vesper/scene.ts) | [拾构 · 卷二](docs/collection.md)，36 件建筑、构件、陈设与地标，含曲桥接岸、天使换翼与游龙造型。[按地图查找](docs/collection-sources.md) |
-| [河畔新区](buildings/projects/plan/scene.ts) | [框选地块](docs/workspace.md#先画一块地)并从菜单放置共享建筑 |
-| [松湾立交](buildings/projects/crossing/README.md) | [画道路和地形](docs/landscape.md)，从路口拉出匝道，在山地开挖河湖 |
-| [山麓花园](buildings/projects/garden/README.md) | 树根随地形起伏，控制树冠与花色 |
-| [镜池莲灯](docs/forms.md) | 放样塔身、弯曲莲瓣与布尔差集拱门 |
-| [曦轮庭](buildings/projects/solstice/README.md) | 拖动控制点实时改变日冕半径 |
-| [云上丹阙](buildings/projects/fractal/README.md) | 有限递归生成浮岛 |
-| [镜潮湾](buildings/projects/harbor/README.md) | 同一套楼型排布 12 个街区 |
-| [星海图志](buildings/projects/atlas/README.md) | 1280 × 1160 格海湾、分区地形与 [OBJ 信标](docs/obj.md) |
+| [初春号](buildings/projects/worlds/first-spring/README.md) | 默认启动作品：融雪高山谷、仿星器电站、算力梯田与 29 个嵌套子场景 |
+| [星海图志](buildings/projects/worlds/atlas/README.md) | 1280 × 1160 格海湾、分区地形、群岛游园与 [OBJ 信标](docs/obj.md) |
+| [ASTRA · 万物可解](buildings/projects/worlds/axiom/scene.ts) | 雕塑肖像、爆炸视图 V8 引擎与曲轴箱内展馆 |
+
+### 城镇与建筑群（`projects/towns/`）
+
+| 作品 | 重点参考 |
+| --- | --- |
+| [云津阙](buildings/projects/towns/jinzhou/scene.ts) | [从新天堂的屋面关系生成中式楼群](docs/jinzhou.md)，折殿、双层廊桥、三券城门与前店后宅 |
+| [潮生埠](buildings/projects/towns/tideway/scene.ts) | [从种子生成楼群](docs/city.md)，按凸体切楼层，布置店招、室内和楼间连廊 |
+| [曦轮庭](buildings/projects/towns/solstice/README.md) | 拖动控制点实时改变日冕半径的精致镜池庭院 |
+
+### 特性示例（`projects/showcase/`）
+
+| 作品 | 重点参考 |
+| --- | --- |
+| [松湾镇 · 山水路网与河谷小镇](buildings/projects/showcase/landscape-town/scene.ts) | [道路与地形](docs/landscape.md)、高架立交、双索吊椅、贴地林带与[框选街区](docs/workspace.md#先画一块地) |
+| [听云渡 · 东方水岸与合坡画卷](buildings/projects/showcase/waterfront-atelier/scene.ts) | [合坡瓦顶](docs/atelier.md)、迎风幡阶、三桥跨渠、提栅闸楼与灯市吊脚水岸 |
+| [暮星观象殿 · 几何塑形与奇幻展廊](buildings/projects/showcase/celestial-hall/scene.ts) | [放样、曲面与布尔](docs/forms.md)、日夜双版八角圣殿、天文圆厅与[拾构图录](docs/collection.md)奇幻地标 |
 
 ## 开发与校验
 

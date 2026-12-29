@@ -1,16 +1,16 @@
 # 云津阙
 
-[场景](../buildings/projects/jinzhou/scene.ts)把《新天堂》里三组楼的屋面关系放进一座新城。北边是两级宫台，南边是店街，中间一条河。每次给一个种子就能看效果。只想要一处建筑时，直接使用下方共享构件即可。
+[场景](../buildings/projects/towns/jinzhou/scene.ts)把《新天堂》里三组楼的屋面关系放进一座新城。北边是两级宫台，南边是店街，中间一条河。每次给一个种子就能看效果。只想要一处建筑时，直接使用下方共享构件即可。
 
 ## 先看成品
 
 在 astra-canvas 根目录运行。四个相机分别是 `river` 总览、`high` 折殿和连廊、`south` 灯市、`gate` 桥头望城门。
 
 ```sh
-node src/cli/main.ts studio "@/projects/jinzhou" --mode java --web
-node src/cli/main.ts render "@/projects/jinzhou" --camera river --mode java --width 2160 --height 1408 --out out/river.png
-node src/cli/main.ts export "@/projects/jinzhou" --seed 125 --param spring=0 --out out/summer.schem
-node src/cli/main.ts pack "@/projects/jinzhou" --out out/jinzhou-source
+node src/cli/main.ts studio "@/projects/towns/jinzhou" --mode java --web
+node src/cli/main.ts render "@/projects/towns/jinzhou" --camera river --mode java --width 2160 --height 1408 --out out/river.png
+node src/cli/main.ts export "@/projects/towns/jinzhou" --seed 125 --param spring=0 --out out/summer.schem
+node src/cli/main.ts pack "@/projects/towns/jinzhou" --out out/jinzhou-source
 ```
 
 | 种子 | 主殿 | 额外楼距 | 城门 | 布局 |

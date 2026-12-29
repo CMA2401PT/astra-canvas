@@ -102,14 +102,14 @@ export default defineBuilding({
 
 - 文件内每个局部 ID 必须唯一，禁止使用斜杠。普通 `group` 提供变换和继承，`place` 引入新作用域。两个街区可各自拥有相同的门牌。生成树根记为 `$root`。楼内一面墙的完整路径可以是 `west/lot-1-0/wall`。
 - 每个建筑独立读取参数默认值和整数种子。未提供种子时使用建筑自己的种子，缺省为 1。需要父级控制变化时传 `seed: seedFor(id)`。`random(key)` 按键返回 [0,1) 的数，增删旁边的楼不会消耗随机序列。形体的 `params` 给填充使用，需要的建筑参数由 `build` 显式传给形体。
-- 允许有限递归。重新进入相同定义且参数与种子都相同会报循环，最大嵌套深度 64。用参数保证终止，并尽量让分支数较小。详见 [云上丹阙](../buildings/projects/fractal/README.md)。
+- 允许有限递归。重新进入相同定义且参数与种子都相同会报循环，最大嵌套深度 64。用参数保证终止，并尽量让分支数较小。详见 [云上丹阙](../buildings/shared/landmarks/fantasy/cloud-citadel/README.md)。
 - 入口修改层中的 `changes` 以地址为键。`variants` 将界面里修改的嵌套实例按建筑类型路径隔开，切换楼型时旧参数和附着笔触暂存，换回后恢复。`placements` 保存框地和放置的目录实例。`marks` 保存手修。按世界格落笔时，若材质随楼型切换而暂时不可用，工作台提示并保留笔触。
 - `--subtree` 取出的是建筑定义。查看城里的实际版本用 `evaluate --part` 或 `render --solo`，单独试它的某个变体用 `--subtree` 加 `--param` 和 `--seed`。程序接口见 [building.ts](../src/scene/building.ts) 和 [index.ts](../src/index.ts)。
 ## 给作品设置首屏
 
 只保留一个 `rect: [0, 0, 1, 1]` 的相机即可占满画布。`ortho` 给出竖直方向的跨度，`fitAspect` 是构图宽度除以高度。打开 `avoidPanels` 后，工作台用工具条与侧栏之间的空间来取景。导出图片仍使用完整画布。按 `Home` 或从「更多」选择「回到初始视角」可恢复当前相机在源文件中的预设，保留调整过的画框位置。
 
-在作品上设置 `environment: "ink"` 可使用深青色背景和柔和顶光，并关闭默认地面和格线。它只改变预览和渲染。需要把底色带进游戏时，可以像 [万物可解](../buildings/projects/axiom/vault/slate.ts) 一样另铺实体底板。
+在作品上设置 `environment: "ink"` 可使用深青色背景和柔和顶光，并关闭默认地面和格线。它只改变预览和渲染。需要把底色带进游戏时，可以像 [万物可解](../buildings/projects/worlds/axiom/vault/slate.ts) 一样另铺实体底板。
 
 ```ts
 environment: "ink",

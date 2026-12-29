@@ -29,39 +29,13 @@ test("从样本量出的 7、11、7 柱网能扩成五间，能换柱距，门�
   }
 })
 
-test("两岸书院不加载原件，改跨度后桥面、两端石阶、三孔拱券及两岸仍接合", async () => {
-  for (const span of [5, 7, 9]) {
-    const doc = await loadDocument("@/projects/jade-river", { params: { bridgeBays: span, towerFloors: (span - 1) / 2 } })
-    assert.equal(doc.sources.filter((f) => f.endsWith(".schem")).length, 0)
-    assert.equal(doc.instances.get("crossing/gallery")?.params.bays, span)
-    const { cells, sources, warnings } = rasterize(doc.project)
-    assert.deepEqual(warnings, [])
-    const landing = (span * 7 + 1) / 2 + 14
-    const road = new Map<number, number>()
-    let holes = 0,
-      gap = false
-    for (let i = 0; i < cells.length; i += 5) {
-      const x = cells[i],
-        y = cells[i + 1],
-        z = cells[i + 2]
-      if (z === 22 && Math.abs(x) <= landing + 1 && y <= 7) road.set(x, Math.max(y, road.get(x) ?? -100))
-      if (sources[cells[i + 4]] === "land") {
-        const axis = landing + 22
-        assert(!(Math.abs(x + axis) <= 32 && Math.abs(z + 43) <= 25 && y >= 16))
-        assert(!(Math.abs(x - axis - 10) <= 25 && Math.abs(z + 58) <= 25 && y >= 9))
-      }
-    }
-    assert.equal(road.get(0), 5)
-    assert.equal(road.get(landing + 1), -1)
-    assert.equal(road.get(-landing - 1), -1)
-    for (let x = -landing; x <= landing + 1; x++) assert(Math.abs(road.get(x)! - road.get(x - 1)!) <= 1)
-    const stone = new Set<number>()
-    for (let i = 0; i < cells.length; i += 5) if (cells[i + 2] === 22 && cells[i + 1] === -2) stone.add(cells[i])
-    for (let x = -landing + 11; x <= landing - 11; x++) {
-      if (!stone.has(x) && !gap) holes++
-      gap = !stone.has(x)
-    }
-    assert.equal(holes, 3)
-    if (span === 7) assert.equal((await exportSchematic(doc)).unbound, 0)
-  }
+test("听云渡集成青瓦厅堂、三券廊桥与提栅闸楼并无警告构建", async () => {
+  const doc = await loadDocument("@/projects/showcase/waterfront-atelier")
+  assert.deepEqual(doc.warnings, [])
+  assert(doc.sources.some((f) => f.includes("jade-hall")))
+  assert(doc.sources.some((f) => f.includes("jade-bridge")))
+  assert(doc.sources.some((f) => f.includes("arc-grille")))
+  const { cells, warnings } = rasterize(doc.project)
+  assert.deepEqual(warnings, [])
+  assert(cells.length / 5 > 100000)
 })

@@ -279,8 +279,23 @@ test("工作台编辑、手修、跨视口、保存、脚本热更新与无头�
 test("跨视口框选街区，自动落楼，编辑实例、撤销、重载和取消", async (t) => {
   const dir = await projectDir(t)
   const file = join(dir, "scene.ts")
-  const plan = fileURLToPath(new URL("../buildings/projects/plan/scene.ts", import.meta.url))
-  await writeFile(file, "export {default} from " + JSON.stringify(plan))
+  await writeFile(
+    file,
+    `import { defineBuilding } from "astra-canvas"
+import block from "@/shared/architecture/modern/district"
+import grove from "@/shared/nature/trees/grove"
+export default defineBuilding({
+  name: "街区试放",
+  catalog: { block, grove },
+  cameras: [
+    { id: "top", name: "俯视", eye: [0, 120, 120], target: [0, 0, 0], ortho: 120, fov: 40, rect: [0, 0, 0.5, 1] },
+    { id: "side", name: "侧视", eye: [120, 70, 120], target: [0, 0, 0], ortho: 120, fov: 40, rect: [0.5, 0, 0.5, 1] },
+  ],
+  build() {
+    return [{ id: "ground", kind: "box", center: [0, -0.5, 0], size: [120, 1, 120], fill: "grass" }]
+  },
+})`,
+  )
   const { page, errors, ready, openScene } = await openStudio(t, dir, 1500, 910)
   await openScene()
   const start = async () => {
@@ -317,7 +332,7 @@ test("跨视口框选街区，自动落楼，编辑实例、撤销、重载和�
   assert.equal((await loadDocument(dir)).instances.get(site.id)?.params.floors, 7)
   await page.locator('[data-action="undo"]').click()
   await ready()
-  assert.equal((await loadDocument(dir)).instances.get(site.id)?.params.floors, 12)
+  assert.equal((await loadDocument(dir)).instances.get(site.id)?.params.floors, 17)
   await page.locator('[data-action="redo"]').click()
   await ready()
   await page.reload()
@@ -332,7 +347,7 @@ test("跨视口框选街区，自动落楼，编辑实例、撤销、重载和�
   await trial.locator("#open-left").click()
   await trial.locator('[data-part="$root"] .label').click()
   const field = trial.locator('[data-key="controls.floors"]')
-  assert.equal(await field.inputValue(), "12")
+  assert.equal(await field.inputValue(), "17")
   await field.fill("15")
   await field.press("Enter")
   await trial.locator("#loading").waitFor({ state: "hidden" })
@@ -417,10 +432,11 @@ test("从底栏和工程文件切换建筑，子工程能独立编辑，返回�
   const picker = page.locator("#project-picker")
   const input = page.locator("#project-search")
   await page.locator("#open-project").click()
-  await page.locator('[data-project="@/projects/atlas"]').waitFor()
+  await picker.locator('[data-folder="@/projects/worlds"]').click()
+  await page.locator('[data-project="@/projects/worlds/atlas"]').waitFor()
   // 验证补全封面按钮已挂载且目录卡片宽对齐无错位
   await picker.locator("#fill-covers").waitFor()
-  // 层级浏览器默认只展示顶层作品，不会把共享素材全摊开在 DOM 里
+  // 层级浏览器默认只展示当前层级，不会把共享素材全摊开在 DOM 里
   assert.equal(await picker.locator('[data-project="@/shared/architecture/modern/helix-tower"]').count(), 0)
   await picker.locator('[data-group="library"]').click()
   await picker.locator('[data-folder="@/shared/architecture"]').click()
@@ -494,7 +510,8 @@ test("打开失败和保存冲突均保留当前作品与未写入的修改", as
   await height.fill("22")
   await height.press("Enter")
   await page.keyboard.press("Control+o")
-  await page.locator('[data-project="@/projects/plan"]').click()
+  await picker.locator('[data-folder="@/projects/showcase"]').click()
+  await page.locator('[data-project="@/projects/showcase/landscape-town"]').click()
   await message.filter({ hasText: "未保存" }).waitFor()
   assert.equal(page.url(), url)
   await page.keyboard.press("Escape")
@@ -1060,26 +1077,28 @@ test("从素材库放置作品内共享设计，保留脚本、撤销和重做�
   const original = await readFile(join(dir, "scene.ts"), "utf8")
   const { page, errors, ready, openScene } = await openStudio(t, dir)
   const picker = page.locator("#project-picker")
-  const wheel = "@/projects/atlas/islands/wheel"
-  const row = picker.locator('[data-project="@/projects/atlas/islands/wheel"]')
+  const wheel = "@/projects/worlds/atlas/islands/wheel"
+  const row = picker.locator('[data-project="@/projects/worlds/atlas/islands/wheel"]')
   await page.locator("#open-project").click()
-  await picker.locator('[data-owner="@/projects/atlas"]').click()
-  await picker.locator('[data-project="@/projects/atlas/precinct"]').waitFor()
-  assert.equal(await picker.locator('[data-place="@/projects/atlas/precinct"]').count(), 0)
+  await picker.locator('[data-folder="@/projects/worlds"]').click()
+  await picker.locator('[data-owner="@/projects/worlds/atlas"]').click()
+  await picker.locator('[data-project="@/projects/worlds/atlas/precinct"]').waitFor()
+  assert.equal(await picker.locator('[data-place="@/projects/worlds/atlas/precinct"]').count(), 0)
   // 顺着目录再往下展开 islands 子目录才能看到摩天轮
-  await picker.locator('[data-owner="@/projects/atlas/islands"]').click()
+  await picker.locator('[data-owner="@/projects/worlds/atlas/islands"]').click()
   await row.waitFor()
   await page.keyboard.press("Escape")
   await openScene()
   await page.locator("#add").click()
   await page.locator('#creation [data-action="library"]').click()
   await picker.locator('[data-folder="@/projects"]').click()
-  await picker.locator('[data-folder="@/projects/atlas"]').click()
-  await picker.locator('[data-folder="@/projects/atlas/islands"]').click()
+  await picker.locator('[data-folder="@/projects/worlds"]').click()
+  await picker.locator('[data-folder="@/projects/worlds/atlas"]').click()
+  await picker.locator('[data-folder="@/projects/worlds/atlas/islands"]').click()
   await row.waitFor()
   await picker.locator("#project-search").fill("游乐园 座舱")
   assert.equal(await picker.locator("[data-place]:visible").count(), 2)
-  await picker.locator('[data-place="@/projects/atlas/islands/wheel"]').click()
+  await picker.locator('[data-place="@/projects/worlds/atlas/islands/wheel"]').click()
   await picker.waitFor({ state: "hidden" })
   await ready()
   const read = async () => JSON.parse(await readFile(join(dir, "edits.json"), "utf8"))

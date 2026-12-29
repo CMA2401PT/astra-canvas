@@ -1,11 +1,11 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { composeProject, rasterize, ROOT, terrainField } from "astra-canvas"
-import maze, { mazePlan } from "../buildings/projects/atlas/islands/maze/scene.ts"
+import maze, { mazePlan } from "../buildings/projects/worlds/atlas/islands/maze/scene.ts"
 import { loadDocument } from "../src/workspace/load.ts"
 
 test("两座摩天轮的座舱数量、控件值和成品体素一致", async () => {
-  for (const name of ["@/projects/atlas/islands/wheel", "@/projects/harbor/island/wheel"]) {
+  for (const name of ["@/projects/worlds/atlas/islands/wheel", "@/shared/landmarks/monument/star-wheel"]) {
     const doc = await loadDocument(name, { defaults: true })
     for (const [radius, cabins, expected] of [
       [12, 6, 6],
@@ -66,7 +66,7 @@ test("迷宫真实门位、每一道可行走的格子与指定的内墙回路�
 })
 
 test("幻彩乐园的湖床有厚度，四条栈道接上真实路口，水上亭子有承台", async () => {
-  const doc = await loadDocument("@/projects/atlas/islands/garden", { defaults: true })
+  const doc = await loadDocument("@/projects/worlds/atlas/islands/garden", { defaults: true })
   const shore = doc.index.get("shore")!.part
   assert(shore.kind === "terrain")
   const field = terrainField(shore)
@@ -97,7 +97,7 @@ test("幻彩乐园的湖床有厚度，四条栈道接上真实路口，水上�
 })
 
 test("初春号支汊通过晴棚水台下方，桥面标高与底板对齐", async () => {
-  const doc = await loadDocument("@/projects/first-spring/artery", { defaults: true })
+  const doc = await loadDocument("@/projects/worlds/first-spring/artery", { defaults: true })
   assert.deepEqual(doc.warnings, [])
   const field = doc.index.get("hide-shoal")!.part
   assert(field.kind === "terrain")

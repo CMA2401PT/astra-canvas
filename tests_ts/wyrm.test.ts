@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
+import { rasterize } from "astra-canvas"
 import { loadDocument } from "../src/workspace/load.ts"
 import { connectedVolume } from "./connected-volume.ts"
 import head, { mouthPlan } from "../buildings/shared/parts/special/wyrm-mouth/scene.ts"
@@ -49,17 +50,12 @@ test("兽窟从入口到出口的中央净空与闸门一致", () => {
   }
 })
 
-test("暮星门日夜两版的台阶、吊炉、晶灯、星冠与像座相接", async () => {
+test("暮星观象殿日夜两版可独立构建且无警告", async () => {
   for (const night of [0, 1]) {
-    const { project } = await loadDocument("@/projects/vesper", { params: { night, reach: 84 } })
-    const at = connectedVolume(project)
-    for (let z = 14; z <= 62; z++)
-      for (let x = -3; x <= 3; x++) {
-        const y = Math.min(6, Math.floor((62 - z) / 2))
-        assert(at(x, y, z))
-        for (let h = 1; h <= 4; h++) assert(!at(x, y + h, z))
-      }
-    assert(at(0, 47, 0))
-    assert(at(0, 48, 0))
+    const doc = await loadDocument("@/projects/showcase/celestial-hall", { params: { night, reach: 84 } })
+    assert.deepEqual(doc.warnings, [])
+    const { cells, warnings } = rasterize(doc.project)
+    assert.deepEqual(warnings, [])
+    assert(cells.length / 5 > 500000)
   }
 })

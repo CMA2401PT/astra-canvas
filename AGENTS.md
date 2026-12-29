@@ -6,7 +6,7 @@
 
 ```sh
 ./astra-canvas find "游乐园 座舱"
-./astra-canvas fit "@/projects/atlas/islands/wheel" "@/projects/harbor/island/wheel" --size 46,50,12 --param radius=20 --param cabins=20
+./astra-canvas fit "@/projects/worlds/atlas/islands/wheel" "@/shared/landmarks/monument/star-wheel" --size 46,50,12 --param radius=20 --param cabins=20
 ./astra-canvas find "林线" --all
 ./astra-canvas list "@/shared"
 ./astra-canvas files "@/shared/architecture/modern/helix-tower"
@@ -27,7 +27,7 @@
 打开生成的 PNG 检查轮廓、遮挡、尺度和交接。沿用相同相机、宽高与模式并加 `--pick u,v`（左上角为原点，范围 `[0, 1)`），即可从画面反查 `pick.file`、`pick.instance` 与体素坐标，继续深入查看：
 
 ```sh
-./astra-canvas render "@/projects/atlas" --solo islands/retreat/beacon --camera all --out out/beacon.png
+./astra-canvas render "@/projects/worlds/atlas" --solo islands/retreat/beacon --camera all --out out/beacon.png
 ./astra-canvas evaluate "@/projects/harbor" --part block-2-0/lot-1-1 --structure
 ./astra-canvas render "@/projects/harbor" --subtree block-2-0/lot-1-1 --param floors=21 --seed 9 --out out/tower.png
 ./astra-canvas evaluate "@/projects/garden" --cell 8,1,0
@@ -59,7 +59,7 @@
 
 画路用 `road` 中心线接 `junction` 的吸附点。把平原、山体、河湖写进同一个 `terrain`，自动挖出河床和湖底。见[道路和地形](docs/landscape.md)与[松湾立交](buildings/projects/crossing/scene.ts)。
 
-1. **模块化定义**：用 [defineBuilding](docs/buildings.md) 组织可独立运行的目录，在局部原点附近建模，给出默认参数；用 `place` 组合并结合 `measure` 测量边界。成片排布参考 [街区](buildings/projects/plan/block/scene.ts)，有限递归参考 [云上丹阙](buildings/projects/fractal/scene.ts)。
+1. **模块化定义**：用 [defineBuilding](docs/buildings.md) 组织可独立运行的目录，在局部原点附近建模，给出默认参数；用 `place` 组合并结合 `measure` 测量边界。成片排布参考 [街区](buildings/projects/plan/block/scene.ts)，有限递归参考 [云上丹阙](buildings/shared/landmarks/fantasy/cloud-citadel/scene.ts)。
 2. **局部词表**：`palette` 与 `fills` 由使用它们的文件声明，跨文件共享色样时显式导入。用[填充与采样](docs/studio-sampling.md)控制方块、间隙和纹理，用[放样、曲面与布尔](docs/forms.md)构造模型视图可见的几何。
 3. **确定性随机**：用稳定的门牌或部件 ID 推导 `seedFor` / `random(key)`，避免依赖数组顺序、系统时间和 `Math.random()`。修改密度、种子或参数后复测边界。
 4. **尊重编辑层**：用 `evaluate --part ID` 查看 `changes`。改 TS 默认值会影响所有引用者；临时试验使用 `--param`、`--subtree` 或 `--defaults`。`--solo` 保留场景中当前实例，`--subtree` 从默认参数独立运行。不要整份覆盖用户的 `edits.json`。

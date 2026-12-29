@@ -29,7 +29,7 @@ const usage = `AstraCanvas · 统一工作台（只打开可信的 TS 作品）
   ./astra-canvas render [作品目录] [--mode model|voxel|java] [--camera ID|all] [--out view.png | --cover]
                          [--pick u,v] [--width 1200] [--height 1200] [--force]
   evaluate / render / export 还支持 [--solo 实例路径] [--subtree 路径] [--param 名=值] [--seed 整数] [--defaults]，可直接传 .ts。
-未指定作品时打开 @/solstice，未指定相机时输出第一台相机。可用 ASTRA_CHROME 指定 Chromium 路径。`
+未指定作品时打开 @/projects/worlds/first-spring（初春号），未指定相机时输出第一台相机。可用 ASTRA_CHROME 指定 Chromium 路径。`
 
 const argsConfig = {
   allowPositionals: true,
@@ -303,7 +303,7 @@ async function main() {
   const ctx: CommandContext = {
     path,
     extra,
-    dir: path ? resolveInput(path) : join(buildings, "projects", "solstice"),
+    dir: path ? resolveInput(path) : join(buildings, "projects", "worlds", "first-spring"),
     values: v,
     options: parseViewOptions(v),
     mode: parseMode(v.mode),

@@ -1,13 +1,13 @@
 # 从截面、曲面到格子
 
-`loft`、`patch` 与布尔运算（`union`、`difference`、`intersection`）返回的都是标准 `face` 网格，连续模型预览与体素光栅化共用同一份顶点和三角形索引。完整示例见[镜池莲灯](../buildings/projects/forms/scene.ts)。
+`loft`、`patch` 与布尔运算（`union`、`difference`、`intersection`）返回的都是标准 `face` 网格，连续模型预览与体素光栅化共用同一份顶点和三角形索引。完整示例见[镜池莲灯](../buildings/shared/landmarks/fantasy/lotus-lantern/scene.ts)。
 
 ```sh
-./astra-canvas studio "@/projects/forms" --web
-./astra-canvas render "@/projects/forms" --camera all --width 1440 --height 1000 --out out/lotus.png
-./astra-canvas render "@/projects/forms" --mode model --param twist=-150 --param rise=17 --out out/reverse.png
-./astra-canvas evaluate "@/projects/forms" --subtree island0/cherry --param height=15
-./astra-canvas render "@/projects/forms/portal" --param span=18 --out out/portal.png
+./astra-canvas studio "@/shared/landmarks/fantasy/lotus-lantern" --web
+./astra-canvas render "@/shared/landmarks/fantasy/lotus-lantern" --camera all --width 1440 --height 1000 --out out/lotus.png
+./astra-canvas render "@/shared/landmarks/fantasy/lotus-lantern" --mode model --param twist=-150 --param rise=17 --out out/reverse.png
+./astra-canvas evaluate "@/shared/landmarks/fantasy/lotus-lantern" --subtree island0/cherry --param height=15
+./astra-canvas render "@/shared/landmarks/fantasy/lotus-lantern/portal" --param span=18 --out out/portal.png
 ```
 
 ## 用截面做放样
@@ -37,7 +37,7 @@ export default defineBuilding({
 - 默认闭合顶底。传入第二个参数 `{ solid: false }` 得到两端敞开的侧壁，还可用 `thickness` 让这层侧壁有厚度。默认两层之间每转至多 10 度采样一次，指定 `{ steps: 8 }` 会让每对相邻截面之间固定分成 8 段。
 - 想把折角变成圆滑的腰线时，可传入 `{ smooth: true }`。控制点坐标、偏移和角度各自沿高度做单调三次插值，在转折处保留极值。默认每对截面至少细分 6 段。可与 `steps` 一起使用。
 
-[塔身](../buildings/projects/forms/spire/scene.ts) 每层都有 8 个角，`body.points.filter((_, j) => j % 8 === i)` 能取出第 i 根螺旋肋上的点。让独立的线沿这些点贴着塔身走，就可以单独给它指定材料。
+[塔身](../buildings/shared/landmarks/fantasy/lotus-lantern/spire/scene.ts) 每层都有 8 个角，`body.points.filter((_, j) => j % 8 === i)` 能取出第 i 根螺旋肋上的点。让独立的线沿这些点贴着塔身走，就可以单独给它指定材料。
 
 ## 用控制点做屋顶
 
@@ -54,7 +54,7 @@ const canopy = patch([
 const roof = { id: "canopy", fill: "porcelain", ...canopy }
 ```
 
-`steps` 默认两个方向各细分 12 段。传入 `[u, v]` 时，u 沿每行，v 沿行与行之间。编号 `i * (v + 1) + j` 对应第 i 列、第 j 行的采样点。[莲瓣](../buildings/projects/forms/petal/scene.ts) 把最后一行控制点都收到尖端，取两侧采样点做金边。无厚度的三角面按接触的格子采样。传入 `thickness` 后，每个三角形都沿自身法向向上下各挤出一半，转折剧烈的地方应检查接缝。
+`steps` 默认两个方向各细分 12 段。传入 `[u, v]` 时，u 沿每行，v 沿行与行之间。编号 `i * (v + 1) + j` 对应第 i 列、第 j 行的采样点。[莲瓣](../buildings/shared/landmarks/fantasy/lotus-lantern/petal/scene.ts) 把最后一行控制点都收到尖端，取两侧采样点做金边。无厚度的三角面按接触的格子采样。传入 `thickness` 后，每个三角形都沿自身法向向上下各挤出一半，转折剧烈的地方应检查接缝。
 
 ## 开门洞，拼合实体
 
@@ -72,11 +72,11 @@ const arch = difference(
 const gate = { id: "arch", fill: "marble", ...arch }
 ```
 
-[门廊](../buildings/projects/forms/portal/scene.ts) 的刀具体积超出墙体，保证切穿。支持长方体、圆柱和圆台、椭球、正半径球、圆环、封闭放样及其他封闭三角网格。使用单侧薄片、零厚度线或得到空结果会报错。曲面实体在运算前会离散成三角形，避免接近相切、重叠的共面切口和极小碎片。在原点附近做运算，再给成品放置世界变换可以减小浮点误差。
+[门廊](../buildings/shared/landmarks/fantasy/lotus-lantern/portal/scene.ts) 的刀具体积超出墙体，保证切穿。支持长方体、圆柱和圆台、椭球、正半径球、圆环、封闭放样及其他封闭三角网格。使用单侧薄片、零厚度线或得到空结果会报错。曲面实体在运算前会离散成三角形，避免接近相切、重叠的共面切口和极小碎片。在原点附近做运算，再给成品放置世界变换可以减小浮点误差。
 
 ## 给成品挂上填充
 
-三个工具生成的都是普通 `face`，带有 `points`、`triangles` 和 `solid`。连续预览和采样共享这份网格。封闭实体需要三角形法向一致向外，内部和表面都能命中。传入填充函数的 `distance` 是格心到最近三角面的局部距离，可以像[碧釉灯塔](../buildings/projects/forms/spire/scene.ts)一样只给外壳上色，内部每隔六格铺一层楼板。
+三个工具生成的都是普通 `face`，带有 `points`、`triangles` 和 `solid`。连续预览和采样共享这份网格。封闭实体需要三角形法向一致向外，内部和表面都能命中。传入填充函数的 `distance` 是格心到最近三角面的局部距离，可以像[碧釉灯塔](../buildings/shared/landmarks/fantasy/lotus-lantern/spire/scene.ts)一样只给外壳上色，内部每隔六格铺一层楼板。
 
 ```ts
 apply({ distance, local: [, y] }) {

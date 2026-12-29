@@ -8,7 +8,8 @@ import { loadDocument } from "../src/workspace/load.ts"
 import { serve } from "../src/server/server.ts"
 import { rasterize } from "../src/index.ts"
 import type { Project } from "../src/scene/types.ts"
-const { base: garden } = await loadDocument("buildings/projects/garden", { defaults: true })
+import grove from "../buildings/shared/nature/trees/grove/scene.ts"
+const { base: solstice } = await loadDocument("buildings/projects/towns/solstice", { defaults: true })
 
 const sample: Project = {
   scene: {
@@ -62,17 +63,17 @@ test("隐藏、重叠、部件消失和再现时保留手修信息", () => {
 })
 
 test("生成组改参数后仍能单独控制子树", () => {
-  const { index } = composeProject(garden, {})
-  const a = index.get("hills/grove/oak-0-0")!.part
-  const changed = composeProject(garden, {
-    changes: { hills: { controls: { relief: 0 } }, "hills/grove/oak-0-0/crown": { fill: "gold" } },
+  const { index } = composeProject(grove, {})
+  const a = index.get("oak-0-0")!.part
+  const changed = composeProject(grove, {
+    changes: { $root: { controls: { height: 22, relief: 1 } }, "oak-0-0/crown": { fill: "gold" } },
   })
-  const tree = changed.index.get("hills/grove/oak-0-0")!.part
+  const tree = changed.index.get("oak-0-0")!.part
   assert(a.kind === "group" && tree.kind === "group")
   assert.notEqual(a.transform!.translate![1], tree.transform!.translate![1])
   assert.equal(tree.children[0].fill, "gold")
   assert.equal(changed.warnings.length, 0)
-  assert.deepEqual(rasterize(garden).warnings, [])
+  assert.deepEqual(rasterize(grove).warnings, [])
 })
 
 test("服务将编辑与脚本分开存储，拒绝过期写入，发现脚本与外部编辑更新", async (t) => {
@@ -171,7 +172,7 @@ test("折线的手修跟随中间顶点，面的手修按重心坐标跟随变�
     },
   })
   assert.match(changed.warnings.join(), /顶点数/)
-  assert.deepEqual(rasterize(composeProject(garden, {}).project).cells, rasterize(garden).cells)
+  assert.deepEqual(rasterize(composeProject(solstice, {}).project).cells, rasterize(solstice).cells)
 })
 test("在模块求值过程中再次保存源码，下一次刷新仍能读到最后一版", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "astra-reload-"))

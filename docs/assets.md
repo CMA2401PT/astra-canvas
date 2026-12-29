@@ -6,7 +6,7 @@
 
 ```sh
 ./astra-canvas find "游乐园 座舱"
-./astra-canvas fit "@/projects/atlas/islands/wheel" "@/projects/harbor/island/wheel" --size 46,50,12 --param radius=20 --param cabins=20
+./astra-canvas fit "@/projects/worlds/atlas/islands/wheel" "@/shared/landmarks/monument/star-wheel" --size 46,50,12 --param radius=20 --param cabins=20
 ```
 
 | 候选 | 这次的体素宽 × 高 × 深 | 怎么用 |
@@ -18,7 +18,7 @@
 
 ```ts
 import { defineBuilding } from "astra-canvas"
-import wheel from "@/projects/atlas/islands/wheel"
+import wheel from "@/projects/worlds/atlas/islands/wheel"
 
 export default defineBuilding({
   name: "北园",
@@ -46,8 +46,8 @@ export default defineBuilding({
 ./astra-canvas find "栈桥" --all
 ./astra-canvas find "升降 闸门"
 ./astra-canvas fit "@/shared/parts/stone-arch/arc-grille" --param span=17 --param height=22 --param lift=20
-./astra-canvas files "@/projects/atlas/islands/maze"
-./astra-canvas render "@/projects/atlas/islands/maze" --param entrance=2 --param loops=4 --out out/maze.png
+./astra-canvas files "@/projects/worlds/atlas/islands/maze"
+./astra-canvas render "@/projects/worlds/atlas/islands/maze" --param entrance=2 --param loops=4 --out out/maze.png
 ```
 
 `find` 在当前 `@/` 库中查名称、所属作品、路径、类别、关键词、出处、说明和样例参数名。空格分开的词要同时匹配。多词没有共同命中时，`related` 会按单词列出少量线索，方便拆开选材。例如「天使像 廊桥」可以分别找到人物和桥，但仍要自己设计承台并检查比例。
@@ -83,8 +83,8 @@ export default defineBuilding({
 以下命令按需更新默认样例和封面。`--record` 只修改现有说明中的 `sample`，保留其他字段。`sample.size` 是上次测量的默认尺寸，`sample.controls` 是可传入的键名。脚本改动后可重新记录。以当次 `fit` 结果为准。`--cover` 需要 Chromium，将默认造型的预览存到本机 `.astra/covers/`，可指定 `--camera` 和 `--mode`，已有封面用 `--force` 更新。无封面时显示图标。
 
 ```sh
-./astra-canvas fit "@/projects/atlas/islands/maze" --record
-./astra-canvas render "@/projects/atlas/islands/maze" --cover --force
+./astra-canvas fit "@/projects/worlds/atlas/islands/maze" --record
+./astra-canvas render "@/projects/worlds/atlas/islands/maze" --cover --force
 ```
 
 ## 在工作台中放置

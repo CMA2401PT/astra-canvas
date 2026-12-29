@@ -67,9 +67,9 @@ AstraCanvas 把视觉创作与 Minecraft 方块选材解耦：填充函数只输
 命令行可直接导出，无需 Chrome。文件已存在时需显式加 `--force` 才会覆盖。命令返回文件路径、尺寸、原作最小坐标、调色板条目数（含空气）、已绑定格数和未绑定格数。
 
 ```sh
-./astra-canvas export "@/projects/forms" --out out/forms.schem
-./astra-canvas export "@/projects/atlas" --solo islands/retreat/beacon --out out/beacon.schem
-./astra-canvas export "@/projects/atlas" --defaults --out out/atlas.schem
+./astra-canvas export "@/shared/landmarks/fantasy/lotus-lantern" --out out/forms.schem
+./astra-canvas export "@/projects/worlds/atlas" --solo islands/retreat/beacon --out out/beacon.schem
+./astra-canvas export "@/projects/worlds/atlas" --defaults --out out/atlas.schem
 ```
 
 要在 WorldEdit 中使用，把文件放进对应的 `schematics` 目录，用 `//schem load forms.schem` 加载。用 `//paste -n` 检查范围，再用 `//paste -a` 跳过空气。其他方块仍会覆盖目标位置，请先在测试区域确认。详见 [WorldEdit 剪贴板说明](https://worldedit.enginehub.org/en/latest/usage/clipboard/)。
@@ -86,4 +86,4 @@ AstraCanvas 把视觉创作与 Minecraft 方块选材解耦：填充函数只输
 
 这套资源将朝向、连接等状态归到 1,279 种可预览的方块名下。视图使用资源中的模型、纹理和透明区域。实际光照、着色、透明层的遮挡和部分连接与游戏可能有差异。当前不模拟方块更新、流体或红石，也不会自动补齐门的另一半。
 
-[星海图志](../buildings/projects/atlas/README.md)的海域示范了按外观选材。为了保留浅滩和深海的颜色分区，[地形文件](../buildings/projects/atlas/terrain/java.json)用五种实心方块近似原来的 24 档水深。想让海面使用水，可以单独调整这个文件。
+[星海图志](../buildings/projects/worlds/atlas/README.md)的海域示范了按外观选材。为了保留浅滩和深海的颜色分区，[地形文件](../buildings/projects/worlds/atlas/terrain/java.json)用五种实心方块近似原来的 24 档水深。想让海面使用水，可以单独调整这个文件。

@@ -3,14 +3,14 @@ import assert from "node:assert/strict"
 import { fileURLToPath } from "node:url"
 import { ROOT, composeProject, rasterize } from "astra-canvas"
 import { loadDocument } from "../src/workspace/load.ts"
-import { zones } from "../buildings/projects/atlas/zones.ts"
-import { isLand } from "../buildings/projects/atlas/terrain/coast.ts"
-import { length, onRoad, southern } from "../buildings/projects/atlas/plan.ts"
-import bridge from "../buildings/projects/atlas/bridge/scene.ts"
-import precinct from "../buildings/projects/atlas/precinct/scene.ts"
+import { zones } from "../buildings/projects/worlds/atlas/zones.ts"
+import { isLand } from "../buildings/projects/worlds/atlas/terrain/coast.ts"
+import { length, onRoad, southern } from "../buildings/projects/worlds/atlas/plan.ts"
+import bridge from "../buildings/projects/worlds/atlas/bridge/scene.ts"
+import precinct from "../buildings/projects/worlds/atlas/precinct/scene.ts"
 
 test("星海图志完整装配，按同一坐标系定位大陆、海岛和 OBJ 地标", async () => {
-  const project = await loadDocument(fileURLToPath(new URL("../buildings/projects/atlas", import.meta.url)), {
+  const project = await loadDocument(fileURLToPath(new URL("../buildings/projects/worlds/atlas", import.meta.url)), {
     defaults: true,
   })
   assert.deepEqual(project.warnings, [])

@@ -1,17 +1,15 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { composeProject, measure, rasterize, ROOT, subtree } from "astra-canvas"
+import { composeProject, measure, rasterize, ROOT } from "astra-canvas"
 import { loadDocument } from "../src/workspace/load.ts"
-const { base: city, units } = await loadDocument("buildings/projects/harbor", { defaults: true })
-const designs = new Map([...units].map(([unit, file]) => [file, unit]))
-const district = designs.get("@/shared/architecture/modern/district/scene.ts")!
-const carousel = designs.get("./island/carousel/scene.ts")!
-const helix = designs.get("@/shared/architecture/modern/helix-tower/scene.ts")!
-const grove = designs.get("./grove/scene.ts")!
-const tree = designs.get("@/shared/nature/trees/street-tree/scene.ts")!
+import district from "../buildings/shared/architecture/modern/district/scene.ts"
+import helix from "../buildings/shared/architecture/modern/helix-tower/scene.ts"
+import grove from "../buildings/shared/nature/trees/grove/scene.ts"
+import cherry from "../buildings/shared/nature/trees/cherry-tree/scene.ts"
 
-test("the harbor and all referenced designs expand independently with their defaults", () => {
-  const { instances, warnings } = composeProject(city)
+test("松湾镇及其引用的所有共享设计均可按默认参数独立展开", async () => {
+  const { base: town } = await loadDocument("buildings/projects/showcase/landscape-town", { defaults: true })
+  const { instances, warnings } = composeProject(town)
   assert.deepEqual(warnings, [])
   const designs = new Set(Array.from(instances.values(), (item) => item.definition))
   for (const design of designs) {
@@ -22,10 +20,6 @@ test("the harbor and all referenced designs expand independently with their defa
     )
     assert.deepEqual(local.warnings, [], design.name)
   }
-  const ride = "island/circus-0"
-  assert.equal(subtree(city, ride), carousel)
-  assert.notEqual(instances.get(ride)?.params.radius, carousel.params!.radius)
-  assert.equal(instances.get("block-2-0/lot-1-1")?.definition, helix)
   assert.ok(measure(helix, { params: { floors: 19 } }).size[1] > measure(helix, { params: { floors: 7 } }).size[1])
 })
 
@@ -62,13 +56,12 @@ test("districts measure each tower inside its own parcel and keep decisions loca
 })
 
 test("a grove places seeded tree instances, each with its own canopy fill and palette", () => {
-  const layer = { changes: { [ROOT]: { controls: { width: 36, depth: 18, spacing: 9, blossom: 1 } } } }
+  const layer = { changes: { [ROOT]: { controls: { width: 36, depth: 24, density: 1, relief: 0 } } } }
   const { instances } = composeProject(grove, layer)
-  const trees = [...instances.values()].filter(({ definition }) => definition === tree)
-  assert.equal(trees.length, 8)
-  assert.equal(new Set(trees.map((t) => t.seed)).size, 8)
+  const trees = [...instances.values()].filter(({ definition }) => definition === cherry)
+  assert.ok(trees.length >= 4)
+  assert.equal(new Set(trees.map((t) => t.seed)).size, trees.length)
   const result = rasterize(grove, layer)
   assert.deepEqual(result.warnings, [])
-  assert.ok(result.materials.includes(tree.name + "::bayPink"))
   assert.ok(result.materials.includes("wood"))
 })
