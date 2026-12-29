@@ -65,7 +65,7 @@ export class JavaStudio {
       selectedKey,
       thumbnail: this.thumbnails.thumbnail,
       async bind(row, block) {
-        await saveBinding({ file: row.file, key: row.key, block, previous: row.block, code })
+        await saveBinding({ file: row.file, key: row.key, block, previous: row.imported ? undefined : row.block, code })
         saved = true
       },
     })

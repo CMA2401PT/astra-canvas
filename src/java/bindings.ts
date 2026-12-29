@@ -3,6 +3,7 @@ import type { Composition, Layer } from "../scene/document.ts"
 import { sourceFile, type Units } from "../workspace/sources.ts"
 import type { Tile } from "../voxel/chunks.ts"
 import { namespace } from "../scene/assets.ts"
+import type { Matrix } from "../geometry/math.ts"
 
 export interface BindingRow {
   file: string
@@ -13,6 +14,7 @@ export interface BindingRow {
   shape: string
   count: number
   block?: string
+  imported?: boolean
   error?: string
 }
 
@@ -23,6 +25,7 @@ export interface Assignment {
   model: number
   state: string
   overrides: Record<string, string>
+  exact?: string
 }
 
 export function stateKey(options: Record<string, string>) {
@@ -48,6 +51,65 @@ export function resolveBlock(items: JavaItem[], spec: string): Assignment {
   if (!model) throw Error("无效或不可见的方块状态 " + spec)
   const key = stateKey(overrides)
   return { item, id: item.id + (key ? "[" + key + "]" : ""), model, state, overrides }
+}
+
+// Imported states can contain properties missing from the local render pack
+// (notably waterlogged). Approximate only the preview, never the exported state.
+export function resolveMaterial(items: JavaItem[], row: BindingRow): Assignment {
+  if (!row.imported) return resolveBlock(items, row.block!)
+  const exact = row.block!
+  const [id, properties] = exact.split("[")
+  const visible = id === "minecraft:grass" ? "minecraft:short_grass" : id
+  const item =
+    items.find((b) => b.id === visible) ?? items.find((b) => b.id === "minecraft:stone") ?? items[0]
+  if (!item) throw Error("没有可用的 Java 方块预览模型")
+  const props = { ...item.defaults }
+  for (const pair of properties?.slice(0, -1).split(",") ?? []) {
+    const [key, value] = pair.split("=")
+    if (Object.hasOwn(props, key)) props[key] = value
+  }
+  const state = item.states[stateKey(props)] ? stateKey(props) : stateKey(item.defaults)
+  return { item, id: exact, state, model: item.states[state], overrides: props, exact }
+}
+
+// Astra's positive yaw turns +Z towards +X, i.e. south towards east.
+function orient(state: string, basis?: Matrix) {
+  if (
+    !basis ||
+    !state.includes("[") ||
+    basis[1][1] <= 0 ||
+    basis[0][1] ||
+    basis[2][1] ||
+    basis[1][0] ||
+    basis[1][2]
+  )
+    return state
+  const quarters = (Math.atan2(basis[0][2], basis[2][2]) * 2) / Math.PI
+  if (!Number.isInteger(quarters) || !quarters || basis[0][0] * basis[2][2] - basis[2][0] * basis[0][2] <= 0)
+    return state
+  const [id, props] = state.split("[")
+  const turn = (value: string) => {
+    const n = sides.indexOf(value)
+    return n < 0 ? value : sides[(n - quarters + 4) % 4]
+  }
+  const output = props
+    .slice(0, -1)
+    .split(",")
+    .map((pair) => {
+      const [key, value] = pair.split("=")
+      if (key === "axis" && quarters % 2 && value !== "y") return "axis=" + (value === "x" ? "z" : "x")
+      if (key === "rotation" && /^\d+$/.test(value))
+        return "rotation=" + ((Number(value) - 4 * quarters + 16) % 16)
+      if (key === "shape" && id.endsWith("rail")) {
+        const parts = value.split("_").map(turn)
+        if (["east", "west"].includes(parts[0]) && ["north", "south"].includes(parts[1])) parts.reverse()
+        return (
+          "shape=" + parts.join("_").replace("west_east", "east_west").replace("south_north", "north_south")
+        )
+      }
+      return turn(key) + "=" + turn(value)
+    })
+  return id + "[" + output.sort().join(",") + "]"
 }
 
 // Resolve ownership after compositing. A named private swatch travels with its
@@ -80,12 +142,14 @@ export function projectMaterials(
       if (!file) owners.set(source, (file = sourceFile(doc, units, source)))
     }
     const key = local ?? id
-    const ref = file + "\0" + key
+    const m = doc.project.palette[id]
+    const override = bindings[file]?.[key]
+    const imported = !override && m.java ? orient(m.java, doc.index.get(source)?.pose.basis) : undefined
+    const ref = file + "\0" + key + (imported ? "\0" + imported : "")
     let index = rowIds.get(ref)
     if (index === undefined) {
       index = rows.length
       rowIds.set(ref, index)
-      const m = doc.project.palette[id]
       const shape =
         m.shape ??
         (m.pattern === "glass"
@@ -105,7 +169,8 @@ export function projectMaterials(
         color: m.color,
         shape,
         count: 0,
-        block: bindings[file]?.[key],
+        block: override ?? imported,
+        ...(imported && { imported: true }),
       })
     }
     cache.set(material, index)
@@ -137,6 +202,7 @@ export function connectedState(
   at: (dx: number, dy: number, dz: number) => Assignment | undefined,
   headers: Uint32Array,
 ) {
+  if (a.exact) return a.state
   const shape = a.item.shape
   if (shape !== "fence" && shape !== "pane" && shape !== "wall") return a.state
   const props = { ...a.item.defaults }

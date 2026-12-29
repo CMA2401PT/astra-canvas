@@ -1,4 +1,6 @@
+export { defineSchematic, type SchematicOptions } from "./java/structure.ts"
 export { importOBJ, type ObjOptions } from "./geometry/obj.ts"
+export { envelope, type Envelope, type EnvelopeOptions, type EnvelopePlane } from "./geometry/envelope.ts"
 export { lots, type Lot, type Plan } from "./scene/lots.ts"
 import { composeProject, type Layer } from "./scene/document.ts"
 import { rasterize as evaluate } from "./voxel/raster.ts"
@@ -52,3 +54,5 @@ export function rasterize(source: Source, layer: Layer = {}) {
   const result = evaluate(project)
   return { ...result, warnings: [...warnings, ...result.warnings] }
 }
+
+export { floorPlate, type FloorPlate } from "./geometry/floor-plate.ts"

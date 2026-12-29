@@ -46,6 +46,27 @@ async function createDirectory(
   return dir
 }
 
+/** Keep the original piece intact. A crop is editable in scene.ts and travels with pack. */
+export async function importSchematic(input: string, out: string, opts: { name?: string; crop?: string } = {}) {
+  const name = (opts.name ?? basename(input).replace(/\.schem$/i, "")).trim()
+  if (!name) throw Error("建筑名不能为空")
+  const crop = opts.crop?.split(",")
+  if (crop && (crop.length !== 6 || crop.some((s) => !/^\d+$/.test(s.trim()) || !Number.isSafeInteger(+s))))
+    throw Error("--crop 需要六个局部坐标 x0,y0,z0,x1,y1,z1，含下界不含上界")
+  const options = crop ? ", { crop: [" + crop.map(Number).join(", ") + "] }" : ""
+  const source = [
+    'import { defineSchematic } from "astra-canvas"',
+    'import model from "./model.schem"',
+    "",
+    "export default defineSchematic(" + JSON.stringify(name) + ", model" + options + ")",
+    "",
+  ].join("\n")
+  return createDirectory(out, async (dir) => {
+    await copyFile(input, join(dir, "model.schem"))
+    await writeFile(join(dir, "scene.ts"), source)
+  })
+}
+
 export async function importModel(
   input: string,
   out: string,

@@ -48,6 +48,7 @@ export async function bindings(
   const result = rows
     .filter((row) => !values.file || row.file === file)
     .map((row) => {
+      if (row.imported) return row
       if (row.block) {
         try {
           const value = resolveBlock(items, row.block)

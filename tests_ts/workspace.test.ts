@@ -10,6 +10,7 @@ import { importModel, inventory, pack } from "../src/workspace/package.ts"
 import { listBuildings } from "../src/workspace/catalog.ts"
 import { buildings, inside } from "../src/workspace/paths.ts"
 import { cli } from "./cli.ts"
+import { encodeSchematic } from "../src/java/sponge.ts"
 
 async function directory(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "astra-units-"))
@@ -122,6 +123,43 @@ test("导入 OBJ 的目录自带几何和颜色，移动原文件不影响它，
   assert.deepEqual(inventory(doc).files, ["./model.mtl", "./model.obj", "./scene.ts"])
   await assert.rejects(() => importModel(obj, join(dir, "损坏")))
   await assert.rejects(() => readFile(join(dir, "损坏/scene.ts")))
+})
+
+test("分件可直接裁剪入库、搜索和独立打包，损坏文件与错误范围不会留下半成品", async (t) => {
+  const dir = await directory(t)
+  const input = join(dir, "分件.schem")
+  const data = await encodeSchematic({
+    min: [304, 82, -197], size: [3, 2, 1],
+    palette: new Map([["minecraft:air", 0], ["minecraft:bricks", 1]]),
+    positions: Uint32Array.of(0, 3, 5), ids: Uint32Array.of(1, 1, 1),
+  })
+  await writeFile(input, data)
+  const dest = join(dir, "hall")
+  const cmd = ["import", input, "--out", dest, "--name", "朱楼", "--crop"]
+  assert.throws(() => cli([...cmd, "0,2,0,3,4,1"]), /crop/)
+  assert.throws(() => cli([...cmd, "0,1,0,3,2,"]), /crop/)
+  cli([...cmd, "0,1,0,3,2,1"])
+  assert.deepEqual((await listBuildings(dir, undefined, "朱楼")).matches, [{ path: "hall", title: "朱楼" }])
+  assert.throws(() => cli([...cmd, "0,1,0,3,2,1"]), /已存在/)
+  const copy = await pack(await loadDocument(dest), join(dir, "copy"))
+  await rm(dest, { recursive: true })
+  await writeFile(input, "损坏")
+  assert.throws(() => cli([...cmd, "0,1,0,3,2,1"]), /schem/)
+  await assert.rejects(() => readFile(join(dest, "scene.ts")))
+  const doc = await loadDocument(copy)
+  const original = doc.unitVersion?.(doc.instances.get("$root")!.definition, "structure")
+  assert(original, "二进制素材应当与普通填充一样支持局部更新")
+  assert.deepEqual(await readFile(join(copy, "model.schem")), data)
+  assert.deepEqual(doc.bounds.size, [3, 1, 1])
+  assert.equal(JSON.parse(cli(["evaluate", copy])).voxels, 2)
+  await writeFile(join(copy, "model.schem"), await encodeSchematic({
+    min: [304, 82, -197], size: [3, 2, 1],
+    palette: new Map([["minecraft:air", 0], ["minecraft:bricks", 1]]),
+    positions: Uint32Array.of(0, 3), ids: Uint32Array.of(1, 1),
+  }))
+  const updated = await loadDocument(copy)
+  const next = updated.unitVersion?.(updated.instances.get("$root")!.definition, "structure")
+  assert(next && original !== next)
 })
 
 test("只显示保留局部变换、继承、实例参数及附着笔触，排除相邻和世界笔触", () => {

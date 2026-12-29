@@ -1,0 +1,9 @@
+{
+  "marble": "minecraft:smooth_stone",
+  "slate": "minecraft:stone_bricks",
+  "rock": "minecraft:andesite",
+  "silver": "minecraft:polished_andesite",
+  "limestone": "minecraft:calcite",
+  "porcelain": "minecraft:quartz_block",
+  "wood": "minecraft:dark_oak_planks"
+}

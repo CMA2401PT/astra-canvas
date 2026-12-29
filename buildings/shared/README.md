@@ -11,6 +11,16 @@
 | [帆影办公楼](office/scene.ts) | `@/shared/office` | `floors` 楼层，`pitch` 层高，`setbacks` 退台 |
 | [白帆旋塔](helix-tower/scene.ts) | `@/shared/helix-tower` | `radius`、`floors`、`twist` |
 | [街区](district/scene.ts) | `@/shared/district` | `width`、`depth`、`spacing`、`density`，自动排楼 |
+| [连街楼群](city-block/scene.ts) | `@/shared/city-block` | `count` 栋数、`peak` 主楼层数、`rhythm` 天际线、`joined` 连接楼层 |
+| [港街楼房](city-house/scene.ts) | `@/shared/city-house` | [先给种子](../../docs/city.md)，再选 `form` 轮廓、`kind` 用途、`cut` 剖切楼层 |
+| [港街灯牌](marquee/scene.ts) | `@/shared/marquee` | `kind` 业态、`index` 店名、`vertical` 竖排、`tone` 配色 |
+| [渔火乌篷](sampan/scene.ts) | `@/shared/sampan` | `canopy` 船篷色，水面 Y=0，船头朝 +X |
+| [青瓦屋顶](jade-roof/scene.ts) | `@/shared/jade-roof` | `width`、`depth` 含出檐，`rise` 正脊高，`flare` 起翘 |
+| [朱廊厅堂](jade-hall/scene.ts) | `@/shared/jade-hall` | `bays` 开间、`rows` 进深、`floors` 层数、`gate` 门洞、`open` 通廊 |
+| [三券廊桥](jade-bridge/scene.ts) | `@/shared/jade-bridge` | `bays` 取 5、7、9，`bridgePlan` 算出桥头和河宽 |
+| [云冠花树](cloud-tree/scene.ts) | `@/shared/cloud-tree` | `height`、`width`、`blossom`，换 seed 改枝形 |
+
+从[新天堂实测](../../docs/transfer.md)得到的四种构件都可以独立生成。查找十件原貌素材可用 `node src/cli/main.ts list "@/shared/paradise" --search 新天堂`。
 
 [harbor-style.ts](harbor-style.ts) 提供几种楼型共用的色样和造型函数。它是普通的 TS 模块，不能独立打开。
 

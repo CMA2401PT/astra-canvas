@@ -23,6 +23,8 @@ npm ci
 
 ## 创作自己的作品
 
+想从人类建筑中提取做法，可以先看[新天堂实验](docs/transfer.md)。[两岸书院](buildings/jade-river/scene.ts)只用参数化构件生成。[西街](buildings/paradise/scene.ts)展示从原图中提取可移动的建筑和原有街景。
+
 ```sh
 ./astra-canvas new "@/my-garden"
 ./astra-canvas evaluate "@/my-garden" --structure --tree
@@ -67,6 +69,7 @@ npm ci
 
 | 作品 | 重点参考 |
 | --- | --- |
+| [潮生埠](buildings/tideway/scene.ts) | [从种子生成楼群](docs/city.md)，按凸体切楼层，布置店招、室内和楼间连廊 |
 | [河畔新区](buildings/plan/scene.ts) | [框选地块](docs/workspace.md#先画一块地)并从菜单放置共享建筑 |
 | [松湾立交](buildings/crossing/README.md) | [画道路和地形](docs/landscape.md)，从路口拉出匝道，在山地开挖河湖 |
 | [山麓花园](buildings/garden/README.md) | 树根随地形起伏，控制树冠与花色 |

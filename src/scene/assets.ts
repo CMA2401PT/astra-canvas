@@ -61,6 +61,7 @@ export class Assets {
       const id = reserve(key)
       this.fills[id] = {
         ...fn,
+        ...(fn.schematic && { schematic: { ...fn.schematic, keys: fn.schematic.keys.map(lookup) } }),
         preview: lookup(fn.preview),
         apply(sample) {
           const output = fn.apply(sample)

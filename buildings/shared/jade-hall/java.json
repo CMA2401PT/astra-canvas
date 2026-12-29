@@ -1,0 +1,17 @@
+{
+  "lacquer": "minecraft:red_terracotta",
+  "beam": "minecraft:dark_oak_planks",
+  "honey": "minecraft:birch_planks",
+  "amberWood": "minecraft:acacia_planks",
+  "jade": "minecraft:prismarine_bricks",
+  "plank": "minecraft:spruce_planks",
+  "cap": "minecraft:birch_slab",
+  "rail": "minecraft:acacia_fence",
+  "base": "minecraft:polished_andesite",
+  "inkWood": "minecraft:coal_block",
+  "latticeWood": "minecraft:dark_oak_fence",
+  "paper": "minecraft:quartz_block",
+  "glow": "minecraft:shroomlight",
+  "chain": "minecraft:dark_oak_fence",
+  "tassel": "minecraft:acacia_slab[type=top]"
+}

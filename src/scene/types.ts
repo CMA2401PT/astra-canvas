@@ -4,6 +4,7 @@ export type { Point, Transform }
 
 export interface Material {
   name: string
+  java?: string // source block state for imported schematics
   color: string // #rrggbb
   opacity?: number
   pattern?: "grain" | "brick" | "plank" | "tile" | "glass" | "metal" | "leaf" | "water"
@@ -78,7 +79,14 @@ export interface Sample {
   terrain?: TerrainColumn // local ground and optional water surface at this XZ
   random(salt?: number): number
 }
+export interface SchematicGrid {
+  size: Point
+  keys: string[]
+  positions: Uint32Array
+  ids: Uint16Array
+}
 export interface Fill {
+  schematic?: SchematicGrid
   name: string
   preview: string // palette key
   params?: Record<string, number> // defaults

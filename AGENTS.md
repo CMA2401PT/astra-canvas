@@ -41,6 +41,10 @@
 
 ## 创作规范
 
+参考已有地图做新设计时，先看同类建筑的立面与剖面，记录柱距、墙的退距、出檐和材料。优先检索可改形的共享构件，试做两种尺度验证规则。见[新天堂实验](docs/transfer.md)和[两岸书院](buildings/jade-river/scene.ts)。保留原貌可直接用 `import 分件.schem --out "@/shared/目录名"`，整图回拼交给 astra-analysis。
+
+批量造楼先看[潮生埠](docs/city.md)。`@/shared/city-block` 加种子可直接生成连街楼群。需要选型时，用 `cityPlan` 预筛楼板，再在 `@/shared/city-house` 上试立面、内饰和店招。
+
 画路用 `road` 中心线接 `junction` 的吸附点。把平原、山体、河湖写进同一个 `terrain`，自动挖出河床和湖底。见[道路和地形](docs/landscape.md)与[松湾立交](buildings/crossing/scene.ts)。
 
 1. **模块化定义**：用 [defineBuilding](docs/buildings.md) 组织可独立运行的目录，在局部原点附近建模，给出默认参数；用 `place` 组合并结合 `measure` 测量边界。成片排布参考 [街区](buildings/plan/block/scene.ts)，有限递归参考 [云上丹阙](buildings/fractal/scene.ts)。

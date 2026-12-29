@@ -60,7 +60,7 @@ export async function bundle(entry: string, three = "/three.js", workspace?: Wor
     bundle: true,
     write: false,
     platform: "browser",
-    loader: { ".obj": "text", ".mtl": "text" },
+    loader: { ".obj": "text", ".mtl": "text", ".schem": "binary" },
     target: "es2023",
     format: "esm",
     metafile: true,

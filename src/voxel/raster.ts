@@ -3,6 +3,7 @@ import {
   map3,
   clamp01,
   compose,
+  dot,
   finite,
   IDENTITY,
   inverse,
@@ -13,7 +14,7 @@ import {
 } from "../geometry/math.ts"
 import { primitives, type Primitive } from "./primitives.ts"
 import type { Matrix, Point, Pose } from "../geometry/math.ts"
-import type { Leaf, Part, Project, Sampling, Voxels } from "../scene/types.ts"
+import type { Leaf, Part, Project, Sampling, SchematicGrid, Voxels } from "../scene/types.ts"
 
 // 不构造整个场景的稠密网格。另限候选数量，避免很大的留空规则耗尽工作线程。
 export const MAX_CELLS = 9_000_000,
@@ -223,6 +224,30 @@ function localPoint(world: Point, origin: Point, inv: Matrix): Point {
   ]
 }
 
+// 整格放置时跳过素材包围盒里的空气。任意旋转和缩放仍走常规逆变换采样。
+function placeGrid(
+  grid: SchematicGrid,
+  { part, pose }: RasterPlan,
+  remaining: number,
+  put: (cell: Point, material: string) => void,
+): Report | undefined {
+  const { size, keys, positions, ids } = grid
+  if (part.kind !== "box" || !part.size.every((s, i) => s === size[i])) return
+  if (!pose.basis.every((row) => row.every(Number.isInteger) && Math.hypot(...row) === 1)) return
+  const corner = add(pose.origin, mulMatrix(pose.basis, add(part.center, size, -0.5)))
+  if (!corner.every(Number.isInteger)) return
+  if (positions.length > remaining) overBudget()
+  const [w, , l] = size
+  for (let i = 0; i < positions.length; i++) {
+    const p = positions[i]
+    const local: Point = [(p % w) + 0.5, Math.floor(p / (w * l)) + 0.5, (Math.floor(p / w) % l) + 0.5]
+    const cell = map3((k) => Math.floor(corner[k] + dot(pose.basis[k], local)))
+    if (!cell.every((n) => n === (n | 0))) throw Error("坐标超出 Int32 范围")
+    put(cell, keys[ids[i]])
+  }
+  return { tests: positions.length, touched: positions.length > 0 }
+}
+
 // 命令行和 Worker 共用同一采样器，输出单个叶节点的写入与擦除流。
 function sampleLeaf(
   plan: RasterPlan,
@@ -231,6 +256,10 @@ function sampleLeaf(
   put: (cell: Point, material: string) => void,
 ): Report {
   const { part, pose, sampling, fill, params, seed, seeded } = plan
+  if (fn?.schematic) {
+    const report = placeGrid(fn.schematic, plan, remaining, put)
+    if (report) return report
+  }
   let budget = remaining
   const gs = primitives(part),
     inv = inverse(pose.basis)

@@ -14,6 +14,7 @@ async function label(entry: string) {
     const { buffer, bytesRead } = await file.read(Buffer.alloc(16384))
     const source = buffer.toString("utf8", 0, bytesRead)
     return (
+      /defineSchematic\s*\(\s*(["'])([^"'\n]+)\1/.exec(source)?.[2] ??
       /(?:defineBuilding|importOBJ)\s*\([^{}]*\{(?:[^{}]|\{[^{}]*\})*?\bname\s*:\s*(["'])([^"'\n]+)\1/.exec(
         source,
       )?.[2] ?? basename(dirname(entry))

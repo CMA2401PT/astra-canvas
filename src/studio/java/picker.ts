@@ -160,7 +160,7 @@ export async function showJavaPicker(opts: PickerOptions) {
   function preview() {
     const view = get("preview")
     view.replaceChildren()
-    unbind.disabled = !row?.block
+    unbind.disabled = !row?.block || !!row.imported
     bind.disabled = !row || !choice || row.block === resultId()
     if (!row) {
       view.textContent = "选择左侧的视觉材质"

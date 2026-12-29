@@ -7,7 +7,7 @@ import { poseElements } from "../../geometry/math.ts"
 import * as T from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { indexParts } from "../../scene/document.ts"
-import type { Leaf, Material, Point, Project, Shape, Voxels } from "../../scene/types.ts"
+import type { Leaf, Material, Point, Project, Shape, SchematicGrid, Voxels } from "../../scene/types.ts"
 import { voxelGeometry } from "./voxel-geometry.ts"
 
 export interface Pick {
@@ -114,9 +114,54 @@ function clay(m: Material, doubleSided: boolean) {
 export function buildModel(project: Project): ViewScene {
   const objects = new T.Group()
   const cache = new Map<string, T.MeshLambertMaterial>()
+  const models = new Map<SchematicGrid, T.Group>()
+  const imports = new Map<string, (box: Extract<Leaf, { kind: "box" }>) => void>()
   for (const { part: p, hidden, pose, fill } of indexParts(project.scene.parts).values()) {
     if (hidden || p.kind === "group") continue
     if (p.kind === "line" && p.points.length < 2) continue
+    const grid = fill && project.fills[fill]?.schematic
+    if (p.kind === "box" && grid) {
+      const {
+        size: [w, h, l],
+        positions,
+        ids,
+        keys,
+      } = grid
+      let model = models.get(grid)
+      if (!model) {
+        const cells = new Int32Array(positions.length * 5)
+        for (let i = 0; i < positions.length; i++) {
+          const pos = positions[i]
+          cells[5 * i] = pos % w
+          cells[5 * i + 1] = Math.floor(pos / (w * l))
+          cells[5 * i + 2] = Math.floor(pos / w) % l
+          cells[5 * i + 3] = ids[i]
+        }
+        model = voxelGeometry(project.palette, { cells, materials: keys, sources: [], warnings: [] })
+        models.set(grid, model)
+      }
+      // Reuse the shell and material buffers across every placement.
+      const group = new T.Group()
+      for (const source of model.children) {
+        if (!(source instanceof T.Mesh)) continue
+        const mesh = new T.Mesh(source.geometry, source.material)
+        mesh.userData = { id: p.id, grid, owners: source.userData.owners }
+        mesh.receiveShadow = true
+        mesh.castShadow = source.castShadow
+        group.add(mesh)
+      }
+      group.matrixAutoUpdate = false
+      imports.set(p.id, ({ center: [x, y, z], size: [a, b, c] }) => {
+        group.matrix
+          .set(...poseElements(pose))
+          .multiply(new T.Matrix4().makeTranslation(x - a / 2, y - b / 2, z - c / 2))
+          .scale(new T.Vector3(a / w, b / h, c / l))
+        group.matrixWorldNeedsUpdate = true
+      })
+      imports.get(p.id)!(p)
+      objects.add(group)
+      continue
+    }
     const key = p.kind === "road" && fill === "road" ? "asphalt" : fill && (project.fills[fill]?.preview ?? fill)
     const sheet = p.kind === "face" && !p.thickness
     const append = (geometry: T.BufferGeometry, material: string | undefined) => {
@@ -148,6 +193,7 @@ export function buildModel(project: Project): ViewScene {
   const result = studio(objects, undefined, project.scene.environment)
   result.preview = (leaf) => {
     if (leaf.kind === "terrain") return
+    if (leaf.kind === "box" && imports.has(leaf.id)) return imports.get(leaf.id)!(leaf)
     const mesh = objects.children.find((m) => m.userData.id === leaf.id)
     if (!(mesh instanceof T.Mesh)) return
     const next = modelGeometry(leaf)
@@ -266,7 +312,9 @@ function studio(
         .clone()
         .applyNormalMatrix(new T.Matrix3().getNormalMatrix(hit.object.matrixWorld))
       if (normal.dot(raycaster.ray.direction) > 0) normal.negate()
-      const { id, material, owners } = hit.object.userData
+      const { id, material, owners, grid } = hit.object.userData
+      if (grid)
+        return { id, material: grid.keys[grid.ids[owners[hit.faceIndex >> 1] / 5]], point: hit.point, normal }
       if (!voxels) return { id, material, point: hit.point, normal }
       // 每两片三角形对应一个四边形，记录其来源，点击细栏杆也能准确回到所属格子。
       const data: Voxels = voxels === "chunks" ? hit.object.userData.voxels : voxels

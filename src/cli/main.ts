@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { listBuildings } from "../workspace/catalog.ts"
 import { loadDocument, type ViewOptions } from "../workspace/load.ts"
-import { importModel, inventory, pack } from "../workspace/package.ts"
+import { importModel, importSchematic, inventory, pack } from "../workspace/package.ts"
 import { buildings, resolveInput } from "../workspace/paths.ts"
 import { evaluate } from "./evaluate.ts"
 import { writeOutput } from "./output.ts"
@@ -16,6 +16,7 @@ const usage = `AstraCanvas · 统一工作台（只打开可信的 TS 作品）
   ./astra-canvas files 作品目录       显示实际使用的建筑和资源
   ./astra-canvas pack 作品目录 --out 新目录 [--defaults]
   ./astra-canvas import 模型.obj --out 新目录 [--mtl 颜色.mtl] [--solid] [--scale 数值]
+  ./astra-canvas import 分件.schem --out 新目录 [--name 建筑名] [--crop x0,y0,z0,x1,y1,z1]
   ./astra-canvas blocks [名称或ID] [--color '#rrggbb'] [--shape 形状] [--limit 16]
   ./astra-canvas bindings 作品目录 [--missing] [--file ./子目录/scene.ts] [--bind 键=方块名 | --unbind 键]
   ./astra-canvas export 作品目录 --out building.schem [--force]
@@ -39,6 +40,8 @@ const argsConfig = {
     bind: { type: "string" },
     unbind: { type: "string" },
     mtl: { type: "string" },
+    name: { type: "string" },
+    crop: { type: "string" },
     solid: { type: "boolean" },
     scale: { type: "string" },
     web: { type: "boolean" },
@@ -149,6 +152,13 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
 
   async import({ path, dir, values: v }) {
     if (!path || !v.out) throw Error(usage)
+    if (/\.schem$/i.test(path)) {
+      if (v.scale !== undefined || v.solid || v.mtl) throw Error("--scale、--solid 和 --mtl 仅用于 OBJ")
+      console.log("已导入 " + await importSchematic(dir, v.out, v))
+      return
+    }
+    if (v.name !== undefined || v.crop !== undefined) throw Error("--name 和 --crop 仅用于 .schem")
+    if (!/\.obj$/i.test(path)) throw Error("请选择 .obj 或 .schem 文件")
     const target = await importModel(dir, v.out, {
       mtl: v.mtl,
       scale: v.scale === undefined ? 1 : Number(v.scale),

@@ -1,0 +1,14 @@
+{
+  "lacquer": "minecraft:red_concrete",
+  "harbor": "minecraft:cyan_concrete",
+  "indigo": "minecraft:blue_terracotta",
+  "ink": "minecraft:black_concrete",
+  "paper": "minecraft:smooth_sandstone",
+  "pine": "minecraft:dark_prismarine",
+  "rose": "minecraft:pink_concrete",
+  "brass": "minecraft:waxed_cut_copper",
+  "saffron": "minecraft:yellow_concrete",
+  "cream": "minecraft:ochre_froglight",
+  "ice": "minecraft:sea_lantern",
+  "pearl": "minecraft:pearlescent_froglight"
+}

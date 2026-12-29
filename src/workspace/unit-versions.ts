@@ -62,6 +62,9 @@ export class BundleInputs {
         if (edge.kind !== "import-statement") trusted = false
         else if (!edge.external) reachable.add(edge.path)
         else if (edge.path === three) return { ...edge, path: "three" }
+        // esbuild's binary loader uses its own base64 helper. The fingerprint
+        // already includes the esbuild version and the complete input bytes.
+        else if (edge.path === "<runtime>" && id.endsWith(".schem")) return edge
         else trusted = false
         return edge
       })

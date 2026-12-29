@@ -12,3 +12,5 @@ build/
 *.jpeg
 *.webp
 *.schem
+# Source files used by defineSchematic are part of the building.
+!buildings/**/model.schem

@@ -1,0 +1,21 @@
+{
+  "ebony": "minecraft:dark_oak_planks",
+  "wood": "minecraft:spruce_planks",
+  "oak": "minecraft:oak_planks",
+  "cedar": "minecraft:acacia_planks",
+  "deck": "minecraft:spruce_slab",
+  "baluster": "minecraft:spruce_fence",
+  "teal": "minecraft:warped_planks",
+  "jadeHem": "minecraft:waxed_oxidized_cut_copper_slab",
+  "red": "minecraft:mangrove_planks",
+  "redHem": "minecraft:mangrove_slab",
+  "cane": "minecraft:bamboo_mosaic_slab",
+  "rim": "minecraft:oak_slab",
+  "blade": "minecraft:birch_slab[type=top]",
+  "spar": "minecraft:dark_oak_slab",
+  "cask": "minecraft:barrel[facing=up]",
+  "tea": "minecraft:bamboo_mosaic",
+  "lamp": "minecraft:lantern[hanging=true]",
+  "lantern": "minecraft:shroomlight",
+  "finial": "minecraft:oak_fence"
+}

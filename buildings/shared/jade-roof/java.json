@@ -1,0 +1,16 @@
+{
+  "tile": "minecraft:dark_prismarine",
+  "tileHalf": "minecraft:dark_prismarine_slab[type=bottom]",
+  "jade": "minecraft:prismarine_bricks",
+  "patina": "minecraft:prismarine",
+  "jadeHalf": "minecraft:prismarine_brick_slab[type=bottom]",
+  "cinnabar": "minecraft:red_terracotta",
+  "lacquer": "minecraft:acacia_planks",
+  "beam": "minecraft:spruce_wood[axis=y]",
+  "wood": "minecraft:spruce_planks",
+  "rafter": "minecraft:birch_planks",
+  "giltHalf": "minecraft:birch_slab[type=bottom]",
+  "brass": "minecraft:gold_block",
+  "pin": "minecraft:birch_fence",
+  "knob": "minecraft:prismarine_wall"
+}

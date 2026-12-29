@@ -1,7 +1,7 @@
 import { ChunkRaster, type Tile } from "../voxel/chunks.ts"
 import { map3 } from "../geometry/math.ts"
 import type { LoadedDocument } from "../workspace/load.ts"
-import { connectedState, projectMaterials, resolveBlock, type Assignment } from "./bindings.ts"
+import { connectedState, projectMaterials, resolveMaterial, type Assignment } from "./bindings.ts"
 import { catalog } from "./catalog.ts"
 import { readBindings } from "./files.ts"
 import { javaResources } from "./resources.ts"
@@ -103,7 +103,7 @@ export function collectBlocks(
     )
     let id = cache[row].get(key)
     if (id === undefined) {
-      const block = javaState(a, key)
+      const block = a.exact ?? javaState(a, key)
       id = palette.get(block) ?? palette.size
       palette.set(block, id)
       cache[row].set(key, id)
@@ -135,7 +135,7 @@ export async function exportSchematic(doc: LoadedDocument) {
       return
     }
     try {
-      return resolveBlock(items, row.block)
+      return resolveMaterial(items, row)
     } catch (e) {
       throw Error(row.file + " · " + row.key + " · " + (e as Error).message)
     }

@@ -121,6 +121,10 @@ export async function showFiles(
       }
       refs.append(open)
     }
+    if (path.endsWith(".schem")) {
+      code.textContent = "Sponge 结构文件。请在画布中查看方块，在所属建筑的 scene.ts 中调整裁剪与材质。"
+      return
+    }
     code.textContent = "读取中…"
     try {
       const data = await (await fetch("source?" + new URLSearchParams({ name: path }))).json()

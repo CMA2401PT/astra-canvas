@@ -3,7 +3,7 @@ import type { Composition, Layer } from "../../scene/document.ts"
 import type { Point } from "../../scene/types.ts"
 import type { Projection } from "../viewport/preview.ts"
 import type { Units } from "../../workspace/sources.ts"
-import { connectedModel, projectMaterials, resolveBlock, type Assignment, type Bindings } from "../../java/bindings.ts"
+import { connectedModel, projectMaterials, resolveMaterial, type Assignment, type Bindings } from "../../java/bindings.ts"
 import { catalog, type JavaItem } from "../../java/catalog.ts"
 import { JavaMesher } from "../../java/mesher.ts"
 import { decodePack, type JavaPack } from "../../java/models.ts"
@@ -73,14 +73,21 @@ export class JavaView {
       entries.push({ tile, indices }),
     )
     const warnings = [...patch.warnings]
+    let count = 0
     const models = this.rows.map((row) => {
       if (!row.block) return -1
-      const known = this.ids.get(row.block)
+      if (row.imported && /^minecraft:(barrier|light|structure_void)(\[|$)/.test(row.block)) {
+        // Invisible in the world, but still bound and exported.
+        count += row.count
+        return -1
+      }
+      const key = row.imported ? "schem:" + row.block : row.block
+      const known = this.ids.get(key)
       if (known !== undefined) return known
       try {
-        const value = resolveBlock(this.items, row.block)
+        const value = resolveMaterial(this.items, row)
         const index = this.slots.push(value) - 1
-        this.ids.set(row.block, index)
+        this.ids.set(key, index)
         return index
       } catch (e) {
         row.error = (e as Error).message
@@ -92,7 +99,6 @@ export class JavaView {
       removed = [...patch.removed]
     for (const key of removed) this.mapped.delete(key)
     const dirty = new Set(patch.changed.map((t) => t.key))
-    let count = 0
     for (const { tile, indices } of entries) {
       const { key, cells } = tile
       const previous = this.mapped.get(key)

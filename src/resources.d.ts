@@ -8,3 +8,7 @@ declare module "*.mtl" {
   const mtl: string
   export default mtl
 }
+declare module "*.schem" {
+  const bytes: Uint8Array
+  export default bytes
+}
