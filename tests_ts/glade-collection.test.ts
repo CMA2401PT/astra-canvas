@@ -3,30 +3,31 @@ import { test } from "node:test"
 import { readFileSync } from "node:fs"
 import { defineBuilding, measure, type Building } from "astra-canvas"
 import { connectedVolume } from "./connected-volume.ts"
-import cottage, { cottagePlan } from "../buildings/shared/glade-cottage/scene.ts"
-import flycap, { flycapPlan } from "../buildings/shared/glade-flycap/scene.ts"
-import glassblossom, { blossomPlan } from "../buildings/shared/glade-glassblossom/scene.ts"
+import cottage, { cottagePlan } from "../buildings/shared/architecture/folk/glade-cottage/scene.ts"
+import flycap, { flycapPlan } from "../buildings/shared/landmarks/fantasy/glade-flycap/scene.ts"
+import glassblossom, { blossomPlan } from "../buildings/shared/props/lighting/glade-glassblossom/scene.ts"
 
-import tent, { tentPlan } from "../buildings/shared/glade-tent/scene.ts"
-import balloon, { balloonPlan } from "../buildings/shared/glade-balloon/scene.ts"
-import spire, { spirePlan } from "../buildings/shared/glade-spire/scene.ts"
-import lift, { liftPlan } from "../buildings/shared/glade-lift/scene.ts"
-import hoard, { hoardPlan } from "../buildings/shared/glade-hoard/scene.ts"
+import tent, { tentPlan } from "../buildings/shared/architecture/folk/glade-tent/scene.ts"
+import balloon, { balloonPlan } from "../buildings/shared/props/decor/glade-balloon/scene.ts"
+import spire, { spirePlan } from "../buildings/shared/parts/stone-arch/glade-spire/scene.ts"
+import lift, { liftPlan } from "../buildings/shared/parts/special/glade-lift/scene.ts"
+import hoard, { hoardPlan } from "../buildings/shared/landmarks/fantasy/glade-hoard/scene.ts"
 
 test("林野小品可独立加载，材质都能导出", () => {
-  for (const [key, model] of Object.entries({
-    cottage,
-    flycap,
-    glassblossom,
-    tent,
-    balloon,
-    spire,
-    lift,
-    hoard,
-  })) {
+  const dirs: Record<string, [Building, string]> = {
+    cottage: [cottage, "architecture/folk/glade-cottage"],
+    flycap: [flycap, "landmarks/fantasy/glade-flycap"],
+    glassblossom: [glassblossom, "props/lighting/glade-glassblossom"],
+    tent: [tent, "architecture/folk/glade-tent"],
+    balloon: [balloon, "props/decor/glade-balloon"],
+    spire: [spire, "parts/stone-arch/glade-spire"],
+    lift: [lift, "parts/special/glade-lift"],
+    hoard: [hoard, "landmarks/fantasy/glade-hoard"],
+  }
+  for (const [key, [model, folder]] of Object.entries(dirs)) {
     assert.equal(model.namespace, "shared-glade-" + key)
     const blocks = JSON.parse(
-      readFileSync(new URL("../buildings/shared/glade-" + key + "/java.json", import.meta.url), "utf8"),
+      readFileSync(new URL("../buildings/shared/" + folder + "/java.json", import.meta.url), "utf8"),
     )
     assert.deepEqual(Object.keys(model.palette ?? {}).sort(), Object.keys(blocks).sort())
   }

@@ -6,20 +6,20 @@
 
 ```sh
 ./astra-canvas list "@/shared" --search "层羽"
-./astra-canvas files "@/shared/seraph-vigil"
-./astra-canvas export "@/shared/seraph-arch" --param width=25 --param glass=1 --out out/star-window.schem
-./astra-canvas render "@/vesper" --camera hall --mode java --out out/hall.png
-./astra-canvas export "@/vesper" --param night=1 --out out/dusk.schem
-./astra-canvas export "@/lantern-quay" --out out/dock.schem
+./astra-canvas files "@/shared/landmarks/fantasy/seraph-vigil"
+./astra-canvas export "@/shared/architecture/classical/seraph-arch" --param width=25 --param glass=1 --out out/star-window.schem
+./astra-canvas render "@/projects/vesper" --camera hall --mode java --out out/hall.png
+./astra-canvas export "@/projects/vesper" --param night=1 --out out/dusk.schem
+./astra-canvas export "@/projects/lantern-quay" --out out/dock.schem
 ```
 
 ## 先试一段可以延长的索道
 
-从[滑雪场的吊椅站](../buildings/shared/glade-lift/scene.ts)只取站房、双索和吊椅。下一跨沿 +Z 走，起点的高度和距离由上一跨确定。`station=2` 省掉已有的塔架。换一次 `run` 或 `rise`，连作两跨，观察接缝。
+从[滑雪场的吊椅站](../buildings/shared/parts/special/glade-lift/scene.ts)只取站房、双索和吊椅。下一跨沿 +Z 走，起点的高度和距离由上一跨确定。`station=2` 省掉已有的塔架。换一次 `run` 或 `rise`，连作两跨，观察接缝。
 
 ```ts
 import { defineBuilding } from "astra-canvas"
-import lift, { liftPlan } from "@/shared/glade-lift"
+import lift, { liftPlan } from "@/shared/parts/special/glade-lift"
 
 export default defineBuilding({
   name: "林间换乘",
@@ -39,9 +39,9 @@ export default defineBuilding({
 
 ## 把不同地图的细节放进一件新作品
 
-- [灯市渡](../buildings/lantern-quay/scene.ts)把《熔岩骨龙》的桥亭和流苏灯冠、《连结城镇》的旅馆、《天堂门》的曲桥、《天空之境》的花灯放在同一对渡口。两岸石面在 Y=7 和 9，桥端坐标是 `(−14,7,11)` 和 `(14,9,11)`。桥弯向外侧，摊位留在转弯前。两端台阶各自通向 Y=3 的小船台。水面用静态玻璃表现。成品为 81×57×58 格。
-- [暮星门](../buildings/vesper/scene.ts)的八角门殿独立设计。殿顶与像底共用 Y=53，四角各有一盏棱晶供灯。吊炉从 Y=48 向下垂，灯盘从 Y=7 向上托，二者对准天使。白昼守望像为 205×229×125 格，`night=1` 切到执剑像和红铜门殿，为 203×228×125 格。
-- [双环游龙](../buildings/shared/wyrm-orbit/scene.ts)和[托松木龙](../buildings/shared/wyrm-grove/scene.ts)共用[后颈定位的龙首](../buildings/shared/wyrm-mouth/scene.ts)。一条按手绘脊线在空中回旋，一条从树池拱起，用龙背托住树冠。可以把龙首单独装上屋脊，先用 `mouthPlan` 算出下颌底线。
+- [灯市渡](../buildings/projects/lantern-quay/scene.ts)把《熔岩骨龙》的桥亭和流苏灯冠、《连结城镇》的旅馆、《天堂门》的曲桥、《天空之境》的花灯放在同一对渡口。两岸石面在 Y=7 和 9，桥端坐标是 `(−14,7,11)` 和 `(14,9,11)`。桥弯向外侧，摊位留在转弯前。两端台阶各自通向 Y=3 的小船台。水面用静态玻璃表现。成品为 81×57×58 格。
+- [暮星门](../buildings/projects/vesper/scene.ts)的八角门殿独立设计。殿顶与像底共用 Y=53，四角各有一盏棱晶供灯。吊炉从 Y=48 向下垂，灯盘从 Y=7 向上托，二者对准天使。白昼守望像为 205×229×125 格，`night=1` 切到执剑像和红铜门殿，为 203×228×125 格。
+- [双环游龙](../buildings/shared/landmarks/fantasy/wyrm-orbit/scene.ts)和[托松木龙](../buildings/shared/landmarks/fantasy/wyrm-grove/scene.ts)共用[后颈定位的龙首](../buildings/shared/parts/special/wyrm-mouth/scene.ts)。一条按手绘脊线在空中回旋，一条从树池拱起，用龙背托住树冠。可以把龙首单独装上屋脊，先用 `mouthPlan` 算出下颌底线。
 
 ## 换翼与换装
 
@@ -54,7 +54,7 @@ export default defineBuilding({
 | 2 守望 | AngelSTv18-160 B1 | `vigil` | 0, 106, −6 | 默认参数 |
 | 3 执剑 | WarAngelST160 B1 | `war` | 0, 110, −12 | `reach=105 fold=1 sweep=8 tone=2 rise=14 length=92` |
 
-把同组长翼移到[抱翼尖拱](../buildings/shared/seraph-arch/scene.ts)上，翼根由拱高决定。若只想给窗楣加单侧羽饰，直接放 `@/shared/seraph-wings`，用 `side=-1` 或 `side=1`。两把独立仪剑的握心在执剑像 `(±29, 70+rise, 1)`。
+把同组长翼移到[抱翼尖拱](../buildings/shared/architecture/classical/seraph-arch/scene.ts)上，翼根由拱高决定。若只想给窗楣加单侧羽饰，直接放 `@/shared/parts/special/seraph-wings`，用 `side=-1` 或 `side=1`。两把独立仪剑的握心在执剑像 `(±29, 70+rise, 1)`。
 
 ## 读图与定位
 
@@ -64,7 +64,7 @@ export default defineBuilding({
 
 ## 建筑
 
-### [白鹭 · 双山墙旅馆](../buildings/shared/arc-mansard/scene.ts) · `arc-mansard`
+### [白鹭 · 双山墙旅馆](../buildings/shared/architecture/classical/arc-mansard/scene.ts) · `arc-mansard`
 
 《连结城镇》B10 全件 69×139×99，正立面和 X=6 纵剖。X=6 的白玻璃窗自 Y=26 起每七格出现，顶上一排蓝玻璃。朝街的两道山墙围绕 X=11.5 和 53.5 对称，深青色顶层压在红砂岩客房上。
 
@@ -73,7 +73,7 @@ export default defineBuilding({
 - 默认 `43×69×25`，`min (-21, 0, -12)`
 - 变体 `63×53×35`，`min (-31, 0, -17)`，`{ bays: 11, depth: 27, floors: 2, tone: 1 }`
 
-### [红线 · 双翼候车厅](../buildings/shared/metro-depot/scene.ts) · `metro-depot`
+### [红线 · 双翼候车厅](../buildings/shared/architecture/modern/metro-depot/scene.ts) · `metro-depot`
 
 《地铁图》B1 主楼 86×18×61，取 y=4–21。红陶墙夹在 y=4、10、16 三道青灰色楼板之间。进站庭院腹部横跨 x=33–52，前端收至 x=36–49，左侧另加一层。
 
@@ -82,7 +82,7 @@ export default defineBuilding({
 - 默认 `41×30×37`，`min (-20, 0, -18)`
 - 变体 `47×15×47`，`min (-23, 0, -23)`，`{ bays: 5, court: 21, tower: 0, tone: 1 }`
 
-### [星扉 · 抱翼尖拱](../buildings/shared/seraph-arch/scene.ts) · `seraph-arch`
+### [星扉 · 抱翼尖拱](../buildings/shared/architecture/classical/seraph-arch/scene.ts) · `seraph-arch`
 
 《AngelWingsNPv3-74》B1 全件 81×74×48，正面在 +Z。中轴 X=40，Y=35 处门心薄至 Z=10 的一格，Y=70 处羽根已前伸至 Z=26–43。NBT 与 Schem 的分件相同，Litematic 的局部装饰略有差别。
 
@@ -91,7 +91,7 @@ export default defineBuilding({
 - 默认 `99×73×32`，`min (-49, 0, -8)`
 - 变体 `149×112×31`，`min (-74, 0, -22)`，`{ width: 25, height: 35, fold: 1, glass: 1, tone: 2 }`
 
-### [炉湾 · 双烟囱工坊](../buildings/shared/arc-foundry/scene.ts) · `arc-foundry`
+### [炉湾 · 双烟囱工坊](../buildings/shared/architecture/classical/arc-foundry/scene.ts) · `arc-foundry`
 
 《四结构岛屿（中式-中世纪-蒸汽朋克）》B4 全件 58×92×44，取 Y=53 到 90 的双管和出挑木臂。两座烟囱沿对角线错开，中心约在 (31,25) 与 (43,14)。第一座在 Y=67 到 73 围黄玻璃，第二座保留灰色管箍。Y=77 以上用黑灰玻璃模拟烟气。
 
@@ -100,7 +100,7 @@ export default defineBuilding({
 - 默认 `41×43×27`，`min (-23, 0, -13)`
 - 变体 `47×42×33`，`min (-26, 0, -16)`，`{ bays: 6, height: 15, steam: 0, tone: 1 }`
 
-### [泽畔 · 药草小屋](../buildings/shared/glade-cottage/scene.ts) · `glade-cottage`
+### [泽畔 · 药草小屋](../buildings/shared/architecture/folk/glade-cottage/scene.ts) · `glade-cottage`
 
 《原版生存区域1000x1000》B1 全件 9×7×7，取 Y=1–4 层木柱与门廊。四根原木落在 X=1、6 和 Z=1、5，首层从柱轴多挑两格。楼梯斜边包住 Y=4 平顶，窗下有工作台、炼药锅与红蘑菇盆。
 
@@ -109,7 +109,7 @@ export default defineBuilding({
 - 默认 `11×11×10`，`min (-5, 0, -4)`
 - 变体 `17×14×14`，`min (-8, 0, -6)`，`{ width: 15, depth: 11, stilts: 4, pitch: 2, tone: 1 }`
 
-### [飞烬 · 银脊桥亭](../buildings/shared/pyre-wayhouse/scene.ts) · `pyre-wayhouse`
+### [飞烬 · 银脊桥亭](../buildings/shared/architecture/folk/pyre-wayhouse/scene.ts) · `pyre-wayhouse`
 
 《熔岩骨龙—熔火之镜》图中为 B18，另核对 B21 的完整亭身。两座亭都取 8×16 的柱网，Y=0 的四柱中心分别落在 X=9、17 与 Z=9、25 的交点。B21 的白檐顶盖 27×35 格。
 
@@ -118,7 +118,7 @@ export default defineBuilding({
 - 默认 `27×42×51`，`min (-13, 0, -25)`
 - 变体 `35×42×35`，`min (-17, 0, -17)`，`{ bays: 1, height: 14, span: 16, tone: 1, lanterns: 0 }`
 
-### [霜杉 · 折撑瞭望台](../buildings/shared/metro-lookout/scene.ts) · `metro-lookout`
+### [霜杉 · 折撑瞭望台](../buildings/shared/architecture/folk/metro-lookout/scene.ts) · `metro-lookout`
 
 《阿巴拉契亚战役》B19 主塔 x=0–11、z=2–13，取 y=11–52。木架从 8 格收至 6 格，外挑 12 格的站台落在 y=41，围栏与屋檐相隔三格，内侧留通往上层的梯井。
 
@@ -127,7 +127,7 @@ export default defineBuilding({
 - 默认 `13×46×13`，`min (-6, 0, -6)`
 - 变体 `15×75×15`，`min (-7, 0, -7)`，`{ stages: 5, span: 11, snow: 0 }`
 
-### [流商 · 卷云乐台](../buildings/shared/arc-zither/scene.ts) · `arc-zither`
+### [流商 · 卷云乐台](../buildings/shared/architecture/chinese/arc-zither/scene.ts) · `arc-zither`
 
 《天宫PVP》B3 全件 34×44×59，从 X=19 观察卷脊剖面。白柱落在 X=10、29 与 Z=7、47 一带。深色砖瓦收在 Y=34，Y=39 到 43 的丛林木向两头卷起，中央嵌白雪，柱头用音符盒。
 
@@ -136,7 +136,7 @@ export default defineBuilding({
 - 默认 `35×28×21`，`min (-17, 0, -10)`
 - 变体 `49×23×15`，`min (-24, 0, -7)`，`{ width: 49, depth: 15, height: 7, tone: 1 }`
 
-### [鹿径 · 拼布营帐](../buildings/shared/glade-tent/scene.ts) · `glade-tent`
+### [鹿径 · 拼布营帐](../buildings/shared/architecture/folk/glade-tent/scene.ts) · `glade-tent`
 
 《natural-studio-2022-森林-RPGC》B1 全件 11×9×9，取 X=5 脊线和 Y=2、5 横剖。两根云杉栅杆在 X=5、Z=2 和 7。帐面用了红、棕、灰羊毛各 54、50、39 格，斜边还压着九段激活铁轨，门边摆着花盆与锅。
 
@@ -147,7 +147,7 @@ export default defineBuilding({
 
 ## 构件
 
-### [照关 · 三门重脊牌楼](../buildings/shared/arc-paifang/scene.ts) · `arc-paifang`
+### [照关 · 三门重脊牌楼](../buildings/shared/parts/chinese/arc-paifang/scene.ts) · `arc-paifang`
 
 《回程桥 令人叹为观止的分层创作》B23 全件 20×79×119，沿 Y=20 取柱位。四根朱柱的柱心依次在 Z=14、39、79、104，每根横宽五格、进深七格。中间开间宽四十格，两侧各二十五格，额枋和屋脊都分两级。
 
@@ -156,7 +156,7 @@ export default defineBuilding({
 - 默认 `59×43×13`，`min (-29, 0, -6)`
 - 变体 `61×38×13`，`min (-30, 0, -6)`，`{ span: 30, side: 9, height: 18, tone: 1 }`
 
-### [浸蓝 · 蝠翼门冠](../buildings/shared/metro-wings/scene.ts) · `metro-wings`
+### [浸蓝 · 蝠翼门冠](../buildings/shared/parts/special/metro-wings/scene.ts) · `metro-wings`
 
 《JG185》B1 全件 267×184×348，取左翼 x=0–84 的 y 轴截面。翼缘从 y=75 的 x=7 移到 y=120 的 x=1，再收回 y=150 的 x=13。z=225 截到 36 格青金石、25 格品红陶及 36 格地狱岩与红砖。
 
@@ -165,7 +165,7 @@ export default defineBuilding({
 - 默认 `55×25×11`，`min (-27, 0, -5)`
 - 变体 `65×30×11`，`min (-32, 0, -5)`，`{ reach: 32, lift: 22, fingers: 5, tone: 1 }`
 
-### [花信 · 曲阶花桥](../buildings/shared/arc-promenade/scene.ts) · `arc-promenade`
+### [花信 · 曲阶花桥](../buildings/shared/parts/stone-arch/arc-promenade/scene.ts) · `arc-promenade`
 
 《天堂门》B5 全件 57×49×45，取阶面与花座。浅砂岩台阶下面托一层紫陶。两组红花分别跨 X=6–12 与 31–37，白花高至 Y=48，海晶灯藏在花心和花台里。
 
@@ -174,7 +174,7 @@ export default defineBuilding({
 - 默认 `43×28×23`，`min (-21, -5, -6)`
 - 变体 `61×25×30`，`min (-30, -5, -22)`，`{ length: 61, width: 11, bend: -13, rise: 4, tone: 1 }`
 
-### [朝祷 · 露钟亭](../buildings/shared/arc-belfry/scene.ts) · `arc-belfry`
+### [朝祷 · 露钟亭](../buildings/shared/parts/stone-arch/arc-belfry/scene.ts) · `arc-belfry`
 
 《普拉瓦尼亚》B7 局部 [17,18,16,26,29,25)，取朝西的一座角亭。角亭围绕 X=21、Z=20。Y=21 到 23 每层四根砂岩柱配八条栅栏，Y=26 到 28 每层砖半阶从 21 收到 13、5。
 
@@ -183,7 +183,7 @@ export default defineBuilding({
 - 默认 `11×20×11`，`min (-5, 0, -5)`
 - 变体 `15×25×15`，`min (-7, 0, -7)`，`{ radius: 7, height: 14, tone: 1 }`
 
-### [镇垒 · 提栅闸楼](../buildings/shared/arc-grille/scene.ts) · `arc-grille`
+### [镇垒 · 提栅闸楼](../buildings/shared/parts/stone-arch/arc-grille/scene.ts) · `arc-grille`
 
 《监狱风云类主城》B14 全件 27×48×18，量取门柱和上檐。X=2–3、23–24 两组高柱夹着 X=8–18 的暗芯板。深木枋在 Y=34、37 分层，灰瓦收至 Y=47 的十一格短脊。
 
@@ -192,7 +192,7 @@ export default defineBuilding({
 - 默认 `25×29×13`，`min (-12, 0, -6)`
 - 变体 `33×27×13`，`min (-16, 0, -6)`，`{ span: 21, height: 15, lift: 0, tone: 1 }`
 
-### [霜翎 · 层羽长翼](../buildings/shared/seraph-wings/scene.ts) · `seraph-wings`
+### [霜翎 · 层羽长翼](../buildings/shared/parts/special/seraph-wings/scene.ts) · `seraph-wings`
 
 《AngelSTv7-164》STv7 B1 全件，另看 STv18 的侧向飞羽与翼门的前掠。STv7 的羽尖在 Y=152 仍伸到 X=4 和 156，下垂的长羽延至 Y=44。STv18 的外缘在 Y=108 横跨 X=9–154。
 
@@ -201,7 +201,7 @@ export default defineBuilding({
 - 默认 `165×109×20`，`min (-82, -53, -12)`
 - 变体 `101×64×38`，`min (-50, -42, -3)`，`{ reach: 50, fold: 2, sweep: 14, tone: 1 }`
 
-### [衔珠 · 脊兽龙首](../buildings/shared/wyrm-mouth/scene.ts) · `wyrm-mouth`
+### [衔珠 · 脊兽龙首](../buildings/shared/parts/special/wyrm-mouth/scene.ts) · `wyrm-mouth`
 
 《DragonHeadV03-93》B1 全件 88×92×88，沿鼻梁量前后错位。中线附近，上颌在 Y=44 伸至 Z=87，下颌在 Y=28 只到 Z=76。双角在顶端向后收，Y=84 落在 Z=27–36。
 
@@ -210,7 +210,7 @@ export default defineBuilding({
 - 默认 `55×45×43`，`min (-27, -20, -13)`
 - 变体 `77×65×59`，`min (-38, -30, -18)`，`{ radius: 17, gape: 12, tone: 1, whiskers: 1 }`
 
-### [雪线 · 双索吊椅站](../buildings/shared/glade-lift/scene.ts) · `glade-lift`
+### [雪线 · 双索吊椅站](../buildings/shared/parts/special/glade-lift/scene.ts) · `glade-lift`
 
 《滑雪场》B26 全件 25×28×70，取 Z=11 站房剖面、Z=48 和 52 吊椅。雪拱在 Y=8–14 包住三层黑色玻璃，Z=48 和 52 各有三格并排的地狱砖座椅，两端夹铁活板门。主支柱在 X=5、Z=53。
 
@@ -219,7 +219,7 @@ export default defineBuilding({
 - 默认 `13×16×45`，`min (-6, 0, -18)`
 - 变体 `15×23×42`，`min (-7, 0, -2)`，`{ run: 37, rise: 12, gauge: 5, tone: 1, station: 0 }`
 
-### [鸦阁 · 四尖拱塔冠](../buildings/shared/glade-spire/scene.ts) · `glade-spire`
+### [鸦阁 · 四尖拱塔冠](../buildings/shared/parts/stone-arch/glade-spire/scene.ts) · `glade-spire`
 
 《君士坦丁岛-万圣节大厅》B1 局部 X=24–38、Y=51–71、Z=10–22，中心轴 X=31、Z=16。Y=63 的四向木山尖伸至 X=26、36 和 Z=11、21。Y=69 地狱砖叠环的轴距收至三格，顶部两层又换成深色橡木。
 
@@ -228,7 +228,7 @@ export default defineBuilding({
 - 默认 `11×20×11`，`min (-5, 0, -5)`
 - 变体 `17×42×17`，`min (-8, 0, -8)`，`{ radius: 8, wall: 10, tone: 1, curl: 1 }`
 
-### [水镜 · 悬环采光顶](../buildings/shared/metro-halo/scene.ts) · `metro-halo`
+### [水镜 · 悬环采光顶](../buildings/shared/parts/special/metro-halo/scene.ts) · `metro-halo`
 
 《弹丸论破 V3 - 终极学院》B9 冠部 x=0–64、y=44–59、z=0–64。冠心在 x=z=32。y=50 处整圈交织青、白、浅蓝玻璃与石边，内侧直径从 29 格收至 11 格，海晶灯从底层照亮中央。
 
@@ -237,7 +237,7 @@ export default defineBuilding({
 - 默认 `35×11×35`，`min (-17, 0, -17)`
 - 变体 `49×15×49`，`min (-24, 0, -24)`，`{ radius: 24, hub: 13, rays: 16, tone: 1 }`
 
-### [苔钟 · 砖石尖塔](../buildings/shared/metro-spire/scene.ts) · `metro-spire`
+### [苔钟 · 砖石尖塔](../buildings/shared/parts/stone-arch/metro-spire/scene.ts) · `metro-spire`
 
 《辐射区：废城》B7 尖塔 x=15–29、y=31–92、z=12–27。塔身中轴落在 x=22、z=20。砖墙从 13 格收到约 7 格，47 和 53 层可见安山岩楼板，石墙接铁杆组成细尖顶。
 
@@ -248,7 +248,7 @@ export default defineBuilding({
 
 ## 陈设
 
-### [云樱 · 琉璃花灯](../buildings/shared/glade-glassblossom/scene.ts) · `glade-glassblossom`
+### [云樱 · 琉璃花灯](../buildings/shared/props/lighting/glade-glassblossom/scene.ts) · `glade-glassblossom`
 
 《天空之境BYmccaca》B24 全件 15×19×14，取 Z=7 枝干纵剖。X=8、Z=7 的五格桦木座从 Y=0 起，细橡木栅过渡到金合欢树枝。粉白两色玻璃分布在 Y=11–18，形成透光花冠。
 
@@ -257,7 +257,7 @@ export default defineBuilding({
 - 默认 `17×17×17`，`min (-8, 0, -8)`
 - 变体 `27×24×27`，`min (-13, 0, -13)`，`{ stem: 16, petal: 4, reach: 9, full: 1, tone: 1 }`
 
-### [灯会 · 系礼彩球](../buildings/shared/glade-balloon/scene.ts) · `glade-balloon`
+### [灯会 · 系礼彩球](../buildings/shared/props/decor/glade-balloon/scene.ts) · `glade-balloon`
 
 《万圣风格pvp》B41 全件 15×33×15，取 X=7 正中纵剖。白玻璃系绳从 Y=0 延至 14，红玻璃球腹在 Y=23–27 宽 15 格，向上很快收成五格顶，向下逐层变细。
 
@@ -266,7 +266,7 @@ export default defineBuilding({
 - 默认 `18×35×15`，`min (-3, 0, -7)`
 - 变体 `43×47×19`，`min (-25, 0, -9)`，`{ radius: 9, tether: 20, bunch: 1, drift: -4, tone: 2 }`
 
-### [曙光 · 双锋仪剑](../buildings/shared/seraph-blade/scene.ts) · `seraph-blade`
+### [曙光 · 双锋仪剑](../buildings/shared/props/decor/seraph-blade/scene.ts) · `seraph-blade`
 
 《WarAngelST160》B1 右手至剑尖，量取明亮的菌光体。从 Y=67 到 34，右侧刃线从 X=113–115、Z=49–52 移到 X=155–156、Z=109–111。
 
@@ -275,7 +275,7 @@ export default defineBuilding({
 - 默认 `35×70×27`，`min (-8, -14, -13)`
 - 变体 `68×65×50`，`min (-54, -13, -11)`，`{ length: 82, width: 11, lean: 53, yaw: -55, tone: 1 }`
 
-### [焰核 · 棱晶供灯](../buildings/shared/arc-crystal/scene.ts) · `arc-crystal`
+### [焰核 · 棱晶供灯](../buildings/shared/props/lighting/arc-crystal/scene.ts) · `arc-crystal`
 
 《地狱之塔 (史上最高塔2200x384x2000)》B12 全件 30×60×29，对比 Y=0、4、31、59。黑石座与晶尖之间留三格空隙。晶体在 Y=4 仅三格，到 Y=31 扩为 639 格，顶端重心向 X 正向和 Z 负向偏移。红玻璃围着绯红菌核。
 
@@ -284,7 +284,7 @@ export default defineBuilding({
 - 默认 `17×28×17`，`min (-8, 0, -8)`
 - 变体 `25×36×25`，`min (-12, 0, -12)`，`{ radius: 10, height: 31, tone: 1 }`
 
-### [雨弦 · 拱门水庭](../buildings/shared/arc-halo/scene.ts) · `arc-halo`
+### [雨弦 · 拱门水庭](../buildings/shared/props/decor/arc-halo/scene.ts) · `arc-halo`
 
 《巴洛克城市》B12 全件 25×30×33，沿 X=21 与 Z=16 取剖面。铁拱顶部在 Y=29。其下挂 75 片浅蓝玻璃，中央蓝玻璃从 X=1 到 17 每前进四格升一级。
 
@@ -293,7 +293,7 @@ export default defineBuilding({
 - 默认 `27×23×21`，`min (-13, 0, -10)`
 - 变体 `23×20×29`，`min (-11, 0, -14)`，`{ radius: 9, length: 29, height: 19, tone: 1 }`
 
-### [烬树 · 流苏灯冠](../buildings/shared/pyre-canopy/scene.ts) · `pyre-canopy`
+### [烬树 · 流苏灯冠](../buildings/shared/props/lighting/pyre-canopy/scene.ts) · `pyre-canopy`
 
 《熔岩骨龙—熔火之镜》B6 局部树簇，高 55 格。这棵熔岩树用了 859 格红陶、388 格岩浆块和 197 格红玻璃板。Y=22 只有 37 格，Y=44 的红冠扩到 150 格。
 
@@ -302,7 +302,7 @@ export default defineBuilding({
 - 默认 `25×38×24`，`min (-15, 0, -8)`
 - 变体 `45×53×37`，`min (-23, 0, -13)`，`{ height: 46, crowns: 7, spread: 18, tone: 1 }`
 
-### [炽链 · 悬火炉](../buildings/shared/metro-censer/scene.ts) · `metro-censer`
+### [炽链 · 悬火炉](../buildings/shared/props/lighting/metro-censer/scene.ts) · `metro-censer`
 
 《MON185》B1 全件 181×186×151，取 x=85–109、y=25–105 的两根垂链。其中一根从 y=25 的 z=49–53 斜移到 y=105 的 z=62–65。暗色链身掺浅灰高光，红到亮橙的渐变集中在躯干与尾尖。
 
@@ -311,7 +311,7 @@ export default defineBuilding({
 - 默认 `15×34×15`，`min (-7, -34, -7)`
 - 变体 `21×47×21`，`min (-10, -47, -10)`，`{ radius: 9, links: 5, tone: 1 }`
 
-### [弦光 · 变色灯盘](../buildings/shared/metro-prism/scene.ts) · `metro-prism`
+### [弦光 · 变色灯盘](../buildings/shared/props/lighting/metro-prism/scene.ts) · `metro-prism`
 
 《2B2T 太空女武神 3》B20 全件 9×7×9，局部 y=0–6。两道石英圈分居 y=0、2。3×3 紫色玻璃嵌在黑曜石盘心，每边三根细柱上各托一盏信标，共 12 盏。
 
@@ -322,7 +322,7 @@ export default defineBuilding({
 
 ## 主题地标
 
-### [守望 · 四相天使像](../buildings/shared/seraph-vigil/scene.ts) · `seraph-vigil`
+### [守望 · 四相天使像](../buildings/shared/landmarks/fantasy/seraph-vigil/scene.ts) · `seraph-vigil`
 
 《AngelSTv18-160》图为 STv18 B1，另取 ANGEL04、STv7 和 WarAngel 各自的 B1。四种姿态的翼根标高分别在 117、105、106、110 格附近。面部和衣褶最薄处只有一格。战天使左右手分别在中轴两侧约 29 格处。
 
@@ -331,7 +331,7 @@ export default defineBuilding({
 - 默认 `197×180×93`，`min (-98, 0, -46)`
 - 变体 `213×193×111`，`min (-106, 0, -42)`，`{ pose: 3, reach: 105, fold: 1, sweep: 8, tone: 2, rise: 14, length: 92 }`
 
-### [菌灯 · 双冠伞塔](../buildings/shared/glade-flycap/scene.ts) · `glade-flycap`
+### [菌灯 · 双冠伞塔](../buildings/shared/landmarks/fantasy/glade-flycap/scene.ts) · `glade-flycap`
 
 《神秘蘑菇地》B7 全件 49×42×40，取 Z=17、26 的菌柄与伞缘剖面。主伞沿在 Y=33–35，顶点到 Y=41。右侧另有较小的伞，从 Y=26 收到 32。桦木柄弯向一侧，红陶与蘑菇方块交叠，黏土斑点成簇。
 
@@ -340,7 +340,7 @@ export default defineBuilding({
 - 默认 `42×29×33`，`min (-20, 0, -16)`
 - 变体 `21×20×21`，`min (-10, 0, -10)`，`{ radius: 10, stalk: 15, bud: 0, tone: 1 }`
 
-### [回澜 · 双环游龙](../buildings/shared/wyrm-orbit/scene.ts) · `wyrm-orbit`
+### [回澜 · 双环游龙](../buildings/shared/landmarks/fantasy/wyrm-orbit/scene.ts) · `wyrm-orbit`
 
 《DRAGAL149》DRAGAL149 B1 全件 290×148×245。盘身一大一小，红鬃沿背线渐收，黄金细环围住前身。Y=84 的龙身最远至 X=285，Y=96 的左右端相距 230 格。原作有 10232 格钻石块。
 
@@ -349,7 +349,7 @@ export default defineBuilding({
 - 默认 `227×110×175`，`min (-101, -67, -138)`
 - 变体 `140×103×127`，`min (-77, -63, -100)`，`{ radius: 8, stretch: 89, lift: 138, flip: 1, tone: 2, ring: 0 }`
 
-### [潮鳞 · 盘龙灯柱](../buildings/shared/metro-coil/scene.ts) · `metro-coil`
+### [潮鳞 · 盘龙灯柱](../buildings/shared/landmarks/monument/metro-coil/scene.ts) · `metro-coil`
 
 《城市区块》B2 龙身 y=17–56，蓝色尾环 y=24–30。尾环在 y=26 从 z=19 延至 44，上缘从浅蓝羊毛切为浅蓝混凝土。白色头饰与青色翼骨间点缀紫、白、蓝玻璃。
 
@@ -358,7 +358,7 @@ export default defineBuilding({
 - 默认 `23×37×29`，`min (-11, 0, -11)`
 - 变体 `29×63×37`，`min (-14, 0, -14)`，`{ radius: 9, turns: 2, tone: 1 }`
 
-### [渊牙 · 守门兽窟](../buildings/shared/deep-vault/scene.ts) · `deep-vault`
+### [渊牙 · 守门兽窟](../buildings/shared/landmarks/fantasy/deep-vault/scene.ts) · `deep-vault`
 
 《WardenNP68》B1 全件 74×69×64，沿口缘和两侧尖角观察。在 Y=22 和 29，正面两列口缘分别落在 X=28–29、44–45。Y=60 的双角仍在 X=12–16、57–61，外面另有三对弯曲触须。
 
@@ -367,7 +367,7 @@ export default defineBuilding({
 - 默认 `83×59×40`，`min (-41, 0, -19)`
 - 变体 `111×85×41`，`min (-55, 0, -19)`，`{ width: 25, depth: 19, gate: 1, horns: 2, tone: 1 }`
 
-### [苔庭 · 托松木龙](../buildings/shared/wyrm-grove/scene.ts) · `wyrm-grove`
+### [苔庭 · 托松木龙](../buildings/shared/landmarks/fantasy/wyrm-grove/scene.ts) · `wyrm-grove`
 
 《ForestDragon128》ForestDragon128 B1 全件 110×127×120。木龙的躯体从地面拱起，在 Y=60 收到 X=31–54。Y=96 以上仍有成片的深色橡树叶，树枝从龙颈后方伸出。
 
@@ -376,7 +376,7 @@ export default defineBuilding({
 - 默认 `92×99×85`，`min (-47, 0, -51)`
 - 变体 `74×76×70`，`min (-40, 0, -43)`，`{ radius: 8, height: 55, season: 1, branches: 9 }`
 
-### [金匣 · 剑脊宝阁](../buildings/shared/glade-hoard/scene.ts) · `glade-hoard`
+### [金匣 · 剑脊宝阁](../buildings/shared/landmarks/fantasy/glade-hoard/scene.ts) · `glade-hoard`
 
 《剑与宝箱》B2 全件 19×28×16，取 Z=5 剑身剖面与 Z=8 箱盖剖面。青羊毛和金色陶块围成箱体，砂岩台阶叠出圆盖。石英剑刃在 Z=5、X=10–12 穿过屋脊，Y=21 的护手横跨九格。
 
@@ -385,7 +385,7 @@ export default defineBuilding({
 - 默认 `17×25×12`，`min (-8, 0, -5)`
 - 变体 `27×38×18`，`min (-13, 0, -8)`，`{ width: 25, depth: 15, body: 10, blade: 12, open: 0, tone: 1 }`
 
-### [月面 · 兜帽假面](../buildings/shared/metro-masque/scene.ts) · `metro-masque`
+### [月面 · 兜帽假面](../buildings/shared/landmarks/monument/metro-masque/scene.ts) · `metro-masque`
 
 《[二创盒子君]心灵终结-尤里雕像(迫真)》B1 全件 21×26×21，面部 y=9–22。洋红罩衣从底部 21 格深的圆座向前收，顶端只余 4 格深。白边环着黄色面孔，粉色颊纹与深色弧线各只占一层。
 

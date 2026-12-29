@@ -303,7 +303,7 @@ async function main() {
   const ctx: CommandContext = {
     path,
     extra,
-    dir: path ? resolveInput(path) : join(buildings, "solstice"),
+    dir: path ? resolveInput(path) : join(buildings, "projects", "solstice"),
     values: v,
     options: parseViewOptions(v),
     mode: parseMode(v.mode),

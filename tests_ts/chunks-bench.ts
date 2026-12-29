@@ -1,6 +1,6 @@
 import { loadDocument } from "../src/workspace/load.ts"
 /** Run manually with node tests_ts/chunks-bench.ts. Uses the example in memory only. */
-const { base: source } = await loadDocument("buildings/harbor", { defaults: true })
+const { base: source } = await loadDocument("buildings/projects/harbor", { defaults: true })
 import { ChunkRaster } from "../src/voxel/chunks.ts"
 import { composeProject, type Layer } from "../src/scene/document.ts"
 import { VoxelMap } from "../src/studio/viewport/preview.ts"

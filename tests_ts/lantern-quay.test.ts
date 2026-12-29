@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import quay, { crossing } from "../buildings/lantern-quay/scene.ts"
-import { promenadePlan } from "../buildings/shared/arc-promenade/scene.ts"
+import quay, { crossing } from "../buildings/projects/lantern-quay/scene.ts"
+import { promenadePlan } from "../buildings/shared/parts/stone-arch/arc-promenade/scene.ts"
 import { connectedVolume } from "./connected-volume.ts"
 
 test("灯市渡的两处船台、灯摊、旅馆和桥亭由同一条步行线连通", () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import tree from "../buildings/shared/cloud-tree/scene.ts"
+import tree from "../buildings/shared/nature/trees/cloud-tree/scene.ts"
 import { rasterize } from "../src/index.ts"
 
 function grow(width: number, height: number, seed: number, blossom: number) {

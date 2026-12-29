@@ -1,0 +1,9 @@
+{
+  "share": true,
+  "category": "构件",
+  "generator": true,
+  "tags": ["园林", "游乐园", "迷宫", "树篱", "黄杨", "入口"],
+  "source": "星海图志",
+  "use": "宽深各为 cols、rows 的四倍加一，最多 4096 间。entrance 为 0 对角、1 南北居中、2 东西居中。third 增设第三口，loops 增开回路。",
+  "sample": {"size": [53, 4, 33], "controls": ["cols", "rows", "entrance", "third", "loops"]}
+}

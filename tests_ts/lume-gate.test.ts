@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { measure, rasterize, ROOT } from "astra-canvas"
-import gate, { lumePlan } from "../buildings/shared/lume-gate/scene.ts"
+import gate, { lumePlan } from "../buildings/shared/parts/stone-arch/lume-gate/scene.ts"
 
 const java = JSON.parse(
-  readFileSync(new URL("../buildings/shared/lume-gate/java.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../buildings/shared/parts/stone-arch/lume-gate/java.json", import.meta.url), "utf8"),
 )
 const key = (x: number, y: number, z: number) => x + 256 * z + 16384 * y
 

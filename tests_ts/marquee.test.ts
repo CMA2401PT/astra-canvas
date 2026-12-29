@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { signs } from "../buildings/shared/marquee/letters.ts"
-import marquee from "../buildings/shared/marquee/scene.ts"
+import { signs } from "../buildings/shared/props/decor/marquee/letters.ts"
+import marquee from "../buildings/shared/props/decor/marquee/scene.ts"
 import { composeProject, defineBuilding, measure, rasterize } from "../src/index.ts"
 
 test("灯牌在两种布局和留边下都能放下完整店名", () => {

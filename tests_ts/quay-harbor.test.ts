@@ -2,14 +2,19 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { readFileSync } from "node:fs"
 import { defineBuilding, measure, type Building } from "astra-canvas"
-import house, { housePlan } from "../buildings/shared/quay-house/scene.ts"
-import pergola, { pergolaPlan } from "../buildings/shared/quay-pergola/scene.ts"
+import house, { housePlan } from "../buildings/shared/architecture/folk/quay-house/scene.ts"
+import pergola, { pergolaPlan } from "../buildings/shared/parts/special/quay-pergola/scene.ts"
 
 import { connectedVolume } from "./connected-volume.ts"
 
 function volume(building: Building, params = {}, size?: number[]) {
   if (size) assert.deepEqual(measure(building, { params }).size, size)
-  const bindings = building === house ? "quay-house" : building === pergola ? "quay-pergola" : undefined
+  const bindings =
+    building === house
+      ? "architecture/folk/quay-house"
+      : building === pergola
+        ? "parts/special/quay-pergola"
+        : undefined
   const java =
     bindings &&
     JSON.parse(

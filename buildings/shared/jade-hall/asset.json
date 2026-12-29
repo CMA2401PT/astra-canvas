@@ -1,6 +1,0 @@
-{
-  "category": "建筑",
-  "tags": ["中式","新天堂","大殿","厅堂","楼阁","通廊"],
-  "use": "bays 开间、rows 进深、floors 层数、gate 门洞、open 通廊",
-  "sample": {"size":[45,41,45],"controls":["bays","rows","floors","open","gate","spacing","centerBay"]}
-}

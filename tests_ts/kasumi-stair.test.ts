@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defineBuilding, measure, rasterize, ROOT, type Building } from "astra-canvas"
-import stair, { stairPlan } from "../buildings/shared/kasumi-stair/scene.ts"
+import stair, { stairPlan } from "../buildings/shared/parts/chinese/kasumi-stair/scene.ts"
 
 function cellsOf(model: Building, controls = {}, seed = 23) {
   const { cells, materials, warnings } = rasterize(model, { changes: { [ROOT]: { controls, seed } } })

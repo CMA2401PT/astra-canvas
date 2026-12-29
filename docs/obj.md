@@ -1,10 +1,10 @@
 # 把 Wavefront OBJ 变成一栋可嵌套的建筑
 
-`importOBJ` 把 OBJ/MTL 文本转换为标准 `defineBuilding`，支持表面与实心两种体素化模式，可独立打开、缩放与嵌套。示例见南岛的[白帆信标](../buildings/atlas/islands/beacon/scene.ts)（模型 [beacon.obj](../buildings/atlas/islands/beacon/beacon.obj)、材质 [beacon.mtl](../buildings/atlas/islands/beacon/beacon.mtl)）。
+`importOBJ` 把 OBJ/MTL 文本转换为标准 `defineBuilding`，支持表面与实心两种体素化模式，可独立打开、缩放与嵌套。示例见南岛的[白帆信标](../buildings/projects/atlas/islands/beacon/scene.ts)（模型 [beacon.obj](../buildings/projects/atlas/islands/beacon/beacon.obj)、材质 [beacon.mtl](../buildings/projects/atlas/islands/beacon/beacon.mtl)）。
 
 ```sh
-./astra-canvas studio "@/atlas/islands/beacon" --web
-./astra-canvas render "@/atlas/islands/retreat" --out out/island.png
+./astra-canvas studio "@/projects/atlas/islands/beacon" --web
+./astra-canvas render "@/projects/atlas/islands/retreat" --out out/island.png
 ```
 
 ## 导入本地文件
@@ -22,7 +22,7 @@
 命令会把模型和引用的材质复制到新目录，生成 `scene.ts`。它按 OBJ 里的 `mtllib` 相对于原模型查找材质库。要指定另一个材质库、把整个单体填实或统一改变比例，可使用以下形式。
 
 ```sh
-./astra-canvas import buildings/atlas/islands/beacon/beacon.obj --out out/lamp --solid --mtl buildings/atlas/islands/beacon/beacon.mtl --scale 0.5
+./astra-canvas import buildings/projects/atlas/islands/beacon/beacon.obj --out out/lamp --solid --mtl buildings/projects/atlas/islands/beacon/beacon.mtl --scale 0.5
 ./astra-canvas evaluate out/lamp --param scale=0.25
 ```
 

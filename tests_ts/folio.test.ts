@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { loadDocument } from "../src/workspace/load.ts"
 import { connectedVolume } from "./connected-volume.ts"
-import loft, { loftPlan } from "../buildings/shared/akane-loft/scene.ts"
-import scope, { scopePlan } from "../buildings/shared/meridian-scope/scene.ts"
-import orbit, { orbitPlan } from "../buildings/shared/meridian-orbit/scene.ts"
-import beacon, { beaconPlan } from "../buildings/shared/haru-beacon/scene.ts"
+import loft, { loftPlan } from "../buildings/shared/architecture/chinese/akane-loft/scene.ts"
+import scope, { scopePlan } from "../buildings/shared/props/decor/meridian-scope/scene.ts"
+import orbit, { orbitPlan } from "../buildings/shared/props/decor/meridian-orbit/scene.ts"
+import beacon, { beaconPlan } from "../buildings/shared/props/lighting/haru-beacon/scene.ts"
 
 test("茜楼固定梯井，逐层检查三格门洞不被下层檐瓦封住", () => {
   for (const [seed, width, depth, floors] of [
@@ -90,7 +90,7 @@ test("四隅檐灯从挑檐收至刹顶，四角对称", () => {
 })
 
 test("昼星馆前阶接到圆厅，行经柱廊和门洞的路面连续", async () => {
-  const { project } = await loadDocument("@/asterion")
+  const { project } = await loadDocument("@/projects/asterion")
   const at = connectedVolume(project)
   for (let z = 10; z <= 47; z++)
     for (let x = -2; x <= 2; x++) {

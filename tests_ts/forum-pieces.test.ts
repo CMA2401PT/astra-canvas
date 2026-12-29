@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { measure, type Building } from "astra-canvas"
-import porch, { porticoPlan } from "../buildings/shared/forum-portico/scene.ts"
-import hall, { rotundaPlan } from "../buildings/shared/forum-rotunda/scene.ts"
-import dormer, { dormerPlan } from "../buildings/shared/forum-dormer/scene.ts"
+import porch, { porticoPlan } from "../buildings/shared/parts/stone-arch/forum-portico/scene.ts"
+import hall, { rotundaPlan } from "../buildings/shared/architecture/classical/forum-rotunda/scene.ts"
+import dormer, { dormerPlan } from "../buildings/shared/parts/stone-arch/forum-dormer/scene.ts"
 
 import { connectedVolume } from "./connected-volume.ts"
 

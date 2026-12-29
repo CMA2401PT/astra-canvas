@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defineBuilding, rasterize } from "astra-canvas"
-import walk, { walkPlan } from "../buildings/shared/jin-walk/scene.ts"
+import walk, { walkPlan } from "../buildings/shared/parts/chinese/jin-walk/scene.ts"
 
 function sample(length: number, kind: number, gate: number) {
   const source = defineBuilding({

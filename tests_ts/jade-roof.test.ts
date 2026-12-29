@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { measure, rasterize, ROOT } from "astra-canvas"
-import roof from "../buildings/shared/jade-roof/scene.ts"
+import roof from "../buildings/shared/parts/chinese/jade-roof/scene.ts"
 
 function volume(controls: Record<string, number>) {
   const result = rasterize(roof, { changes: { [ROOT]: { controls } } })

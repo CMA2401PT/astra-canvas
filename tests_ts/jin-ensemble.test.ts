@@ -1,9 +1,9 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { rasterize } from "astra-canvas"
-import ensemble, { ensemblePlan } from "../buildings/shared/jin-ensemble/scene.ts"
-import { gatePlan } from "../buildings/shared/jin-ensemble/gate.ts"
-import { palacePlan } from "../buildings/shared/jin-palace/scene.ts"
+import ensemble, { ensemblePlan } from "../buildings/shared/architecture/chinese/jin-ensemble/scene.ts"
+import { gatePlan } from "../buildings/shared/architecture/chinese/jin-ensemble/gate.ts"
+import { palacePlan } from "../buildings/shared/architecture/chinese/jin-palace/scene.ts"
 
 type Point = { x: number; z: number }
 

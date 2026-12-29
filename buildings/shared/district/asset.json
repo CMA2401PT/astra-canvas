@@ -1,6 +1,0 @@
-{
-  "category": "组合",
-  "tags": ["现代","城市","楼群","街区","地块"],
-  "use": "width、depth、spacing、density，自动排楼",
-  "sample": {"size":[108,97,72],"controls":["width","depth","spacing","floors","density","landmark","landmarkColumn"]}
-}

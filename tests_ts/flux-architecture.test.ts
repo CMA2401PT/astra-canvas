@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { measure, rasterize } from "astra-canvas"
-import iris, { irisPlan } from "../buildings/shared/flux-iris/scene.ts"
-import hangar, { hangarPlan } from "../buildings/shared/flux-hangar/scene.ts"
+import iris, { irisPlan } from "../buildings/shared/parts/special/flux-iris/scene.ts"
+import hangar, { hangarPlan } from "../buildings/shared/architecture/modern/flux-hangar/scene.ts"
 
 function materialAt(v: ReturnType<typeof rasterize>) {
   assert.deepEqual(v.warnings, [])

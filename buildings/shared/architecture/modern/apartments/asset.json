@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "generator": true,
+  "tags": ["现代", "城市", "公寓", "住宅", "高层", "露台"],
+  "use": "width、depth、floors，带层叠露台",
+  "sample": {"size": [26, 59, 22], "controls": ["width", "depth", "floors"]}
+}

@@ -1,6 +1,0 @@
-{
-  "category": "自然物",
-  "tags": ["现代","城市","街道","乔木","绿化","行道树"],
-  "use": "height、width、blossom，适合沿街成排放置",
-  "sample": {"size":[9,10,9],"controls":["height","width","blossom"]}
-}

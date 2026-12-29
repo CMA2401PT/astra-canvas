@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { measure, rasterize, ROOT } from "astra-canvas"
-import house, { housePlan } from "../buildings/shared/jin-house/scene.ts"
+import house, { housePlan } from "../buildings/shared/architecture/chinese/jin-house/scene.ts"
 
 function inspect(seed: number, controls: Record<string, number>, adjustments: RegExp[] = []) {
   const plan = housePlan(seed, controls)

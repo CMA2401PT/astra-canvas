@@ -3,11 +3,11 @@ import test from "node:test"
 import { loadDocument } from "../src/workspace/load.ts"
 import { composeProject } from "astra-canvas"
 import { connectedVolume } from "./connected-volume.ts"
-import wings, { wingPlan } from "../buildings/shared/seraph-wings/scene.ts"
-import gate, { archPlan } from "../buildings/shared/seraph-arch/scene.ts"
-import sword, { bladePlan } from "../buildings/shared/seraph-blade/scene.ts"
-import pavilion, { wayhousePlan } from "../buildings/shared/pyre-wayhouse/scene.ts"
-import tree, { canopyPlan } from "../buildings/shared/pyre-canopy/scene.ts"
+import wings, { wingPlan } from "../buildings/shared/parts/special/seraph-wings/scene.ts"
+import gate, { archPlan } from "../buildings/shared/architecture/classical/seraph-arch/scene.ts"
+import sword, { bladePlan } from "../buildings/shared/props/decor/seraph-blade/scene.ts"
+import pavilion, { wayhousePlan } from "../buildings/shared/architecture/folk/pyre-wayhouse/scene.ts"
+import tree, { canopyPlan } from "../buildings/shared/props/lighting/pyre-canopy/scene.ts"
 
 test("收拢、扇展、上扬的羽尖都接回同一翼根，单翼保留中心榫", () => {
   for (const [reach, fold, sweep, side] of [
@@ -60,7 +60,7 @@ test("翼门柱底与地砖齐平，镶上玻璃后才封门", () => {
 })
 test("四种雕刻的肩背各自定位，执剑像的两柄剑与手掌相接", async () => {
   for (const pose of [0, 1, 2, 3]) {
-    const { project } = await loadDocument("@/shared/seraph-vigil", {
+    const { project } = await loadDocument("@/shared/landmarks/fantasy/seraph-vigil", {
       params: { pose, reach: 58, fold: pose % 3, rise: 4 },
     })
     const at = connectedVolume(project)

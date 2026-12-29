@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { composeProject, rasterize } from "astra-canvas"
-import block, { blockPlan } from "../buildings/shared/city-block/scene.ts"
-import house, { cityPlan, pitch } from "../buildings/shared/city-house/scene.ts"
+import block, { blockPlan } from "../buildings/shared/architecture/modern/city-block/scene.ts"
+import house, { cityPlan, pitch } from "../buildings/shared/architecture/modern/city-house/scene.ts"
 import { loadDocument } from "../src/workspace/load.ts"
 import { exportSchematic } from "../src/java/schematic.ts"
 
@@ -76,7 +76,7 @@ test("相邻楼从共墙门洞或宽巷上方贯通，二层和高空连廊都�
     }
   }
   assert(upper > 0 && party > 0)
-  const doc = await loadDocument("@/shared/city-block", { params: { count: 3, peak: 6 } })
+  const doc = await loadDocument("@/shared/architecture/modern/city-block", { params: { count: 3, peak: 6 } })
   assert.equal((await exportSchematic(doc)).unbound, 0)
   assert(!doc.sources.some((s) => s.endsWith(".schem")))
 })

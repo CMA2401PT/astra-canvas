@@ -20,12 +20,14 @@ async function directory(t: TestContext) {
 
 test("作品打包只携带实际依赖，子目录和共享建筑都可以在副本内解析", async (t) => {
   const dir = await directory(t)
-  const original = await loadDocument(join(buildings, "plan"))
+  const original = await loadDocument(join(buildings, "projects", "plan"))
   const path = await pack(original, join(dir, "河畔 副本"))
   const copy = await loadDocument(path)
   assert.deepEqual(copy.project.scene, original.project.scene)
   assert(copy.sources.every((source) => inside(path, source)))
-  assert(copy.sources.some((source) => source.endsWith(join("shared", "cherry-tree", "scene.ts"))))
+  assert(
+    copy.sources.some((source) => source.endsWith(join("shared", "nature", "trees", "cherry-tree", "scene.ts"))),
+  )
   assert(copy.sources.some((source) => source.endsWith(join("plan", "block", "scene.ts"))))
   assert(!copy.sources.some((source) => source.includes(sep + "atlas" + sep)))
 })

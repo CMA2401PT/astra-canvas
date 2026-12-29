@@ -2,14 +2,14 @@
 
 把参考地图里的做法用在新设计里，先问一个可以通过变化验证的问题。例如，给三开间的楼添两间后，中门还居中吗？把陆上的柱廊架到水面，路、桥、岸还能接起来吗？
 
-[两岸书院](../buildings/jade-river/scene.ts)可以单独打包。场景及四个生成器都由 TypeScript 定义，无需原始地图或任何 `.schem` 输入。下面的命令在 astra-canvas 中运行。
+[两岸书院](../buildings/projects/jade-river/scene.ts)可以单独打包。场景及四个生成器都由 TypeScript 定义，无需原始地图或任何 `.schem` 输入。下面的命令在 astra-canvas 中运行。
 
 ```sh
-node src/cli/main.ts files "@/jade-river"
-node src/cli/main.ts studio "@/jade-river" --mode java --web
-node src/cli/main.ts render "@/jade-river" --mode java --width 1920 --height 1400 --out out/spring.png
-node src/cli/main.ts render "@/jade-river" --mode java --param bridgeBays=5 --param towerFloors=2 --param spring=0 --out out/summer.png
-node src/cli/main.ts export "@/jade-river" --param bridgeBays=9 --param towerFloors=4 --out out/nine.schem
+node src/cli/main.ts files "@/projects/jade-river"
+node src/cli/main.ts studio "@/projects/jade-river" --mode java --web
+node src/cli/main.ts render "@/projects/jade-river" --mode java --width 1920 --height 1400 --out out/spring.png
+node src/cli/main.ts render "@/projects/jade-river" --mode java --param bridgeBays=5 --param towerFloors=2 --param spring=0 --out out/summer.png
+node src/cli/main.ts export "@/projects/jade-river" --param bridgeBays=9 --param towerFloors=4 --out out/nine.schem
 ```
 
 ## 把观察转成参数
@@ -30,15 +30,15 @@ node src/cli/main.ts export "@/jade-river" --param bridgeBays=9 --param towerFlo
 | --- | --- | --- |
 | B31 下层柱圈宽 27，柱宽 2，中心距 7、11、7。上方最宽 45 | 固定明间，两侧按次间柱距增长，梁枋跟柱心走 | 书楼用 7、7、11、7、7，山门改用 5、9、5 |
 | B31 和 B38 的柱、深色窗棂和白墙沿进深错开，后者白色石英退两格 | 朱柱在外，深色格扇在第二排，白墙在第三排 | 通廊去掉内墙，保留两侧托檐与靠栏，中央留通道 |
-| B31、38、68、83 都常用暗海晶石、红陶和金合欢木台阶。六段截面的上方宽与核心宽之比中位数约 1.65 | 让颜色与构件用途对应。檐缓脊陡，角部额外抬高 | [瓦顶](../buildings/shared/jade-roof/scene.ts)按进深逐圈内收，方亭成攒尖，长廊出正脊。曲线由作者拟定 |
-| B329、380 去掉地面后高 29、27，约第 16 格才见叶 | 根部收细，偏枝托起多簇高低不同的树冠 | [云冠花树](../buildings/shared/cloud-tree/scene.ts)按地面标高落根，用种子和季节控制枝形和色彩 |
+| B31、38、68、83 都常用暗海晶石、红陶和金合欢木台阶。六段截面的上方宽与核心宽之比中位数约 1.65 | 让颜色与构件用途对应。檐缓脊陡，角部额外抬高 | [瓦顶](../buildings/shared/parts/chinese/jade-roof/scene.ts)按进深逐圈内收，方亭成攒尖，长廊出正脊。曲线由作者拟定 |
+| B329、380 去掉地面后高 29、27，约第 16 格才见叶 | 根部收细，偏枝托起多簇高低不同的树冠 | [云冠花树](../buildings/shared/nature/trees/cloud-tree/scene.ts)按地面标高落根，用种子和季节控制枝形和色彩 |
 
 ## 在一份新作品中组合
 
 ```ts
 import { defineBuilding } from "astra-canvas"
-import hall from "@/shared/jade-hall"
-import bridge, { bridgePlan } from "@/shared/jade-bridge"
+import hall from "@/shared/architecture/chinese/jade-hall"
+import bridge, { bridgePlan } from "@/shared/parts/chinese/jade-bridge"
 
 export default defineBuilding({
   name: "桥头驿",
@@ -56,9 +56,9 @@ export default defineBuilding({
 })
 ```
 
-- [厅堂](../buildings/shared/jade-hall/scene.ts)的 `bays`、`rows` 控制横向开间和进深间数，分别取 1–9 和 1–5 的奇数。`spacing` 和 `centerBay` 给出普通间和明间的柱心距，取 5–9 和 7–13 的奇数。`floors` 取 1–4。门楼用 `gate: 1`，沿 X 贯通的敞廊用 `open: 1, rows: 1`。各层独立生成，较高楼层每次减少两间，屋心按上层柱圈开口。`hallPlan` 返回各层宽深、高度和柱网。
-- [廊桥](../buildings/shared/jade-bridge/scene.ts)沿 X 跨水，`bays` 取 5、7、9。`bridgePlan` 给出两端的 `±landing` 和建议河宽 `riverWidth`。书院用它确定水域、桥头石阶、院落、道路的相对位置。各楼、树、路和灯都有独立 ID。
-- [屋顶](../buildings/shared/jade-roof/scene.ts)可以直接和别的墙体组合，`width/depth` 为含檐的奇数尺寸，`rise` 控制正脊升高，`flare` 控制角部起翘。`cutWidth/cutDepth` 可让出上层楼身。柱顶接局部 Y=0。
+- [厅堂](../buildings/shared/architecture/chinese/jade-hall/scene.ts)的 `bays`、`rows` 控制横向开间和进深间数，分别取 1–9 和 1–5 的奇数。`spacing` 和 `centerBay` 给出普通间和明间的柱心距，取 5–9 和 7–13 的奇数。`floors` 取 1–4。门楼用 `gate: 1`，沿 X 贯通的敞廊用 `open: 1, rows: 1`。各层独立生成，较高楼层每次减少两间，屋心按上层柱圈开口。`hallPlan` 返回各层宽深、高度和柱网。
+- [廊桥](../buildings/shared/parts/chinese/jade-bridge/scene.ts)沿 X 跨水，`bays` 取 5、7、9。`bridgePlan` 给出两端的 `±landing` 和建议河宽 `riverWidth`。书院用它确定水域、桥头石阶、院落、道路的相对位置。各楼、树、路和灯都有独立 ID。
+- [屋顶](../buildings/shared/parts/chinese/jade-roof/scene.ts)可以直接和别的墙体组合，`width/depth` 为含檐的奇数尺寸，`rise` 控制正脊升高，`flare` 控制角部起翘。`cutWidth/cutDepth` 可让出上层楼身。柱顶接局部 Y=0。
 - 以上构件着重外部形制、比例与组合。楼内没有完整的楼梯、家具或游戏任务设计。两岸书院的布局是本次创作，尚未从任意地图自动归纳出整套规划规则。
 
 ## 原貌素材和回拼
@@ -83,8 +83,8 @@ node src/cli/main.ts render out/pavilion --mode java --out out/pavilion.png
 
 直接导入支持 Sponge v2/v3，解压上限 128 MiB，非空气格上限 900 万。Canvas 导出使用自身的 Java 数据版本，保留导入的方块状态字符串，不自动迁移所有旧版 ID。资源包没有模型的方块可能仅近似预览。原始世界偏移、实体、方块实体和生物群系不随单件转移。
 
-- [西街原貌](../buildings/paradise/scene.ts)还原九个分件及原街景。用 `astra_engine.district` 按范围抽出后修正了两处归属，父场景仍还原原坐标差。源窗口为 `[1749,64,1478]` 至 `[1864,155,1617)`。导出忽略最上方三层空气，补齐后逐格比较。
-- [荷津](../buildings/lotus-town/scene.ts)演示十件固定形状的素材在新布局中复用，可以和程序化构件混搭。
+- [西街原貌](../buildings/projects/paradise/scene.ts)还原九个分件及原街景。用 `astra_engine.district` 按范围抽出后修正了两处归属，父场景仍还原原坐标差。源窗口为 `[1749,64,1478]` 至 `[1864,155,1617)`。导出忽略最上方三层空气，补齐后逐格比较。
+- [荷津](../buildings/projects/lotus-town/scene.ts)演示十件固定形状的素材在新布局中复用，可以和程序化构件混搭。
 - 整图原样复原则在 astra-analysis 中用 `astra_engine.rebuild` 和可选的方块实体补充包。操作与限制见该仓库的 `docs/rebuild.md`。1,790 个分件可以回拼，1,163 个建筑候选仍需检查是否为一座完整的建筑。
 
 ## 新天堂实验记录

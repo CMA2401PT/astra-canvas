@@ -4,7 +4,15 @@ import { basename, dirname, join, relative, resolve } from "node:path"
 import { atomicWrite, isDirectory, isFile } from "./fs.ts"
 import { coverExists, coverName } from "./covers.ts"
 import { app, buildings, inside, modulePath, shared, type Workspace } from "./paths.ts"
-import { isShared, searchCatalog, type AssetInfo, type CatalogItem, type ProjectGroup } from "./asset-info.ts"
+import {
+  isGenerator,
+  isShared,
+  searchCatalog,
+  type AssetInfo,
+  type CatalogItem,
+  type FolderInfo,
+  type ProjectGroup,
+} from "./asset-info.ts"
 
 export type { ProjectGroup } from "./asset-info.ts"
 type KnownProject = { entry: string; title: string }
@@ -29,11 +37,18 @@ async function prefix(entry: string) {
 // A partial or malformed sidecar must never promote a work or prevent opening it.
 async function readInfo(entry: string): Promise<AssetInfo | undefined> {
   try {
-    const { category, tags, use, source, share, sample } = JSON.parse(await prefix(assetPath(entry)))
+    const { category, generator, tags, use, source, share, sample } = JSON.parse(await prefix(assetPath(entry)))
     if (typeof category !== "string" || !category.trim()) return
     if (tags !== undefined && (!Array.isArray(tags) || !tags.every((t) => typeof t === "string"))) return
     if ([use, source].some((v) => v !== undefined && typeof v !== "string")) return
-    const info: AssetInfo = { category, tags, use, source, share: share === true }
+    const info: AssetInfo = {
+      category,
+      ...(generator === true ? { generator: true } : {}),
+      tags,
+      use,
+      source,
+      share: share === true,
+    }
     if (
       Array.isArray(sample?.size) &&
       sample.size.length === 3 &&
@@ -43,6 +58,17 @@ async function readInfo(entry: string): Promise<AssetInfo | undefined> {
     )
       info.sample = { size: sample.size, controls: sample.controls }
     return info
+  } catch {
+    return undefined
+  }
+}
+
+async function readFolderInfo(folder: string): Promise<FolderInfo | undefined> {
+  try {
+    const { title, summary } = JSON.parse(await prefix(join(folder, "folder.json")))
+    if (typeof title !== "string" || !title.trim()) return
+    if (summary !== undefined && typeof summary !== "string") return
+    return { title, ...(summary ? { summary } : {}) }
   } catch {
     return undefined
   }
@@ -151,15 +177,24 @@ async function describe(
   return result
 }
 
-async function scan(rows: Map<string, ProjectGroup>, folder: string, group: ProjectGroup) {
+async function scan(
+  rows: Map<string, ProjectGroup>,
+  folder: string,
+  group: ProjectGroup,
+  folders?: Map<string, FolderInfo>,
+) {
   const entries = await readdir(folder, { withFileTypes: true }).catch(() => [])
   const contains = entries.some((e) => e.name === "scene.ts" && e.isFile())
   if (contains) rows.set(join(folder, "scene.ts"), group)
+  if (folders && entries.some((e) => e.name === "folder.json" && e.isFile())) {
+    const meta = await readFolderInfo(folder)
+    if (meta) folders.set(folder, meta)
+  }
   for (const dir of entries) {
     if (!dir.isDirectory() || dir.name.startsWith(".") || dir.name === "node_modules") continue
     const child = join(folder, dir.name)
     const nested = contains ? "child" : group
-    await scan(rows, child, child === join(buildings, "shared") ? "library" : nested)
+    await scan(rows, child, child === join(buildings, "shared") ? "library" : nested, folders)
   }
 }
 
@@ -184,17 +219,22 @@ export async function findAssets(library: string, query: string, all = false, li
   if (!Number.isSafeInteger(limit) || limit < 1) throw Error("--limit 需要正整数")
   if (!(await isDirectory(library))) throw Error("找不到建筑库 " + library)
   const rows = new Map<string, ProjectGroup>()
-  await scan(rows, library, library === buildings ? "project" : "library")
+  const folderMap = new Map<string, FolderInfo>()
+  await scan(rows, library, library === buildings ? "project" : "library", folderMap)
+  const folders: Record<string, FolderInfo> = {}
+  for (const [dir, info] of folderMap) {
+    if (inside(library, dir)) folders["@/" + modulePath(relative(library, dir))] = info
+  }
   const items = await describe(rows, (entry) => "@/" + modulePath(relative(library, dirname(entry))))
   const scope = all ? items : items.filter(isShared)
-  const results = searchCatalog(scope, query)
+  const results = searchCatalog(scope, query, folders)
   const terms = [...new Set(query.trim().split(/\s+/).filter(Boolean))]
   // A missing combination can still be assembled from separate pieces.
   const related =
     !results.length && terms.length > 1
       ? terms.slice(0, 8).map((term) => ({
           term,
-          candidates: searchCatalog(scope, term)
+          candidates: searchCatalog(scope, term, folders)
             .slice(0, Math.min(limit, 3))
             .map(({ path, title }) => ({ path, title })),
         }))
@@ -203,6 +243,7 @@ export async function findAssets(library: string, query: string, all = false, li
     path: item.path,
     title: item.title,
     role: isShared(item) ? "共享" : item.group === "project" ? "作品" : "作品内",
+    ...(isGenerator(item) ? { generator: true } : {}),
     owner: item.owner,
     ownerTitle: item.ownerTitle,
     category: item.info?.category,
@@ -226,10 +267,11 @@ export async function findAssets(library: string, query: string, all = false, li
 
 export async function projectList(layout: Workspace, sources: string[], opened: KnownProject[]) {
   const rows = new Map<string, ProjectGroup>()
+  const folderMap = new Map<string, FolderInfo>()
   const names = new Map(opened.map(({ entry, title }) => [entry, title]))
   // Only search dedicated collections and the active building, never a whole home directory.
-  await scan(rows, buildings, "project")
-  await scan(rows, join(app, "projects"), "project")
+  await scan(rows, buildings, "project", folderMap)
+  await scan(rows, join(app, "projects"), "project", folderMap)
   for (const dir of await readdir(app, { withFileTypes: true })) {
     if (
       !dir.isDirectory() ||
@@ -238,7 +280,7 @@ export async function projectList(layout: Workspace, sources: string[], opened: 
     )
       continue
     const root = join(app, dir.name)
-    if (await isFile(join(root, "scene.ts"))) await scan(rows, root, "project")
+    if (await isFile(join(root, "scene.ts"))) await scan(rows, root, "project", folderMap)
   }
   if (
     basename(layout.entry) === "scene.ts" &&
@@ -247,29 +289,32 @@ export async function projectList(layout: Workspace, sources: string[], opened: 
     layout.root !== homedir() &&
     dirname(layout.root) !== layout.root
   )
-    await scan(rows, layout.root, "project")
+    await scan(rows, layout.root, "project", folderMap)
   for (const src of sources) if (basename(src) === "scene.ts" && !rows.has(src)) rows.set(src, "child")
-  if (layout.library !== buildings) await scan(rows, layout.library, "library")
+  if (layout.library !== buildings) await scan(rows, layout.library, "library", folderMap)
   for (const { entry } of opened) if (!rows.has(entry)) rows.set(entry, "recent")
+  const displayFolder = (path: string) =>
+    inside(layout.library, path)
+      ? "@/" + modulePath(relative(layout.library, path))
+      : inside(app, path)
+        ? modulePath(relative(app, path))
+        : path
   const items = await describe(
     rows,
-    (entry) => {
-      const path = basename(entry) === "scene.ts" ? dirname(entry) : entry
-      return inside(layout.library, path)
-        ? "@/" + modulePath(relative(layout.library, path))
-        : inside(app, path)
-          ? modulePath(relative(app, path))
-          : path
-    },
+    (entry) => displayFolder(basename(entry) === "scene.ts" ? dirname(entry) : entry),
     names,
   )
+  const folders: Record<string, FolderInfo> = {}
+  for (const [dir, info] of folderMap) {
+    folders[displayFolder(dir)] = info
+  }
   await Promise.all(
     items.map(async (item) => {
       const name = coverName(item.entry)
       if (await coverExists(name)) item.preview = "covers/" + name
     }),
   )
-  return { current: layout.entry, items }
+  return { current: layout.entry, items, folders }
 }
 
 export async function projectEntry(input: unknown, layout: Workspace) {

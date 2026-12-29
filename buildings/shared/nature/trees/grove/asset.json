@@ -1,0 +1,7 @@
+{
+  "category": "自然物",
+  "generator": true,
+  "tags": ["森林", "山林", "植被", "坡地", "树群"],
+  "use": "width、depth、density，用 relief 调地势",
+  "sample": {"size": [38, 18, 68], "controls": ["width", "depth", "density", "relief", "height", "ridgeWidth"]}
+}

@@ -10,19 +10,19 @@
 
 | 输入 | 从哪里找 |
 | --- | --- |
-| `buildings/atlas` | AstraCanvas 仓库根目录 |
+| `buildings/projects/atlas` | AstraCanvas 仓库根目录 |
 | `./islands/beacon` 或 `../scene.ts` | 当前建筑目录 |
-| `@/shared/helix-tower` | 当前工程配置的建筑库。独立打开外部库中的建筑时，若它没有自己的配置，会沿用这个库 |
+| `@/shared/architecture/modern/helix-tower` | 当前工程配置的建筑库。独立打开外部库中的建筑时，若它没有自己的配置，会沿用这个库 |
 | `~/作品/钟楼` 或绝对路径 | 工作台所在电脑上的目录或 TypeScript 入口 |
 
 切换会先等待当前工程保存。发生写入冲突或新入口无法加载时，当前页面保留。不同建筑可以分放在不同标签页，分别写入各自的修改文件。可以用浏览器后退、前进或刷新。切换生成的地址仅在这次工作台服务运行期间有效，服务重启后可从首页再次打开。
 
 ## 看一个真实的建筑
 
-[白帆信标](../buildings/atlas/islands/beacon/scene.ts)的几何来自模型文件，[白帆岛](../buildings/atlas/islands/retreat/scene.ts)决定把它放在哪个台座上，[群岛](../buildings/atlas/islands/scene.ts)再把整座岛放进[城市](../buildings/atlas/scene.ts)。四层都有各自的默认参数。
+[白帆信标](../buildings/projects/atlas/islands/beacon/scene.ts)的几何来自模型文件，[白帆岛](../buildings/projects/atlas/islands/retreat/scene.ts)决定把它放在哪个台座上，[群岛](../buildings/projects/atlas/islands/scene.ts)再把整座岛放进[城市](../buildings/projects/atlas/scene.ts)。四层都有各自的默认参数。
 
 ```text
-buildings/atlas/
+buildings/projects/atlas/
 ├── scene.ts
 ├── zones.ts
 ├── islands/
@@ -47,11 +47,11 @@ buildings/atlas/
 
 | 想做什么 | 运行什么 |
 | --- | --- |
-| 查看实际加载的建筑、实例数、私有方块和依赖文件 | `./astra-canvas files "@/atlas"` |
-| 确定某个实例来自哪份代码，查看实际参数和世界边界 | `./astra-canvas evaluate "@/atlas" --structure --part islands/retreat/beacon` |
-| 只显示城里的这一件，保留当前位置与改动 | `./astra-canvas render "@/atlas" --solo islands/retreat/beacon --camera all --out out/lamp.png` |
-| 从信标的默认参数开始，临时缩小一半 | `./astra-canvas evaluate "@/atlas" --subtree islands/retreat/beacon --param scale=0.5` |
-| 直接编辑信标自己的工程 | `./astra-canvas studio "@/atlas/islands/beacon" --web` |
+| 查看实际加载的建筑、实例数、私有方块和依赖文件 | `./astra-canvas files "@/projects/atlas"` |
+| 确定某个实例来自哪份代码，查看实际参数和世界边界 | `./astra-canvas evaluate "@/projects/atlas" --structure --part islands/retreat/beacon` |
+| 只显示城里的这一件，保留当前位置与改动 | `./astra-canvas render "@/projects/atlas" --solo islands/retreat/beacon --camera all --out out/lamp.png` |
+| 从信标的默认参数开始，临时缩小一半 | `./astra-canvas evaluate "@/projects/atlas" --subtree islands/retreat/beacon --param scale=0.5` |
+| 直接编辑信标自己的工程 | `./astra-canvas studio "@/projects/atlas/islands/beacon" --web` |
 
 ## 在工作台里找到它
 
@@ -81,7 +81,7 @@ buildings/atlas/
 
 ## 先画一块地
 
-用 `./astra-canvas studio "@/plan" --web` 打开较轻量的框地示例。
+用 `./astra-canvas studio "@/projects/plan" --web` 打开较轻量的框地示例。
 
 1. 打开「河畔新区」，点底部的「场景」，选择左侧的「框地」。在河流下方拖出一块至少 36 × 36 格的空地。两个视口同步显示范围，松开生成商业街区。按 Esc 可取消。
 2. 在左侧场景树点新街区，改右侧的 `floors`、`density` 或种子。展开街区选中一栋楼，可以只改这一栋。按 F 聚焦，Tab 切换模型与体素。
@@ -106,7 +106,7 @@ buildings/atlas/
 ```ts
 import { defineBuilding } from "astra-canvas"
 import tree from "./tree/scene.ts"
-import grove from "@/shared/grove"
+import grove from "@/shared/nature/trees/grove"
 import { arch } from "./shape.ts"
 
 export default defineBuilding({
@@ -126,7 +126,7 @@ export default defineBuilding({
 })
 ```
 
-一份定义可以只调用子建筑，可以直接产生几何形体，也能同时做这两件事。单个建筑的 `palette` 和 `fills` 随其定义一起加载。不同建筑可以各自定义 `glass`，同名建筑若还用了同名素材，需给它们分配不同且稳定的 `namespace`。只有要在「场景 ＋」菜单里出现的建筑才需要列入 `catalog`。参见[组合、测量与填充](buildings.md)、[用模型生成建筑](obj.md)和[有限递归](../buildings/fractal/README.md)。
+一份定义可以只调用子建筑，可以直接产生几何形体，也能同时做这两件事。单个建筑的 `palette` 和 `fills` 随其定义一起加载。不同建筑可以各自定义 `glass`，同名建筑若还用了同名素材，需给它们分配不同且稳定的 `namespace`。只有要在「场景 ＋」菜单里出现的建筑才需要列入 `catalog`。参见[组合、测量与填充](buildings.md)、[用模型生成建筑](obj.md)和[有限递归](../buildings/projects/fractal/README.md)。
 
 ## 建筑库和迁移
 
@@ -136,10 +136,10 @@ export default defineBuilding({
 
 | 旧导入 | 当前导入 |
 | --- | --- |
-| `@/park/tree`、`@/park/grove` | `@/shared/cherry-tree`、`@/shared/grove` |
-| `@/harbor/tree`、`@/harbor/district` | `@/shared/street-tree`、`@/shared/district` |
-| `@/harbor/cascade`、`@/harbor/curtain` | `@/shared/apartments`、`@/shared/office` |
-| `@/harbor/helix`、`@/harbor/style.ts` | `@/shared/helix-tower`、`@/shared/harbor-style.ts` |
+| `@/park/tree`、`@/park/grove` | `@/shared/nature/trees/cherry-tree`、`@/shared/nature/trees/grove` |
+| `@/projects/harbor/tree`、`@/projects/harbor/district` | `@/shared/nature/trees/street-tree`、`@/shared/architecture/modern/district` |
+| `@/projects/harbor/cascade`、`@/projects/harbor/curtain` | `@/shared/architecture/modern/apartments`、`@/shared/architecture/modern/office` |
+| `@/projects/harbor/helix`、`@/projects/harbor/style.ts` | `@/shared/architecture/modern/helix-tower`、`@/shared/lib/harbor-style.ts` |
 
 - 工作台从打开的入口向上查找最近的 `astra.json`。例如 `{ "library": "./我的建筑库" }` 以该配置文件为基准。没有配置时依次使用环境变量 `ASTRA_LIBRARY` 和仓库的 [buildings/](../buildings/)。直接在命令行输入 `@/` 路径时从当前工作目录查配置。
 - `./astra-canvas list` 列出当前建筑库的全部入口，`list "@/shared"` 只看共享建筑，`list --search "山樱"` 搜索名称或路径。`files` 只列出入口实际导入的依赖，包括目录菜单引用但暂时未放置的建筑。与编辑器使用相同的加载器。作品是可执行代码，只打开可信来源。
@@ -148,7 +148,7 @@ export default defineBuilding({
 - `pack` 把静态导入及编辑层引入的本地代码、模型、所用的库文件、各建筑的 Java 绑定、`asset.json` 素材卡和入口的编辑层复制进一个新目录。加 `--defaults` 可省略编辑层及其引入项。工具保留相对引用，必要时会用新的根入口转发到原始目录结构。写入前先在临时目录重新打开，比较实例数和边界。输出目标必须是新目录。接收方仍需要 AstraCanvas 及所用的第三方依赖，未导入的草稿、截图和其他说明文件不会自动带上。
 
 ```sh
-./astra-canvas pack "@/plan" --out out/river
-./astra-canvas pack "@/shared/helix-tower" --defaults --out out/tower
+./astra-canvas pack "@/projects/plan" --out out/river
+./astra-canvas pack "@/shared/architecture/modern/helix-tower" --defaults --out out/tower
 ./astra-canvas studio out/river --web
 ```

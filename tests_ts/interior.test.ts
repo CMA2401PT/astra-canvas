@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { defineBuilding, rasterize, type Node } from "astra-canvas"
-import { interior, interiorFills, interiorPalette } from "../buildings/shared/city-house/interior.ts"
-import { cityPlan } from "../buildings/shared/city-house/plan.ts"
+import { interior, interiorFills, interiorPalette } from "../buildings/shared/architecture/modern/city-house/interior.ts"
+import { cityPlan } from "../buildings/shared/architecture/modern/city-house/plan.ts"
 
 function blocks(nodes: Node[]) {
   const room = defineBuilding({
@@ -106,7 +106,7 @@ test("业态与种子决定陈设，大房间中间有茶座、宴席、陈列�
   }
   assert(pairs >= 4)
   const interiorJava = JSON.parse(
-    readFileSync(new URL("../buildings/shared/city-house/java.json", import.meta.url), "utf8"),
+    readFileSync(new URL("../buildings/shared/architecture/modern/city-house/java.json", import.meta.url), "utf8"),
   )
   for (const [key, mat] of Object.entries(interiorPalette)) {
     assert(key.startsWith("in") && (mat.java || key in interiorJava), key)

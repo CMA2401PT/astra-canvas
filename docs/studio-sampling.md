@@ -2,11 +2,11 @@
 
 几何形体决定“占地在哪里”，填充函数 `Fill.apply(sample)` 决定“每一格放什么材质或是否留空”。拖动形体、调整参数或修改密度，都会用同一份 `scene.ts` 重新光栅化。
 
-可以先用[山麓花园](../buildings/garden/scene.ts)体会一次查询：
+可以先用[山麓花园](../buildings/projects/garden/scene.ts)体会一次查询：
 
 ```sh
-./astra-canvas studio "@/garden" --web
-./astra-canvas evaluate "@/garden" --cell 8,1,0
+./astra-canvas studio "@/projects/garden" --web
+./astra-canvas evaluate "@/projects/garden" --cell 8,1,0
 ```
 
 第二条命令可在另一个终端单独运行。原稿中这一格的来源是 `drive`，材质为 `rail`。路面在局部 Y = 1，厚度 2，填充函数用底层铺路，在上层两侧放护栏。把厚度设为 0 就只剩一层格子。规则只能在形体命中的范围内写入。
@@ -63,7 +63,7 @@ export default defineBuilding({
 
 - `group` 可嵌套。各叶节点继承最近的 `fill` 和 `sampling`，也能自行指定。参数按规则默认值、外层组、内层组、叶节点依次合并，同名项以后者为准。隐藏组会隐藏整个子树。
 - 各部件按 `build` 返回值和 `children` 的声明顺序绘制，后写入的材质覆盖前者。不同叶节点可先后命中同一格。同一条折线的多个线段或同一面的多个三角形在一格内只调用一次规则。作品的 `scene.edits` 和工作台手修最后叠加。
-- 用 [建筑文件](buildings.md) 组合重复结构。比如 [山林](../buildings/shared/grove/scene.ts) 放置 18 棵独立的 [山樱](../buildings/shared/cherry-tree/scene.ts)，每棵树自己决定形体、花色和树皮。保持 ID 稳定，才能保留按部件关联的手修和随机图案。
+- 用 [建筑文件](buildings.md) 组合重复结构。比如 [山林](../buildings/shared/nature/trees/grove/scene.ts) 放置 18 棵独立的 [山樱](../buildings/shared/nature/trees/cherry-tree/scene.ts)，每棵树自己决定形体、花色和树皮。保持 ID 稳定，才能保留按部件关联的手修和随机图案。
 
 ## 采样与规模
 

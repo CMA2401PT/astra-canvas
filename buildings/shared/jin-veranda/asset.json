@@ -1,6 +1,0 @@
-{
-  "category": "建筑",
-  "tags": ["中式","新天堂","临水","楼阁","水榭","水阁","连檐"],
-  "use": "与瓦顶同参数，自带柱廊、灯和格扇，upper=1 加阁楼和木梯",
-  "sample": {"size":[75,46,56],"controls":["form","width","depth","wing","reach","rise","tone","upper"]}
-}

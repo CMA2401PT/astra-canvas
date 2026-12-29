@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
 import { measure, rasterize, ROOT } from "astra-canvas"
-import pagoda, { pagodaPlan } from "../buildings/shared/jin-pagoda/scene.ts"
+import pagoda, { pagodaPlan } from "../buildings/shared/architecture/chinese/jin-pagoda/scene.ts"
 
 test("八角塔各层收分，翼角不越直径 37 的山顶，鎏金塔刹与塔身相连", () => {
   for (const floors of [5, 7]) {

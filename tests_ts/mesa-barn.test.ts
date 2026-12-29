@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import { test } from "node:test"
 import { readFileSync } from "node:fs"
 import { measure, rasterize } from "astra-canvas"
-import barn, { barnPlan } from "../buildings/shared/mesa-barn/scene.ts"
+import barn, { barnPlan } from "../buildings/shared/architecture/folk/mesa-barn/scene.ts"
 
 const bindings = JSON.parse(
-  readFileSync(new URL("../buildings/shared/mesa-barn/java.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../buildings/shared/architecture/folk/mesa-barn/java.json", import.meta.url), "utf8"),
 )
 const large = { span: 20, bays: 4, vents: 2, silo: 3, tone: 1 }
 const key = (x: number, y: number, z: number) => x + 256 * z + 65536 * y

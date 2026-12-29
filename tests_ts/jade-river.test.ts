@@ -10,7 +10,7 @@ test("从样本量出的 7、11、7 柱网能扩成五间，能换柱距，门�
     [5, 7, 11],
     [3, 5, 9],
   ]) {
-    const doc = await loadDocument("@/shared/jade-hall", { params: { bays, spacing, centerBay, gate: 1 } })
+    const doc = await loadDocument("@/shared/architecture/chinese/jade-hall", { params: { bays, spacing, centerBay, gate: 1 } })
     const { cells, materials, warnings } = rasterize(doc.project)
     assert.deepEqual(warnings, [])
     const line = new Map<string, string>()
@@ -31,7 +31,7 @@ test("从样本量出的 7、11、7 柱网能扩成五间，能换柱距，门�
 
 test("两岸书院不加载原件，改跨度后桥面、两端石阶、三孔拱券及两岸仍接合", async () => {
   for (const span of [5, 7, 9]) {
-    const doc = await loadDocument("@/jade-river", { params: { bridgeBays: span, towerFloors: (span - 1) / 2 } })
+    const doc = await loadDocument("@/projects/jade-river", { params: { bridgeBays: span, towerFloors: (span - 1) / 2 } })
     assert.equal(doc.sources.filter((f) => f.endsWith(".schem")).length, 0)
     assert.equal(doc.instances.get("crossing/gallery")?.params.bays, span)
     const { cells, sources, warnings } = rasterize(doc.project)

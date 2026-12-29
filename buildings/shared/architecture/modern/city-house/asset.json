@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "generator": true,
+  "tags": ["现代", "城市", "高层", "商铺", "公寓", "内饰", "连体", "楼房"],
+  "use": "先给种子，再选 form 轮廓、kind 用途、cut 剖切楼层",
+  "sample": {"size": [30, 52, 40], "controls": ["width", "depth", "floors", "kind", "form", "style", "tone", "crown", "signs", "signSeed", "interiors", "interiorSeed", "links", "west", "east", "stage", "cut"]}
+}

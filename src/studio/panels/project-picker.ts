@@ -1,21 +1,28 @@
 import {
+  browseCatalog,
+  childCountOf,
+  generatorCountUnder,
+  isGenerator,
   isShared,
   placementExample,
   searchCatalog,
   type CatalogItem,
-  type ProjectGroup,
+  type FolderInfo,
+  type TreeFolder,
 } from "../../workspace/asset-info.ts"
 import { escapeText as esc, icon, symbols } from "../symbols.ts"
 
-const groups = { project: "作品", library: "共享素材", child: "作品部件", recent: "最近打开" }
-type Tab = ProjectGroup | "all"
+type RootTab = "project" | "library" | "recent"
+const rootLabels: Record<RootTab, string> = {
+  project: "作品项目",
+  library: "共享素材",
+  recent: "最近打开",
+}
+
 interface Catalog {
   current: string
   items: CatalogItem[]
-}
-
-function tabOf(item: CatalogItem) {
-  return isShared(item) ? "library" : item.group
+  folders?: Record<string, FolderInfo>
 }
 
 export function bindProjectPicker(
@@ -34,12 +41,12 @@ export function bindProjectPicker(
     </div>
     <form>
       <label>${icon(symbols.search)}
-        <input id="project-search" aria-label="搜索建筑或输入路径" placeholder="搜索名称、用途、出处或输入路径" autocomplete="off" spellcheck="false" autofocus />
+        <input id="project-search" aria-label="搜索建筑或输入路径" placeholder="搜索名称、主题、用途或输入路径（清空恢复目录浏览）" autocomplete="off" spellcheck="false" autofocus />
       </label>
       <button id="project-open" type="submit">打开</button>
     </form>
-    <div id="project-filters" role="group" aria-label="筛选建筑"></div>
-    <div id="project-categories" role="group" aria-label="素材类别"></div>
+    <div id="project-filters" role="group" aria-label="浏览根目"></div>
+    <nav id="project-breadcrumbs" aria-label="目录层级"></nav>
     <div id="project-error" role="alert" hidden></div>
     <div id="project-list"></div>
     <div class="picker-note">${icon(symbols.code, 15)}打开和放置会运行 TypeScript，请只使用可信来源</div>`
@@ -47,14 +54,14 @@ export function bindProjectPicker(
   const submit = dialog.querySelector<HTMLButtonElement>("#project-open")!
   const close = dialog.querySelector<HTMLButtonElement>("#close-projects")!
   const filters = dialog.querySelector<HTMLElement>("#project-filters")!
-  const categories = dialog.querySelector<HTMLElement>("#project-categories")!
+  const breadcrumbs = dialog.querySelector<HTMLElement>("#project-breadcrumbs")!
   const list = dialog.querySelector<HTMLElement>("#project-list")!
   const error = dialog.querySelector<HTMLElement>("#project-error")!
-  const order = Object.keys(groups) as ProjectGroup[]
+
   let catalog: Catalog | undefined
-  let tab: Tab
-  let owner: CatalogItem | undefined
-  let category = ""
+  let root: RootTab = "project"
+  let currentDir = ""
+  let generatorsOnly = false
   let request: AbortController
 
   function message(text = "") {
@@ -70,27 +77,95 @@ export function bindProjectPicker(
     return button
   }
 
-  function card(item: CatalogItem) {
+  function enterDir(nextRoot: RootTab, dir: string) {
+    root = nextRoot
+    currentDir = dir
+    input.value = ""
+    render()
+  }
+
+  function folderCard(folder: TreeFolder) {
+    // If the folder is also an openable scene (e.g. atlas/islands), show it as a scene card with drill-down action.
+    if (folder.item) return assetCard(folder.item, folder.count, folder.generatorCount)
+    const tile = document.createElement("article")
+    tile.className = "folder-card"
+    const open = document.createElement("button")
+    open.type = "button"
+    open.className = "folder-open"
+    open.dataset.folder = folder.path
+    open.title = folder.path
+    open.setAttribute("aria-label", "进入目录 " + folder.title)
+    open.onclick = () => enterDir(root, folder.path)
+    const coverHtml = folder.previews.length
+      ? `<span class="folder-mosaic count-${Math.min(folder.previews.length, 4)}">` +
+        folder.previews
+          .slice(0, 4)
+          .map((src) => `<img src="${esc(src)}" alt="" loading="lazy" />`)
+          .join("") +
+        `</span>`
+      : `<span class="folder-glyph">${icon(symbols.group, 30)}</span>`
+    const genBadge = folder.generatorCount
+      ? `<span class="badge-gen" title="包含可编程生成的参数化建筑">${icon(symbols.spark, 11)} ${folder.generatorCount} 生成器</span>`
+      : ""
+    open.innerHTML =
+      `<span class="tile-cover folder-cover">${coverHtml}<span class="folder-count">${folder.count} 项</span></span>` +
+      `<div class="folder-head"><strong>${esc(folder.title)}</strong>${icon(symbols.right, 15)}</div>` +
+      `<small>${esc(folder.path)}</small>` +
+      `<div class="folder-meta">${genBadge}${folder.summary ? `<p>${esc(folder.summary)}</p>` : ""}</div>`
+    tile.append(open)
+    return tile
+  }
+
+  function assetCard(item: CatalogItem, nestedCount?: number, nestedGenerators?: number, showPathCrumb = false) {
     const { path, title, entry, info } = item
     const current = entry === catalog!.current
     const tile = document.createElement("article")
+    tile.className = "asset-card" + (isGenerator(item) ? " is-generator" : "")
+
     const open = control("", () => void run(entry, false))
     open.dataset.project = path
     open.dataset.name = title
     open.title = entry
     open.setAttribute("aria-label", "打开 " + title + " " + path)
     if (current) open.setAttribute("aria-current", "page")
+
     const image = item.preview
       ? `<img src="${esc(item.preview)}" alt="" loading="lazy" />`
       : icon(item.group === "project" ? symbols.group : symbols.box, 28)
+    const genCorner = isGenerator(item)
+      ? `<span class="corner-gen" title="程序驱动生成器：可通过种子与结构参数批量生成多样建筑">${icon(symbols.spark, 11)} 可编程生成</span>`
+      : ""
     open.innerHTML =
-      `<span class="tile-cover">${image}${current ? "<b>当前</b>" : ""}</span>` +
+      `<span class="tile-cover">${image}${current ? "<b>当前</b>" : ""}${genCorner}</span>` +
       `<strong>${esc(title || path)}</strong><small>${esc(path)}</small>`
     tile.append(open)
+
+    if (showPathCrumb && path.startsWith("@/")) {
+      const segs = path.slice(2).split("/").slice(0, -1)
+      if (segs.length) {
+        const folders = catalog!.folders ?? {}
+        const crumbText = segs
+          .map((_, idx) => {
+            const p = "@/" + segs.slice(0, idx + 1).join("/")
+            return folders[p]?.title ?? segs[idx]
+          })
+          .join(" › ")
+        const crumb = document.createElement("div")
+        crumb.className = "tile-crumb"
+        crumb.textContent = crumbText
+        tile.append(crumb)
+      }
+    }
+
     if (info) {
       const body = document.createElement("div")
       body.className = "tile-info"
-      body.innerHTML = `<b>${esc(info.category)}</b> ${esc(info.source || info.tags?.slice(0, 3).join(" · ") || "")}`
+      const genTag = isGenerator(item)
+        ? `<span class="badge-gen">${icon(symbols.spark, 11)} 生成器</span>`
+        : ""
+      body.innerHTML =
+        `<b>${esc(info.category)}</b>${genTag} ` +
+        esc(info.source || info.tags?.slice(0, 3).join(" · ") || "")
       tile.append(body)
       if (info.sample) {
         const { size, controls } = info.sample
@@ -108,20 +183,17 @@ export function bindProjectPicker(
         tile.append(summary)
       }
     }
+
     const actions = document.createElement("div")
     actions.className = "tile-actions"
-    if (item.group === "project" || item.group === "library") {
-      const n = catalog!.items.filter((child) => child.owner === path).length
-      if (n) {
-        const parts = control("查看部件 · " + n, () => {
-          owner = item
-          tab = "child"
-          category = input.value = ""
-          render()
-        })
-        parts.dataset.owner = path
-        actions.append(parts)
-      }
+    const children = nestedCount ?? childCountOf(catalog!.items, path)
+    if (children > 0) {
+      const subGens = nestedGenerators ?? generatorCountUnder(catalog!.items, path)
+      const label = "进入目录 · " + children + (subGens ? " · ✦" + subGens : "")
+      const drill = control(label, () => enterDir(root === "library" && path.startsWith("@/shared") ? "library" : "project", path))
+      drill.dataset.owner = path
+      drill.title = "展开下一级子节点目录"
+      actions.append(drill)
     }
     if (isShared(item) && path.startsWith("@/") && !current) {
       if (canPlace()) {
@@ -146,76 +218,156 @@ export function bindProjectPicker(
     return tile
   }
 
+  function renderTopBar() {
+    if (!catalog) return
+    filters.replaceChildren()
+    const items = catalog.items
+    const projectCount = items.filter((i) => i.group === "project").length
+    const libraryCount = items.filter(isShared).length
+    const recentCount = items.filter((i) => i.group === "recent").length
+    const tabs: [RootTab, number][] = [
+      ["project", projectCount],
+      ["library", libraryCount],
+      ...(recentCount ? ([["recent", recentCount]] as [RootTab, number][]) : []),
+    ]
+    const searching = !!input.value.trim()
+    for (const [key, count] of tabs) {
+      const button = control(rootLabels[key] + " " + count, () => {
+        root = key
+        currentDir = ""
+        input.value = ""
+        render()
+      })
+      button.dataset.group = key
+      button.setAttribute("aria-pressed", String(!searching && root === key))
+      filters.append(button)
+    }
+
+    const spacer = document.createElement("span")
+    spacer.className = "spacer"
+    filters.append(spacer)
+
+    const totalGens = items.filter(isGenerator).length
+    const genToggle = document.createElement("button")
+    genToggle.type = "button"
+    genToggle.id = "project-generators-toggle"
+    genToggle.className = "gen-toggle"
+    genToggle.setAttribute("aria-pressed", String(generatorsOnly))
+    genToggle.innerHTML = `${icon(symbols.spark, 13)} 仅看可编程生成 <span>${totalGens}</span>`
+    genToggle.title = "筛出程序驱动生成、可批量变换结构的资产"
+    genToggle.onclick = () => {
+      generatorsOnly = !generatorsOnly
+      render()
+    }
+    filters.append(genToggle)
+  }
+
   function render() {
     const query = input.value.trim()
     submit.disabled = input.readOnly || !query
     if (!catalog) return
-    const items = searchCatalog(catalog.items, query)
-    filters.replaceChildren()
-    categories.replaceChildren()
+    renderTopBar()
+    breadcrumbs.replaceChildren()
     list.replaceChildren()
-    function filter(key: Tab, label: string, n: number) {
-      const button = control(label + " " + n, () => {
-        tab = key
-        owner = undefined
-        category = ""
-        render()
-      })
-      button.dataset.group = key
-      button.setAttribute("aria-pressed", String(!owner && tab === key))
-      filters.append(button)
-    }
-    if (query) filter("all", "全部", items.length)
-    for (const key of order) {
-      const count = items.filter((i) => tabOf(i) === key).length
-      if (key !== "recent" || count) filter(key, groups[key], count)
-    }
-    if (owner) {
-      const back = control("‹ 返回作品", () => {
-        owner = undefined
-        tab = "project"
+
+    const foldersMeta = catalog.folders ?? {}
+
+    // Search mode: flat ranked results across the entire catalog
+    if (query) {
+      const raw = searchCatalog(catalog.items, query, foldersMeta)
+      const matched = generatorsOnly ? raw.filter(isGenerator) : raw
+      const note = document.createElement("span")
+      note.className = "crumb-summary"
+      note.textContent = `搜索 “${query}” · 找到 ${matched.length} 项`
+      breadcrumbs.append(note)
+      const clear = control("返回目录", () => {
         input.value = ""
         render()
       })
-      categories.append(back, document.createTextNode(owner.title + " · 全部部件"))
-    } else if (tab === "library") {
-      const names = new Set(catalog.items.filter(isShared).map((i) => i.info?.category))
-      for (const name of ["", ...[...names].filter(Boolean).sort()]) {
-        if (name === undefined) continue
-        const button = control(name || "全部", () => {
-          category = name
-          render()
-        })
-        button.setAttribute("aria-pressed", String(name === category))
-        categories.append(button)
+      clear.className = "crumb-action"
+      breadcrumbs.append(clear)
+      breadcrumbs.hidden = false
+
+      if (!matched.length) {
+        const empty = document.createElement("p")
+        empty.className = "picker-empty"
+        empty.textContent = generatorsOnly
+          ? "没有匹配的可编程生成建筑，可关闭「仅看可编程生成」重试，或直接输入目录路径打开。"
+          : "没有匹配的建筑。可换用主题或部件名，或输入本机目录或 scene.ts 路径打开。"
+        list.append(empty)
+      } else {
+        const section = document.createElement("section")
+        for (const item of matched) section.append(assetCard(item, undefined, undefined, true))
+        list.append(section)
       }
+      list.scrollTop = 0
+      return
     }
-    categories.hidden = !categories.childElementCount
-    let visible = 0
-    for (const key of order) {
-      if (owner && key !== "child") continue
-      const rows = owner
-        ? items.filter((i) => i.owner === owner!.path)
-        : items.filter((i) => tabOf(i) === key && (!category || i.info?.category === category))
-      if (!rows.length) continue
-      const section = document.createElement("section")
-      section.hidden = tab !== "all" && tab !== key
-      if (!section.hidden) visible += rows.length
-      if (tab === "all") {
-        const heading = document.createElement("h3")
-        heading.textContent = groups[key] + " · " + rows.length
-        section.append(heading)
+
+    // Hierarchical directory mode: render one folder level at a time
+    const listing = browseCatalog(catalog.items, foldersMeta, root, currentDir, generatorsOnly)
+    currentDir = listing.dir
+
+    if (listing.breadcrumbs.length > 1) {
+      const parentCrumb = listing.breadcrumbs[listing.breadcrumbs.length - 2]
+      const up = control("‹ 上一级", () => enterDir(root, parentCrumb.path))
+      up.className = "crumb-up"
+      breadcrumbs.append(up)
+    }
+
+    listing.breadcrumbs.forEach((crumb, idx) => {
+      if (idx > 0) {
+        const sep = document.createElement("span")
+        sep.className = "crumb-sep"
+        sep.textContent = "›"
+        breadcrumbs.append(sep)
       }
-      if (key === "child" && !query) rows.sort((a, b) => Number(!!b.info) - Number(!!a.info))
-      for (const row of rows) section.append(card(row))
-      list.append(section)
+      const isLast = idx === listing.breadcrumbs.length - 1
+      const btn = control(crumb.title, () => enterDir(root, crumb.path))
+      btn.className = "crumb-btn"
+      btn.disabled = isLast
+      if (isLast) btn.setAttribute("aria-current", "location")
+      breadcrumbs.append(btn)
+    })
+
+    if (listing.parentItem) {
+      const openSelf = control("打开当前节点", () => void run(listing.parentItem!.entry, false))
+      openSelf.className = "crumb-action"
+      breadcrumbs.append(openSelf)
     }
-    if (!visible) {
+    breadcrumbs.hidden = false
+
+    const totalVisible = listing.folders.length + listing.items.length
+    if (!totalVisible) {
       const empty = document.createElement("p")
-      empty.textContent = query
-        ? "没有匹配的建筑。可换用部件名，或输入本机目录或 scene.ts 的路径打开。"
-        : "这里还没有建筑。"
+      empty.className = "picker-empty"
+      empty.textContent = generatorsOnly
+        ? "此目录下没有标记为可编程生成的建筑，可返回上一级或关闭筛选。"
+        : "此目录下暂时没有建筑。"
       list.append(empty)
+    } else {
+      if (listing.folders.length) {
+        const folderSec = document.createElement("section")
+        folderSec.className = "folder-grid"
+        if (listing.items.length) {
+          const h = document.createElement("h3")
+          h.textContent = `子目录 · ${listing.folders.length}`
+          folderSec.append(h)
+        }
+        for (const folder of listing.folders) folderSec.append(folderCard(folder))
+        list.append(folderSec)
+      }
+      if (listing.items.length) {
+        const itemSec = document.createElement("section")
+        itemSec.className = "asset-grid"
+        if (listing.folders.length) {
+          const h = document.createElement("h3")
+          h.textContent = `当前层级建筑 · ${listing.items.length}`
+          itemSec.append(h)
+        }
+        for (const item of listing.items) itemSec.append(assetCard(item))
+        list.append(itemSec)
+      }
     }
     list.scrollTop = 0
   }
@@ -237,7 +389,7 @@ export function bindProjectPicker(
   }
 
   function busy(loading: boolean, inserting = false) {
-    list.inert = filters.inert = categories.inert = input.readOnly = loading
+    list.inert = filters.inert = breadcrumbs.inert = input.readOnly = loading
     close.disabled = loading && inserting
     submit.disabled = loading || !input.value.trim()
     submit.textContent = loading ? (inserting ? "放置中…" : "打开中…") : "打开"
@@ -278,11 +430,10 @@ export function bindProjectPicker(
 
   input.oninput = () => {
     message()
-    if (!owner && tab !== "library") tab = input.value.trim() ? "all" : "project"
     render()
   }
   const visibleRows = () => [
-    ...list.querySelectorAll<HTMLButtonElement>("section:not([hidden]) button[data-project]"),
+    ...list.querySelectorAll<HTMLButtonElement>("button[data-project], button[data-folder]"),
   ]
   dialog.querySelector("form")!.onsubmit = (e) => {
     e.preventDefault()
@@ -292,7 +443,12 @@ export function bindProjectPicker(
       (row) => row.dataset.project === query || row.title === query || row.dataset.name === query,
     )
     const byName = rows.length === 1 && !query.includes("/") ? rows[0] : undefined
-    void run(match?.title ?? byName?.title ?? query, false)
+    const target = match ?? byName
+    if (target?.dataset.folder) {
+      enterDir(root, target.dataset.folder)
+      return
+    }
+    void run(target?.title ?? query, false)
   }
   dialog.onkeydown = (e) => {
     if (e.isComposing || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return
@@ -313,14 +469,16 @@ export function bindProjectPicker(
     if (dialog.open) return
     request?.abort()
     request = new AbortController()
-    tab = library ? "library" : "project"
-    owner = catalog = undefined
-    category = ""
+    root = library ? "library" : "project"
+    currentDir = ""
+    generatorsOnly = false
+    catalog = undefined
     input.value = entry
     busy(false)
     message()
     filters.replaceChildren()
-    categories.replaceChildren()
+    breadcrumbs.replaceChildren()
+    breadcrumbs.hidden = true
     list.textContent = "正在读取建筑列表…"
     dialog.showModal()
     input.select()

@@ -4,7 +4,7 @@
 
 ## 建筑自己的材质与填充
 
-参数有取整、联动或上下限时，可在定义中提供 `normalize(params, seed)`。返回校验过的参数及其实际值，其他键照旧。它在生成和测量前执行，输出只能包含已声明的有限数值。参数变化会在工作台和命令行产生提示。未指定的随机选项尽量保留原来的自动值，让换种子仍然有效。可参考[摩天轮](../buildings/shared/ferris.ts)、[锦巷民居](../buildings/shared/jin-house/scene.ts)与[选材方法](assets.md)。
+参数有取整、联动或上下限时，可在定义中提供 `normalize(params, seed)`。返回校验过的参数及其实际值，其他键照旧。它在生成和测量前执行，输出只能包含已声明的有限数值。参数变化会在工作台和命令行产生提示。未指定的随机选项尽量保留原来的自动值，让换种子仍然有效。可参考[摩天轮](../buildings/shared/lib/ferris.ts)、[锦巷民居](../buildings/shared/architecture/chinese/jin-house/scene.ts)与[选材方法](assets.md)。
 
 把下面的文件放在作品的 `art/block/tower/scene.ts` 中。它可以在没有父场景、没有相机配置时直接运行。
 
@@ -38,13 +38,13 @@ export default defineBuilding({
 })
 ```
 
-`glass` 和 `frame` 的名称只在本建筑里有意义。`fill`、规则的 `preview`、以及 `apply` 的返回值都会在这个文件的词表内解析。另一栋楼也能定义自己的 `glass`。所有建筑都可以直接用 `light` 等内置素材。想复用某种色样或函数，可以像 [海湾色样](../buildings/shared/harbor-style.ts) 一样直接导入。颜色、透明度、纹样、发光、栅栏与花的外形和规则定义放在一起。
+`glass` 和 `frame` 的名称只在本建筑里有意义。`fill`、规则的 `preview`、以及 `apply` 的返回值都会在这个文件的词表内解析。另一栋楼也能定义自己的 `glass`。所有建筑都可以直接用 `light` 等内置素材。想复用某种色样或函数，可以像 [海湾色样](../buildings/shared/lib/harbor-style.ts) 一样直接导入。颜色、透明度、纹样、发光、栅栏与花的外形和规则定义放在一起。
 
 展开后，专属材质会显示为 `blue-house::glass`。命名空间默认用 `name`。要改展示名称或有同名建筑，建议预先指定稳定且不同的 `namespace`。反复放置同一建筑会复用同一份定义。保留 `air` 表示挖空。
 
 ## 排成街区
 
-在上一层写 `art/block/scene.ts`。本例只导入一栋楼，增加楼型时加入 `designs`，为不同的文件传入各自声明的参数即可。可对照 [商业街区](../buildings/plan/block/scene.ts) 或 [含道路和树的街区](../buildings/shared/district/scene.ts)。
+在上一层写 `art/block/scene.ts`。本例只导入一栋楼，增加楼型时加入 `designs`，为不同的文件传入各自声明的参数即可。可对照 [商业街区](../buildings/projects/plan/block/scene.ts) 或 [含道路和树的街区](../buildings/shared/architecture/modern/district/scene.ts)。
 
 ```ts
 import { defineBuilding, lots } from "astra-canvas"
@@ -67,7 +67,7 @@ export default defineBuilding({
 
 `lots` 将以局部原点为中心的矩形按 `spacing` 划分。每格从候选中按种子尝试，先按相同参数与种子生成并测量整棵子树，扣除 `margin` 后能放下才加入。全都超出范围时地块留空。`rotate: true` 允许 90° 整数倍旋转。`ground` 可传高度或返回高度的函数，排布时按包围盒最低点落地。实际体素会因采样与格点取整在几何边界附近略有变化。手动改动已放置实例的尺寸后，需要自行检查有无越界。
 
-布局也能完全自定义。`ctx.measure(tower, { params, seed, transform })` 返回 `min`、`max`、`center`、`size`。边界由当前可见的连续几何形体决定，包含嵌套变换，填充留下的空气仍计入设计占地。按地形函数放树见 [山林](../buildings/shared/grove/scene.ts)。
+布局也能完全自定义。`ctx.measure(tower, { params, seed, transform })` 返回 `min`、`max`、`center`、`size`。边界由当前可见的连续几何形体决定，包含嵌套变换，填充留下的空气仍计入设计占地。按地形函数放树见 [山林](../buildings/shared/nature/trees/grove/scene.ts)。
 
 ## 放入更大的场景
 
@@ -102,14 +102,14 @@ export default defineBuilding({
 
 - 文件内每个局部 ID 必须唯一，禁止使用斜杠。普通 `group` 提供变换和继承，`place` 引入新作用域。两个街区可各自拥有相同的门牌。生成树根记为 `$root`。楼内一面墙的完整路径可以是 `west/lot-1-0/wall`。
 - 每个建筑独立读取参数默认值和整数种子。未提供种子时使用建筑自己的种子，缺省为 1。需要父级控制变化时传 `seed: seedFor(id)`。`random(key)` 按键返回 [0,1) 的数，增删旁边的楼不会消耗随机序列。形体的 `params` 给填充使用，需要的建筑参数由 `build` 显式传给形体。
-- 允许有限递归。重新进入相同定义且参数与种子都相同会报循环，最大嵌套深度 64。用参数保证终止，并尽量让分支数较小。详见 [云上丹阙](../buildings/fractal/README.md)。
+- 允许有限递归。重新进入相同定义且参数与种子都相同会报循环，最大嵌套深度 64。用参数保证终止，并尽量让分支数较小。详见 [云上丹阙](../buildings/projects/fractal/README.md)。
 - 入口修改层中的 `changes` 以地址为键。`variants` 将界面里修改的嵌套实例按建筑类型路径隔开，切换楼型时旧参数和附着笔触暂存，换回后恢复。`placements` 保存框地和放置的目录实例。`marks` 保存手修。按世界格落笔时，若材质随楼型切换而暂时不可用，工作台提示并保留笔触。
 - `--subtree` 取出的是建筑定义。查看城里的实际版本用 `evaluate --part` 或 `render --solo`，单独试它的某个变体用 `--subtree` 加 `--param` 和 `--seed`。程序接口见 [building.ts](../src/scene/building.ts) 和 [index.ts](../src/index.ts)。
 ## 给作品设置首屏
 
 只保留一个 `rect: [0, 0, 1, 1]` 的相机即可占满画布。`ortho` 给出竖直方向的跨度，`fitAspect` 是构图宽度除以高度。打开 `avoidPanels` 后，工作台用工具条与侧栏之间的空间来取景。导出图片仍使用完整画布。按 `Home` 或从「更多」选择「回到初始视角」可恢复当前相机在源文件中的预设，保留调整过的画框位置。
 
-在作品上设置 `environment: "ink"` 可使用深青色背景和柔和顶光，并关闭默认地面和格线。它只改变预览和渲染。需要把底色带进游戏时，可以像 [万物可解](../buildings/axiom/vault/slate.ts) 一样另铺实体底板。
+在作品上设置 `environment: "ink"` 可使用深青色背景和柔和顶光，并关闭默认地面和格线。它只改变预览和渲染。需要把底色带进游戏时，可以像 [万物可解](../buildings/projects/axiom/vault/slate.ts) 一样另铺实体底板。
 
 ```ts
 environment: "ink",

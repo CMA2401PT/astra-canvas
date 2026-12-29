@@ -2,13 +2,13 @@ import { test } from "node:test"
 import assert from "node:assert/strict"
 import { composeProject, measure, rasterize, ROOT, subtree } from "astra-canvas"
 import { loadDocument } from "../src/workspace/load.ts"
-const { base: city, units } = await loadDocument("buildings/harbor", { defaults: true })
+const { base: city, units } = await loadDocument("buildings/projects/harbor", { defaults: true })
 const designs = new Map([...units].map(([unit, file]) => [file, unit]))
-const district = designs.get("@/shared/district/scene.ts")!
+const district = designs.get("@/shared/architecture/modern/district/scene.ts")!
 const carousel = designs.get("./island/carousel/scene.ts")!
-const helix = designs.get("@/shared/helix-tower/scene.ts")!
+const helix = designs.get("@/shared/architecture/modern/helix-tower/scene.ts")!
 const grove = designs.get("./grove/scene.ts")!
-const tree = designs.get("@/shared/street-tree/scene.ts")!
+const tree = designs.get("@/shared/nature/trees/street-tree/scene.ts")!
 
 test("the harbor and all referenced designs expand independently with their defaults", () => {
   const { instances, warnings } = composeProject(city)

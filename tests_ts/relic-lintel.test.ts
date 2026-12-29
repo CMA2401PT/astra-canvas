@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { measure, rasterize } from "astra-canvas"
-import lintel, { lintelPlan } from "../buildings/shared/relic-lintel/scene.ts"
+import lintel, { lintelPlan } from "../buildings/shared/parts/stone-arch/relic-lintel/scene.ts"
 
 test("柱轴落在门楣承托面，换冠后外灯垂距不变，内灯缩短", () => {
   for (const p of [

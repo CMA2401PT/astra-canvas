@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { test } from "node:test"
 import { defineBuilding, measure, rasterize } from "astra-canvas"
-import palace, { palacePlan } from "../buildings/shared/jin-palace/scene.ts"
+import palace, { palacePlan } from "../buildings/shared/architecture/chinese/jin-palace/scene.ts"
 
 const bindings = JSON.parse(
-  readFileSync(new URL("../buildings/shared/jin-palace/java.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../buildings/shared/architecture/chinese/jin-palace/java.json", import.meta.url), "utf8"),
 )
 const key = (x: number, y: number, z: number) => x + z * 128 + y * 16384
 function build(seed: number, params: Record<string, number>) {

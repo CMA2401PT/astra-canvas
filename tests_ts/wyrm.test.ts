@@ -2,10 +2,10 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { loadDocument } from "../src/workspace/load.ts"
 import { connectedVolume } from "./connected-volume.ts"
-import head, { mouthPlan } from "../buildings/shared/wyrm-mouth/scene.ts"
-import sky, { flightPlan } from "../buildings/shared/wyrm-orbit/scene.ts"
-import tree, { grovePlan } from "../buildings/shared/wyrm-grove/scene.ts"
-import vault, { vaultPlan } from "../buildings/shared/deep-vault/scene.ts"
+import head, { mouthPlan } from "../buildings/shared/parts/special/wyrm-mouth/scene.ts"
+import sky, { flightPlan } from "../buildings/shared/landmarks/fantasy/wyrm-orbit/scene.ts"
+import tree, { grovePlan } from "../buildings/shared/landmarks/fantasy/wyrm-grove/scene.ts"
+import vault, { vaultPlan } from "../buildings/shared/landmarks/fantasy/deep-vault/scene.ts"
 
 test("龙首移除明珠后下颌仍相连，两侧角与长须各有安装点", () => {
   for (const radius of [7, 12, 21])
@@ -51,7 +51,7 @@ test("兽窟从入口到出口的中央净空与闸门一致", () => {
 
 test("暮星门日夜两版的台阶、吊炉、晶灯、星冠与像座相接", async () => {
   for (const night of [0, 1]) {
-    const { project } = await loadDocument("@/vesper", { params: { night, reach: 84 } })
+    const { project } = await loadDocument("@/projects/vesper", { params: { night, reach: 84 } })
     const at = connectedVolume(project)
     for (let z = 14; z <= 62; z++)
       for (let x = -3; x <= 3; x++) {

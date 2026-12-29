@@ -32,7 +32,7 @@ export default defineBuilding({
 - `road(id, 路径, 选项)` 最少给两个点。平路和路口都可以只写 `[x, z]`，默认路面 Y = 1，刚好在默认平原上铺一层。接路口时沿用路口高度。坡道用 `[x, y, z]` 指定路面顶高。默认 `width: 8`、`thickness: 1`，厚度向下延伸。
 - 曲线默认穿过各点，同一横截面左右等高。可设 `smooth: false` 画折线，连接路口的首尾仍会过渡到出口方向。相邻点要在 XZ 平面上错开。当转弯半径小于半个路宽，内侧会收窄。想保持等宽，可把转弯点拉远。
 - `junction(id, 中心点, { width: 8 })` 是独立的方形路口，记得和路一起返回。用 `.north`（−Z）、`.east`（+X）、`.south`（+Z）、`.west`（−X）作起点或终点，例如 `road("link", [a.east, b.west])`。移动路口会带动端点。未指定路宽时，优先跟随起点路口，其次是终点路口。
-- 做立交时分别画上下两条路，给上层足够的净空。路径在平面上相交不会自动建路口。桥墩可单独放置，见[松湾立交源码](../buildings/crossing/scene.ts)。
+- 做立交时分别画上下两条路，给上层足够的净空。路径在平面上相交不会自动建路口。桥墩可单独放置，见[松湾立交源码](../buildings/projects/crossing/scene.ts)。
 - 默认填充 `road` 沿弯道画标线，`params: { dash: 6 }` 可调虚线周期。自定义[填充函数](studio-sampling.md)可读 `s.along`（沿线里程）、`s.road?.offset`（距中心线的有符号横向距离）和 `s.road?.depth`（距路面的向下深度）。
 
 ## 用轮廓造地
@@ -59,14 +59,14 @@ export default defineBuilding({
 
 ## 核对结果
 
-在仓库根目录运行。`--part cross` 会列出路口的 `ports`，包括各吸附点的世界坐标、朝向与宽度。`--part ramp` 可查看匝道的中心线和连接关系。两次 `--cell` 查询[松湾立交](../buildings/crossing/README.md)湖中的同一格，把湖深从 5 改为 3 后，这一格会从水变为河沙。
+在仓库根目录运行。`--part cross` 会列出路口的 `ports`，包括各吸附点的世界坐标、朝向与宽度。`--part ramp` 可查看匝道的中心线和连接关系。两次 `--cell` 查询[松湾立交](../buildings/projects/crossing/README.md)湖中的同一格，把湖深从 5 改为 3 后，这一格会从水变为河沙。
 
 ```sh
-npm run canvas -- evaluate "@/crossing" --structure --part cross
-npm run canvas -- evaluate "@/crossing" --structure --part ramp
-npm run canvas -- evaluate "@/crossing" --cell 24,-4,-25
-npm run canvas -- evaluate "@/crossing" --cell 24,-4,-25 --param lakeDepth=3
-npm run canvas -- render "@/crossing" --param rise=15 --out out/high.png
+npm run canvas -- evaluate "@/projects/crossing" --structure --part cross
+npm run canvas -- evaluate "@/projects/crossing" --structure --part ramp
+npm run canvas -- evaluate "@/projects/crossing" --cell 24,-4,-25
+npm run canvas -- evaluate "@/projects/crossing" --cell 24,-4,-25 --param lakeDepth=3
+npm run canvas -- render "@/projects/crossing" --param rise=15 --out out/high.png
 ```
 
 旧作品可继续用 `line`、`face`、`fill: "road"`、`fill: "terrain"` 和 `terrainHeight`，无需迁移。

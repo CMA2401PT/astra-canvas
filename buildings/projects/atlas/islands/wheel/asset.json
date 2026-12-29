@@ -1,0 +1,9 @@
+{
+  "share": true,
+  "category": "地标",
+  "generator": true,
+  "tags": ["游乐园", "摩天轮", "游乐设施", "座舱", "轿厢"],
+  "source": "星海图志",
+  "use": "双环窄底座，朝 ±Z。radius 取 12–36，cabins 从 6 到半径值，默认 16 舱。",
+  "sample": {"size": [44, 45, 12], "controls": ["radius", "cabins"]}
+}

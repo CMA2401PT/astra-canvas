@@ -6,7 +6,7 @@
 
 ```sh
 ./astra-canvas find "游乐园 座舱"
-./astra-canvas fit "@/atlas/islands/wheel" "@/harbor/island/wheel" --size 46,50,12 --param radius=20 --param cabins=20
+./astra-canvas fit "@/projects/atlas/islands/wheel" "@/projects/harbor/island/wheel" --size 46,50,12 --param radius=20 --param cabins=20
 ```
 
 | 候选 | 这次的体素宽 × 高 × 深 | 怎么用 |
@@ -18,7 +18,7 @@
 
 ```ts
 import { defineBuilding } from "astra-canvas"
-import wheel from "@/atlas/islands/wheel"
+import wheel from "@/projects/atlas/islands/wheel"
 
 export default defineBuilding({
   name: "北园",
@@ -40,14 +40,14 @@ export default defineBuilding({
 
 ```sh
 ./astra-canvas find "中式 连体"
-./astra-canvas fit "@/shared/jin-house" --seed 9 --param width=23 --param floors=2 --param form=3
+./astra-canvas fit "@/shared/architecture/chinese/jin-house" --seed 9 --param width=23 --param floors=2 --param form=3
 ./astra-canvas find 初春号 林线 --all
 ./astra-canvas find 天使像 廊桥
 ./astra-canvas find "栈桥" --all
 ./astra-canvas find "升降 闸门"
-./astra-canvas fit "@/shared/arc-grille" --param span=17 --param height=22 --param lift=20
-./astra-canvas files "@/atlas/islands/maze"
-./astra-canvas render "@/atlas/islands/maze" --param entrance=2 --param loops=4 --out out/maze.png
+./astra-canvas fit "@/shared/parts/stone-arch/arc-grille" --param span=17 --param height=22 --param lift=20
+./astra-canvas files "@/projects/atlas/islands/maze"
+./astra-canvas render "@/projects/atlas/islands/maze" --param entrance=2 --param loops=4 --out out/maze.png
 ```
 
 `find` 在当前 `@/` 库中查名称、所属作品、路径、类别、关键词、出处、说明和样例参数名。空格分开的词要同时匹配。多词没有共同命中时，`related` 会按单词列出少量线索，方便拆开选材。例如「天使像 廊桥」可以分别找到人物和桥，但仍要自己设计承台并检查比例。
@@ -58,8 +58,9 @@ export default defineBuilding({
 
 | 用途 | 文件位置和展示 |
 | --- | --- |
-| 能独立欣赏的作品 | 保留原工程，工作台按 Ctrl+O 默认看作品。点「查看部件」深入其中。 |
-| 可独立放置的共享素材 | 通用件放 `buildings/shared/`。已有作品中的成熟部件可以留在原位，在旁边的 `asset.json` 标 `"share": true`。两种都能在共享素材中找到。 |
+| 能独立欣赏的作品 | 放在 `buildings/projects/<作品>/`，工作台按 Ctrl+O 默认浏览顶层作品，点「进入目录」顺着子节点逐级展开。 |
+| 可独立放置的共享素材 | 通用件按 `buildings/shared/<类别>/<主题>/<名称>/` 归类（每层可用 `folder.json` 写中文标题与说明）。作品里的成熟部件也可以留在原位标 `"share": true`，或随时复制一份到 `shared/` 下。 |
+| 程序驱动生成器 | 能通过种子与结构参数批量生成不同变化的建筑，在 `asset.json` 中标 `"generator": true`，工作台会高亮展示并支持「仅看可编程生成」筛选。 |
 | 值得参考的局部做法 | 跟作品保存在一起，可加 `"category": "案例"` 和一两句说明。例如看游园如何接路，或看热桥怎样绕过地形。 |
 | 私有实现 | 依赖全谷坐标的林线、讲台位置、热桥走向等留在作品内。没有说明文件也能打开。共享件里面的子建筑同样默认留在内部。 |
 
@@ -67,7 +68,7 @@ export default defineBuilding({
 
 ## 可选的素材说明
 
-`asset.json` 放在 `scene.ts` 旁。只需要 `category`。`tags` 填使用者可能会搜的用途、风格和别称，`source` 记录选样来源，`use` 优先写入口朝向、锚点、取值范围和接口。不要把作品内的全局坐标当成通用参数。
+`asset.json` 放在 `scene.ts` 旁。只需要 `category`。如果是可批量变换形态的程序化生成器，加上 `"generator": true`。`tags` 填使用者可能会搜的用途、风格和别称，`source` 记录选样来源，`use` 优先写入口朝向、锚点、取值范围和接口。不要把作品内的全局坐标当成通用参数。
 
 ```json
 {
@@ -82,8 +83,8 @@ export default defineBuilding({
 以下命令按需更新默认样例和封面。`--record` 只修改现有说明中的 `sample`，保留其他字段。`sample.size` 是上次测量的默认尺寸，`sample.controls` 是可传入的键名。脚本改动后可重新记录。以当次 `fit` 结果为准。`--cover` 需要 Chromium，将默认造型的预览存到本机 `.astra/covers/`，可指定 `--camera` 和 `--mode`，已有封面用 `--force` 更新。无封面时显示图标。
 
 ```sh
-./astra-canvas fit "@/atlas/islands/maze" --record
-./astra-canvas render "@/atlas/islands/maze" --cover --force
+./astra-canvas fit "@/projects/atlas/islands/maze" --record
+./astra-canvas render "@/projects/atlas/islands/maze" --cover --force
 ```
 
 ## 在工作台中放置

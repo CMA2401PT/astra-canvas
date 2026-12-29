@@ -8,7 +8,7 @@ import { loadDocument } from "../src/workspace/load.ts"
 import { serve } from "../src/server/server.ts"
 import { rasterize } from "../src/index.ts"
 import type { Project } from "../src/scene/types.ts"
-const { base: garden } = await loadDocument("buildings/garden", { defaults: true })
+const { base: garden } = await loadDocument("buildings/projects/garden", { defaults: true })
 
 const sample: Project = {
   scene: {

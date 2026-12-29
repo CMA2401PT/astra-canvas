@@ -1,7 +1,0 @@
-{
-  "category": "建筑",
-  "tags": ["中式","新天堂","重檐","宫殿","楼阁"],
-  "use": "首层地面中央为原点，沿 Z 穿堂。bays 取 3、5、7，floors 1–4，style 0 单脊歇山、1 攒尖、2 十字歇山，tone 0 碧瓦、1 鎏金、2 黛蓝。links=1 开二层连廊门。",
-  "source": "新天堂",
-  "sample": {"size":[61,58,57],"controls":["bays","floors","tone","style","links","cross"]}
-}

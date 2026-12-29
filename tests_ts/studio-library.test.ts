@@ -5,8 +5,8 @@ import { fills, palette, terrainHeight } from "../src/scene/builtins.ts"
 import { composeProject } from "../src/scene/document.ts"
 import { rasterize } from "../src/voxel/raster.ts"
 import type { Part } from "../src/scene/types.ts"
-const { base: garden } = await loadDocument("buildings/garden", { defaults: true })
-import solstice from "../buildings/solstice/scene.ts"
+const { base: garden } = await loadDocument("buildings/projects/garden", { defaults: true })
+import solstice from "../buildings/projects/solstice/scene.ts"
 
 function paint(part: Part) {
   const { cells, materials, warnings } = rasterize({

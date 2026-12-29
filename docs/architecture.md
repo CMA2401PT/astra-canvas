@@ -38,7 +38,7 @@ flowchart LR
 两栋不同的楼可以都定义自己的 `glass` 和 `facade`，不会互相覆盖。展开时 `Assets.scope(def)` 会给每个定义分配 `namespace::key` 的唯一 ID，同时把 `fill.apply()` 的返回值也绑定在声明它的那个文件的词表内。因此：
 
 - 单独打开子建筑、在父工程中重排实例、或父层定义同名材质，都不会改变子建筑的颜色与填充结果。
-- 复用材质只需显式 `import` 共享色样模块（例如 [harbor-style.ts](../buildings/shared/harbor-style.ts)）。
+- 复用材质只需显式 `import` 共享色样模块（例如 [harbor-style.ts](../buildings/shared/lib/harbor-style.ts)）。
 - 通过 `esbuild` 虚拟插件（`src/workspace/bundle.ts`）在打包期记录 `definition -> 源文件路径` 的 `Map`，与显示名、压缩和实例数彻底无关。
 
 ### 2. 稳定的地址与可复现随机性（`src/scene/building.ts`、`assembly.ts`）

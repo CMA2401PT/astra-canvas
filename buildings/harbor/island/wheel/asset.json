@@ -1,8 +1,0 @@
-{
-  "share": true,
-  "category": "地标",
-  "tags": ["游乐园","摩天轮","游乐设施","座舱","轿厢"],
-  "source": "镜潮湾",
-  "use": "糖果色轿厢，底座深 15 格。radius 取 12–36，cabins 从 6 到半径值，默认 12 舱。",
-  "sample": {"size":[39,43,15],"controls":["radius","cabins"]}
-}

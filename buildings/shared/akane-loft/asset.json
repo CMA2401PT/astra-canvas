@@ -1,7 +1,0 @@
-{
-  "category": "建筑",
-  "tags": ["日式","客栈","旅馆","木楼","挑台","商业"],
-  "use": "首层朝 +Z，地板 Y=0。width 取奇数 13–27，depth 取奇数 13–23，floors 取 1–9。tone=1 换黛瓦，ivy=0 去藤，seed 改错层和挑台。loftPlan(seed, params).front 是首层廊沿，灯臂与出檐另留空间。",
-  "source": "茜之地",
-  "sample": {"size":[27,55,28],"controls":["width","depth","floors","tone","ivy"]}
-}

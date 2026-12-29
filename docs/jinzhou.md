@@ -1,16 +1,16 @@
 # 云津阙
 
-[场景](../buildings/jinzhou/scene.ts)把《新天堂》里三组楼的屋面关系放进一座新城。北边是两级宫台，南边是店街，中间一条河。每次给一个种子就能看效果。只想要一处建筑时，直接使用下方共享构件即可。
+[场景](../buildings/projects/jinzhou/scene.ts)把《新天堂》里三组楼的屋面关系放进一座新城。北边是两级宫台，南边是店街，中间一条河。每次给一个种子就能看效果。只想要一处建筑时，直接使用下方共享构件即可。
 
 ## 先看成品
 
 在 astra-canvas 根目录运行。四个相机分别是 `river` 总览、`high` 折殿和连廊、`south` 灯市、`gate` 桥头望城门。
 
 ```sh
-node src/cli/main.ts studio "@/jinzhou" --mode java --web
-node src/cli/main.ts render "@/jinzhou" --camera river --mode java --width 2160 --height 1408 --out out/river.png
-node src/cli/main.ts export "@/jinzhou" --seed 125 --param spring=0 --out out/summer.schem
-node src/cli/main.ts pack "@/jinzhou" --out out/jinzhou-source
+node src/cli/main.ts studio "@/projects/jinzhou" --mode java --web
+node src/cli/main.ts render "@/projects/jinzhou" --camera river --mode java --width 2160 --height 1408 --out out/river.png
+node src/cli/main.ts export "@/projects/jinzhou" --seed 125 --param spring=0 --out out/summer.schem
+node src/cli/main.ts pack "@/projects/jinzhou" --out out/jinzhou-source
 ```
 
 | 种子 | 主殿 | 额外楼距 | 城门 | 布局 |
@@ -24,16 +24,16 @@ node src/cli/main.ts pack "@/jinzhou" --out out/jinzhou-source
 ## 只取一组
 
 ```sh
-node src/cli/main.ts render "@/shared/jin-ensemble" --param form=1 --param gap=15 --param mirror=1 --mode java --out out/twins.png
-node src/cli/main.ts render "@/shared/jin-court" --seed 37 --param market=1 --mode java --out out/shops.png
+node src/cli/main.ts render "@/shared/architecture/chinese/jin-ensemble" --param form=1 --param gap=15 --param mirror=1 --mode java --out out/twins.png
+node src/cli/main.ts render "@/shared/architecture/chinese/jin-court" --seed 37 --param market=1 --mode java --out out/shops.png
 ```
 
 在自己的场景里按楼位接路。局部格号从 0 计，格心坐标为格号加 0.5，门朝 +Z。楼群的地板占 Y=0 这一格。要接入顶面为 Y=18 的台基，平移 17 格。
 
 ```ts
 import { defineBuilding } from "astra-canvas"
-import group, { ensemblePlan } from "@/shared/jin-ensemble"
-import { face } from "@/shared/jin-court"
+import group, { ensemblePlan } from "@/shared/architecture/chinese/jin-ensemble"
+import { face } from "@/shared/architecture/chinese/jin-court"
 
 export default defineBuilding({
   name: "双阁",
@@ -65,7 +65,7 @@ export default defineBuilding({
   out/luna/schem/新天堂/building_{1,5,8}.schem -o out/ai/roof-sample.ts
 ```
 
-[实测数据](../buildings/shared/jin-ensemble/profiles.ts)只含瓦材名、轮廓尺度、位置及相对关系。测量过程会合并相连的瓦面，按投影中心归组，再分出长脊。连成一片的多座屋顶可能合并，分色瓦面也可能漏检。换样本时要对照俯视图核实 `stacks` 和 `strips` 所指的建筑，重选[布局函数](../buildings/shared/jin-ensemble/scene.ts)的锚点。屋面识别自动完成，分件的用途、围合方式和构造规则由设计者决定。
+[实测数据](../buildings/shared/architecture/chinese/jin-ensemble/profiles.ts)只含瓦材名、轮廓尺度、位置及相对关系。测量过程会合并相连的瓦面，按投影中心归组，再分出长脊。连成一片的多座屋顶可能合并，分色瓦面也可能漏检。换样本时要对照俯视图核实 `stacks` 和 `strips` 所指的建筑，重选[布局函数](../buildings/shared/architecture/chinese/jin-ensemble/scene.ts)的锚点。屋面识别自动完成，分件的用途、围合方式和构造规则由设计者决定。
 
 ## 验证范围
 

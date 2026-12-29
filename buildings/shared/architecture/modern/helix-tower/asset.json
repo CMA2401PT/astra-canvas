@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "generator": true,
+  "tags": ["现代", "城市", "高层", "螺旋", "摩天楼"],
+  "use": "radius、floors、twist",
+  "sample": {"size": [32, 104, 32], "controls": ["radius", "floors", "twist"]}
+}

@@ -8,7 +8,7 @@ import {
   roofField,
   roofPalette,
   type Bay,
-} from "../buildings/shared/joined-roof/scene.ts"
+} from "../buildings/shared/parts/chinese/joined-roof/scene.ts"
 import { loadDocument } from "../src/workspace/load.ts"
 
 function tiles(rects: Bay[], holes: Bay[] = [], rise = 11) {
@@ -99,7 +99,7 @@ test("听云阁台阶、门洞、下层与木梯连续，上层房间内不穿�
     [79, 16, 0],
     [95, 21, 1],
   ]) {
-    const doc = await loadDocument("@/tingyun", { params: { width, rise, tone } })
+    const doc = await loadDocument("@/projects/tingyun", { params: { width, rise, tone } })
     assert(!doc.sources.some((s) => s.endsWith(".schem")))
     const { cells, materials, sources, warnings } = rasterize(doc.project)
     assert.deepEqual(warnings, [])
