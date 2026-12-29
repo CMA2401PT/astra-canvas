@@ -2,7 +2,9 @@ import * as T from "three"
 import type { Camera, Point } from "../../scene/types.ts"
 import type { Pick, ViewScene } from "./graphics.ts"
 import type { Entry } from "../../scene/document.ts"
-import { ORIGIN } from "../../geometry/math.ts"
+import { IDENTITY, ORIGIN, toLocal } from "../../geometry/math.ts"
+import { junctionPort, sides, type RoadPort } from "../../scene/roads.ts"
+import { level, nearestPort, onPlane, portMarkup, guideMarkup, guides, preview, type Sketch } from "./sketch.ts"
 import { frameView, handles, pos, tuple, view, zoomCamera, zoomLimit, type ClearSpace } from "./camera.ts"
 import { onGround, parcelMarkup } from "./parcel.ts"
 import { icon, escapeText, symbols } from "../symbols.ts"
@@ -17,7 +19,9 @@ interface Events {
   pick(hit?: Pick): void
   camera(id: string, show: boolean): void
   save(cameras: Camera[]): void
-  handle(i: number, world: Point, commit: boolean, selectOnly?: boolean): void
+  handle(i: number, world: Point, commit: boolean, selectOnly?: boolean, port?: RoadPort): void
+  fromPort(): void
+  finishSketch(): void
 }
 interface Frame {
   el: HTMLElement
@@ -52,6 +56,10 @@ export class Stage {
   rendering: boolean
   pointTool = false
   dragging = false
+  sketch?: Sketch
+  private ports: RoadPort[] = []
+  private target?: RoadPort
+  private feature = 0
   private action?: Parcel
   private draft?: Draft
   private timer = 0
@@ -144,8 +152,12 @@ export class Stage {
       const frame = { el, camera, reframe, overlay: el.querySelector<HTMLElement>(".handles")! }
       this.parcelCursor(frame)
       el.onpointerdown = (e) => this.begin(frame, e)
+      el.addEventListener("pointermove", (e) => {
+        if (this.sketch && !this.dragging) this.sketchAt(frame, e, this.sketch)
+      })
       el.ondblclick = (e) => {
-        if (e.target === el) this.maximize(camera.id)
+        if (this.sketch) this.events.finishSketch()
+        else if (e.target === el) this.maximize(camera.id)
       }
       el.addEventListener("wheel", (e) => this.wheel(frame, e), { passive: false })
       el.oncontextmenu = (e) => e.preventDefault()
@@ -180,9 +192,18 @@ export class Stage {
     }
     this.draw()
   }
-  select(entry?: Entry, i = -1) {
+  select(entry?: Entry, i = -1, feature = 0, index?: Map<string, Entry>) {
     this.entry = entry
-    this.dots = entry && !entry.hidden ? handles(entry) : []
+    this.dots = entry && !entry.hidden ? handles(entry, feature) : []
+    const part = entry?.part
+    this.feature = feature
+    this.ports = []
+    this.target = undefined
+    if (index && (this.sketch?.road || (this.dots.length && (part?.kind === "road" || part?.kind === "junction"))))
+      for (const { part, hidden, pose } of index.values()) {
+        if (hidden || part.kind !== "junction") continue
+        for (const side of sides) this.ports.push(junctionPort(part, side, pose))
+      }
     this.selected = i
     this.draw()
   }
@@ -252,19 +273,23 @@ export class Stage {
       const span = f.camera.ortho ?? cam.userData.focusDistance
       f.reframe.hidden =
         !!this.action || (visible && span <= 8 * zoomLimit(f.camera, cam, this.events.contentSize()))
-      const dots = this.dots.map((p) => pos(p).project(cam))
+      const dots = this.sketch ? [] : this.dots.map((p) => pos(p).project(cam))
       if (this.draft) this.paintParcel(f, cam)
       const p = this.entry?.part
-      const lines =
-        p && (p.kind === "line" || (p.kind === "face" && !p.triangles)) && dots.length > 1 && dots.length < 500
-      const path =
-        lines && dots.every((p) => Math.abs(p.z) < 1)
-          ? '<svg width="100%" height="100%"><polyline points="' +
-            dots.map((p) => [((1 + p.x) * w) / 2, ((1 - p.y) * h) / 2].join(",")).join(" ") +
-            '"/></svg>'
-          : ""
+      const guide = this.sketch
+        ? preview(this.sketch, this.target)
+        : this.entry && guides(this.entry, this.dots, this.feature, this.dragging)
+      const tip =
+        p?.kind === "terrain"
+          ? " · 拖动调整轮廓"
+          : p?.kind === "road" || p?.kind === "junction"
+            ? " · 拖动平移，滚轮调高度"
+            : " · 拖动平移，滚轮调深度"
       const markup =
-        path +
+        (this.sketch && !this.sketch.road
+          ? ""
+          : portMarkup(this.ports, cam, !this.sketch && p?.kind === "junction" ? p.id : undefined, this.target)) +
+        (guide ? guideMarkup(guide, cam, w, h, this.sketch?.points) : "") +
         dots
           .map((p, i) =>
             Math.abs(p.z) > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1
@@ -275,7 +300,8 @@ export class Stage {
                 i +
                 '" title="控制点 ' +
                 (i + 1) +
-                ' · 拖动平移，滚轮调深度" style="left:' +
+                tip +
+                '" style="left:' +
                 (p.x + 1) * 50 +
                 "%;top:" +
                 (1 - p.y) * 50 +
@@ -330,6 +356,52 @@ export class Stage {
   }
   private hit(f: Frame, e: { clientX: number; clientY: number }) {
     return this.scene?.pick(this.rayAt(f, e))
+  }
+  private sketchAt(f: Frame, e: PointerEvent, sketch: Sketch) {
+    this.target = sketch.road
+      ? nearestPort(this.ports, this.projection(f), f.el.getBoundingClientRect(), e)
+      : undefined
+    sketch.cursor = this.target?.point ?? onPlane(this.rayAt(f, e).ray, sketch.plane, e.ctrlKey)
+    this.draw()
+    return sketch.cursor
+  }
+  private beginSketch(f: Frame, e: PointerEvent, sketch: Sketch) {
+    if (sketch.closed && sketch.points.length >= 3) {
+      const p = pos(sketch.points[0]).project(this.projection(f))
+      const box = f.el.getBoundingClientRect()
+      const dx = box.left + ((1 + p.x) * box.width) / 2 - e.clientX
+      const dy = box.top + ((1 - p.y) * box.height) / 2 - e.clientY
+      if (Math.hypot(dx, dy) <= 9) return this.events.finishSketch()
+    }
+    const push = (event: PointerEvent) => {
+      const p = this.sketchAt(f, event, sketch)
+      if (!p || sketch.points.at(-1)?.every((v, i) => v === p[i])) return false
+      if (!sketch.points.length && this.target) {
+        sketch.start = this.target
+        sketch.plane = level(IDENTITY, p[1])
+      } else if (this.target) sketch.end = this.target
+      sketch.points.push(p)
+      return true
+    }
+    if (!push(e)) return
+    if (sketch.end) return this.events.finishSketch()
+    this.dragging = true
+    f.el.setPointerCapture(e.pointerId)
+    f.el.onpointermove = (ev) => {
+      if (ev.pointerId === e.pointerId) this.sketchAt(f, ev, sketch)
+    }
+    f.el.onpointerup =
+      f.el.onpointercancel =
+      f.el.onlostpointercapture =
+        (ev) => {
+          if (ev.pointerId !== e.pointerId) return
+          f.el.onpointermove = f.el.onpointerup = f.el.onpointercancel = f.el.onlostpointercapture = null
+          this.dragging = false
+          if (ev.type !== "pointerup") sketch.points.pop()
+          else if (Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) > 5 && push(ev) && !sketch.closed)
+            this.events.finishSketch()
+          this.draw()
+        }
   }
   private paintParcel(f: Frame, camera: T.Camera) {
     if (f.el.hidden || !this.draft) return
@@ -416,6 +488,10 @@ export class Stage {
     e.preventDefault()
     this.activate(f.camera.id, tag)
     if (this.action && !tag && !resize && e.button === 0 && !e.shiftKey) return this.beginParcel(f, e)
+    if (!tag && !resize && e.button === 0 && !e.altKey && !e.shiftKey) {
+      if (!this.sketch && t.dataset.port != null) this.events.fromPort()
+      if (this.sketch) return this.beginSketch(f, e, this.sketch)
+    }
     // A navigation gesture that starts over a handle must not edit the model.
     const idx = e.button === 0 && !e.altKey && t.dataset.dot != null ? Number(t.dataset.dot) : -1
     const c = f.camera,
@@ -424,6 +500,13 @@ export class Stage {
       original = [...c.rect]
     const cam = this.projection(f)
     const anchor = idx < 0 ? target : pos(this.dots[idx])
+    const entry = this.entry,
+      kind = entry?.part.kind
+    const flat =
+      idx >= 0 && entry && (kind === "road" || kind === "junction" || kind === "terrain")
+        ? level(entry.pose, toLocal(entry.pose, this.dots[idx])[1])
+        : undefined
+    const endpoint = kind === "road" && (idx === 0 || idx === this.dots.length - 1)
     const depth = c.ortho ? 1 : -anchor.clone().applyMatrix4(cam.matrixWorldInverse).z
     const units = (2 * depth) / (cam.projectionMatrix.elements[5] * f.el.clientHeight)
     this.dragging = true
@@ -447,11 +530,14 @@ export class Stage {
       } else if (idx >= 0 || e.button !== 0 || e.shiftKey) {
         const delta = new T.Vector3(dx, -dy, 0).multiplyScalar(units).applyQuaternion(cam.quaternion)
         if (idx >= 0) {
-          const next = anchor.clone().add(delta)
-          if (ev.ctrlKey) next.round()
+          this.target = endpoint ? nearestPort(this.ports, cam, f.el.getBoundingClientRect(), ev) : undefined
+          const next = flat ? onPlane(this.rayAt(f, ev).ray, flat, ev.ctrlKey) : undefined
+          const fallback = anchor.clone().add(delta)
+          if (ev.ctrlKey) fallback.round()
+          if (flat) flat.projectPoint(fallback, fallback)
           this.selected = idx
-          this.dots[idx] = tuple(next)
-          this.events.handle(idx, this.dots[idx], false)
+          this.dots[idx] = this.target?.point ?? next ?? tuple(fallback)
+          this.events.handle(idx, this.dots[idx], false, false, this.target)
         } else {
           c.eye = tuple(eye.clone().sub(delta))
           c.target = tuple(target.clone().sub(delta))
@@ -475,7 +561,8 @@ export class Stage {
           if (!moved && ev.type !== "pointerup") return
           if (idx >= 0) {
             this.selected = idx
-            this.events.handle(idx, this.dots[idx], true, !moved)
+            this.events.handle(idx, this.dots[idx], true, !moved, this.target)
+            this.target = undefined
           } else if (moved) {
             this.moved = true
             this.flush()
@@ -491,11 +578,12 @@ export class Stage {
     const dot = (e.target as HTMLElement).dataset.dot
     const i = dot != null ? Number(dot) : this.pointTool ? this.selected : -1
     const delta = limited(e.deltaY * (e.deltaMode ? 12 : 1), -200, 200)
-    if (i >= 0 && this.dots[i] && !e.altKey) {
-      const d = pos(c.target)
-        .sub(pos(c.eye))
-        .normalize()
-        .multiplyScalar(((e.shiftKey ? 0.1 : 1) * delta) / 100)
+    const p = this.entry?.part
+    if (i >= 0 && this.dots[i] && !e.altKey && !this.sketch && p?.kind !== "terrain") {
+      if (p?.kind === "road" && ((i === 0 && p.start) || (i === p.points.length - 1 && p.end))) return
+      const vertical = p?.kind === "road" || p?.kind === "junction"
+      const axis = vertical ? new T.Vector3(0, -1, 0) : pos(c.target).sub(pos(c.eye)).normalize()
+      const d = axis.multiplyScalar(((e.shiftKey ? 0.1 : 1) * delta) / 100)
       this.dots[i] = tuple(pos(this.dots[i]).add(d))
       this.events.handle(i, this.dots[i], true)
     } else {

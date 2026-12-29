@@ -911,3 +911,130 @@ test("旧的百万格远景提供找回入口，不在启动时覆盖视角，�
   assert.deepEqual(JSON.parse(await readFile(file, "utf8")).changes, JSON.parse(original).changes)
   assert.deepEqual(errors, [])
 })
+
+test("从路口拉出道路、吸附另一端，修改中心线后重载仍跟随路口", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(
+    join(dir, "scene.ts"),
+    `
+    import { defineBuilding, junction } from "astra-canvas"
+    export default defineBuilding({
+      name: "桥头", selection: "west",
+      cameras: [{ id: "main", name: "全景", eye: [0,80,48], target: [0,0,0], ortho: 64, fov: 35, rect: [0,0,1,1] }],
+      build: () => [junction("west", [-16,1,0]), junction("east", [16,3,0])],
+    })
+  `,
+  )
+  const { page, ready, errors, openScene } = await openStudio(t, dir, 1500, 900)
+  await openScene()
+  const center = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox()
+    assert(box, selector)
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  }
+  const drag = async (selector: string, dest: { x: number; y: number }) => {
+    const start = await center(selector)
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(dest.x, dest.y, { steps: 5 })
+    await page.mouse.up()
+    await ready()
+  }
+  await page.locator('[data-part="west"] .label').click()
+  await page.locator('[data-port="1"]').waitFor()
+  await drag('[data-port="1"]', { x: 764, y: 465 })
+  const initial = (await loadDocument(dir)).snapshot.layer.added?.[0]
+  assert(initial?.kind === "road")
+  assert.equal(initial.start?.junction, "west")
+  assert.equal(initial.start?.side, "east")
+  assert.equal(initial.points[1][1], 1)
+  await page.locator('[data-port="7"]').waitFor()
+  await drag('[data-dot="1"]', await center('[data-port="7"]'))
+  const route = async () => {
+    const p = (await loadDocument(dir)).index.get(initial.id)?.part
+    assert(p?.kind === "road")
+    return p
+  }
+  assert.deepEqual((await route()).points, [
+    [-12, 1, 0],
+    [12, 3, 0],
+  ])
+  assert.equal((await route()).end?.side, "west")
+  await page.locator('[data-action="add-point"]').click()
+  await ready()
+  await page.locator('#modes [data-action="model"]').click()
+  await drag('[data-dot="1"]', { x: 750, y: 575 })
+  const bend = (await route()).points[1]
+  assert.equal(bend[1], 2)
+  assert(bend[2] > 5)
+  await page.reload()
+  await ready()
+  await openScene()
+  await page.locator('[data-part="east"] .label').click()
+  await page.locator('[data-port="7"]').waitFor()
+  await drag('[data-dot="0"]', { x: 1000, y: 484 })
+  const moved = await route()
+  assert(moved.points[2][2] > 0)
+  assert.deepEqual(moved.points[1], bend)
+  await page.locator('[data-action="undo"]').click()
+  await ready()
+  assert.deepEqual((await route()).points[2], [12, 3, 0])
+  assert.deepEqual(errors, [])
+})
+
+test("画出平原轮廓后补画河道，保存、撤销与取消不动原稿", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(
+    join(dir, "scene.ts"),
+    `
+    import { defineBuilding } from "astra-canvas"
+    export default defineBuilding({
+      name: "地块",
+      cameras: [{ id: "main", name: "全景", eye: [0,80,48], target: [0,0,0], ortho: 64, fov: 35, rect: [0,0,1,1] }],
+      build: () => [{kind:"box", id:"tree", fill:"wood", size:[2,4,2], center:[0,2,0]}],
+    })
+  `,
+  )
+  const { page, ready, errors, openScene } = await openStudio(t, dir, 1500, 900)
+  await openScene()
+  await page.locator("#add").click()
+  await page.locator('[data-action="insert:terrain"]').click()
+  for (const [x, y] of [
+    [420, 220],
+    [1020, 220],
+    [1020, 660],
+    [420, 660],
+  ])
+    await page.mouse.click(x, y)
+  await page.keyboard.press("Enter")
+  await ready()
+  const initial = (await loadDocument(dir)).snapshot.layer.added?.[0]
+  assert(initial?.kind === "terrain")
+  assert.equal(initial.features[0].points.length, 4)
+  const land = async () => {
+    const p = (await loadDocument(dir)).index.get(initial.id)?.part
+    assert(p?.kind === "terrain")
+    return p
+  }
+  await page.locator('[data-action="sketch:river"]').click()
+  await page.mouse.click(640, 180)
+  await page.mouse.click(700, 480)
+  await page.mouse.dblclick(620, 710)
+  await ready()
+  const bank = (await land()).features[1]
+  assert(bank?.kind === "river")
+  assert.equal(bank.points.length, 3)
+  await page.locator('[data-action="sketch:lake"]').click()
+  await page.mouse.click(625, 330)
+  await page.keyboard.press("Escape")
+  assert.equal((await land()).features.length, 2)
+  await page.locator('[data-action="undo"]').click()
+  await ready()
+  assert.deepEqual((await land()).features, initial.features)
+  await page.locator('[data-action="redo"]').click()
+  await ready()
+  await page.reload()
+  await ready()
+  assert.deepEqual((await land()).features[1], bank)
+  assert.deepEqual(errors, [])
+})

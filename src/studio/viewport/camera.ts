@@ -111,10 +111,14 @@ export function wholeHandle(p: Part): boolean {
   return p.kind === "group" || (p.kind === "face" && p.points.length > 96)
 }
 
-export function handles(entry: Entry): Point[] {
+export function handles(entry: Entry, feature = 0): Point[] {
   const { part, pose } = entry
   if (part.kind === "group") return [pose.origin]
   if (wholeHandle(part)) return [toWorld(pose, envelope(part)[0])]
+  if (part.kind === "terrain") {
+    const outline = part.features[feature]
+    return outline.points.map(([x, z]) => toWorld(pose, [x, outline.y, z]))
+  }
   return ("points" in part ? part.points : [part.center]).map((p) => toWorld(pose, p))
 }
 

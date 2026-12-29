@@ -1,5 +1,7 @@
 import { frameBounds } from "../geometry/bounds.ts"
-import { map3 } from "../geometry/math.ts"
+import { IDENTITY, map3, toLocal, type Point2 } from "../geometry/math.ts"
+import { lake, mountain, plain, river, terrain, type TerrainFeature } from "../geometry/terrain.ts"
+import { road, roadLink, type RoadPort } from "../scene/roads.ts"
 import { namespace } from "../scene/assets.ts"
 import { isBuilding, type Source } from "../scene/building.ts"
 import {
@@ -18,7 +20,7 @@ import { byId, downloadUrl, errorMessage } from "./dom.ts"
 import { downloadSchem } from "./java/download.ts"
 import { JavaStudio } from "./java/studio.ts"
 import { showFiles } from "./panels/files.ts"
-import { brushPanel, cameraPanel, insertPart, kinds, partPanel, type Tool } from "./panels/inspector.ts"
+import { brushPanel, cameraPanel, features, insertPart, kinds, partPanel, type Tool } from "./panels/inspector.ts"
 import { bindProjectPicker } from "./panels/project-picker.ts"
 import { bindCreationMenu, isBrush, renderStats, renderTools, renderViews } from "./panels/toolbar.ts"
 import { renderTree } from "./panels/tree.ts"
@@ -29,6 +31,7 @@ import { frameCamera, localHandle, round, tileCameras, wholeHandle } from "./vie
 import { buildModel, type Pick, type ViewScene } from "./viewport/graphics.ts"
 import { VoxelPreview, type Frame } from "./viewport/preview.ts"
 import { Stage, type ViewLayout } from "./viewport/stage.ts"
+import { level, type Sketch } from "./viewport/sketch.ts"
 
 type Mode = "model" | "voxel" | "java"
 interface HistoryStep {
@@ -96,6 +99,7 @@ class StudioApp {
   private refreshing = false
   private selected = ""
   private point = -1
+  private feature = 0
   private tool: Tool = "select"
   private inspecting = false
   private material = "gold"
@@ -151,7 +155,9 @@ class StudioApp {
         contentSize: () => this.rendered.bounds.size,
         reframe: () => this.focus("content"),
         pick: (hit) => this.onHit(hit),
-        handle: (i, world, done, selectOnly) => this.onHandle(i, world, done, selectOnly),
+        handle: (i, world, done, selectOnly, port) => this.onHandle(i, world, done, selectOnly, port),
+        fromPort: () => this.beginSketch("road"),
+        finishSketch: () => this.finishSketch(),
         save: (list) => this.changeCameras(list, false),
         camera: (_id, show) => {
           if (show) {
@@ -221,6 +227,7 @@ class StudioApp {
       this.sync.dirty ||
       this.sync.writing ||
       this.stage.pending ||
+      !!this.stage.sketch ||
       Boolean(document.activeElement?.matches("input:not(#query),select,textarea"))
     )
   }
@@ -529,6 +536,8 @@ class StudioApp {
   }
 
   private choose(id: string) {
+    this.stage.sketch = undefined
+    this.feature = 0
     this.host.classList.toggle("selected", Boolean(id))
     this.selected = id
     this.inspecting = false
@@ -541,6 +550,7 @@ class StudioApp {
   }
 
   private selectTool(next: Tool) {
+    this.stage.sketch = undefined
     if (this.stage.parcel) {
       this.stage.parcel = undefined
       this.warn("")
@@ -597,7 +607,7 @@ class StudioApp {
     })
   }
 
-  private onHandle(i: number, world: Point, done: boolean, selectOnly = false) {
+  private onHandle(i: number, world: Point, done: boolean, selectOnly = false, port?: RoadPort) {
     const entry = this.doc.index.get(this.selected)
     if (!entry) return
     this.point = wholeHandle(entry.part) ? -1 : i
@@ -605,6 +615,26 @@ class StudioApp {
     if (selectOnly) return this.renderProps()
     const p = entry.part
     const value = localHandle(entry, world)
+    if (p.kind === "terrain") {
+      if (done) this.moveOutline(i, [value[0], value[2]])
+      return
+    }
+    if (p.kind === "road") {
+      const points = p.points.map((v, j) => (j === i ? value : v))
+      const end = i === 0 ? "start" : i === points.length - 1 ? "end" : undefined
+      const link = end ? { [end]: port ? roadLink(port) : null } : {}
+      if (done) {
+        this.patch({ points, ...link })
+        if (this.doc.index.get(p.id) === entry) this.stage.scene?.preview?.(p)
+      } else if (this.mode === "model") {
+        try {
+          this.stage.scene?.preview?.({ ...p, points, ...link })
+        } catch {
+          // A drag may temporarily collapse a segment. Keep the last valid preview until release.
+        }
+      }
+      return
+    }
     if (!done) {
       if (p.kind !== "group" && !wholeHandle(p) && this.mode === "model") {
         this.stage.scene?.preview?.(
@@ -616,7 +646,7 @@ class StudioApp {
     if (p.kind === "group" || wholeHandle(p)) this.patch({ transform: { translate: value } })
     else if ("points" in p) this.patch({ points: p.points.map((v, j) => (j === i ? value : v)) })
     else this.patch({ center: value })
-    this.stage.select(this.rendered.index.get(this.selected), i)
+    this.stage.select(this.rendered.index.get(this.selected), i, this.feature, this.rendered.index)
   }
 
   private renderTreePanel() {
@@ -649,10 +679,21 @@ class StudioApp {
 
   private renderProps() {
     const entry = this.doc.index.get(this.selected)
+    if (entry?.part.kind === "terrain" && !entry.part.features[this.feature]) this.feature = 0
+    const part = entry?.part
+    const points =
+      part?.kind === "terrain"
+        ? part.features[this.feature].points
+        : part && "points" in part
+          ? part.points
+          : undefined
+    if (points && this.point >= points.length) this.point = -1
     this.stage.pointTool = this.tool === "pointTool"
     this.stage.select(
       this.inspecting || isBrush(this.tool) ? undefined : this.rendered.index.get(this.selected),
       this.point,
+      this.feature,
+      this.rendered.index,
     )
     if (byId("right").hidden) return
     const events = {
@@ -679,6 +720,7 @@ class StudioApp {
         project: this.doc.project,
         entry,
         selectedPoint: this.point,
+        feature: this.feature,
         buildingName: this.doc.instances.get(this.selected)?.definition.name,
         dimensions: (this.rendered.boxes.get(this.selected) ?? this.doc.boxes.get(this.selected))?.size,
         owner: def && namespace(def),
@@ -734,10 +776,12 @@ class StudioApp {
       catalog: this.catalog(),
     })
     this.host.classList.toggle("marking", isBrush(this.tool))
+    this.host.classList.toggle("sketching", !!this.stage.sketch)
     this.host.classList.toggle("pointTool", this.tool === "pointTool")
   }
 
   private onPropertyChange(key: string, value: unknown) {
+    if (this.stage.sketch) this.selectTool("select")
     if (this.inspecting) {
       const list = structuredClone(this.stage.cameras())
       const c = list.find((item) => item.id === this.stage.active)!
@@ -769,7 +813,18 @@ class StudioApp {
     }
     const p = this.doc.index.get(this.selected)?.part
     if (!p) return
-    if (key.startsWith("controls.")) this.patch({ controls: { [key.slice(9)]: Number(value) } })
+    if (key === "feature") {
+      this.feature = Number(value)
+      this.point = -1
+      this.renderProps()
+    } else if (p.kind === "terrain" && key.startsWith("feature.")) {
+      const attr = key.slice(8)
+      this.editFeature({
+        ...p.features[this.feature],
+        [attr]: attr === "smooth" ? value === "yes" : Number(value),
+      })
+    } else if (key.startsWith("outline.")) this.moveOutline(Number(key.slice(8)), value as Point2)
+    else if (key.startsWith("controls.")) this.patch({ controls: { [key.slice(9)]: Number(value) } })
     else if (key.startsWith("params.")) this.patch({ params: { [key.slice(7)]: Number(value) } })
     else if (key.startsWith("points.") && "points" in p) {
       this.point = Number(key.slice(7))
@@ -911,11 +966,118 @@ class StudioApp {
     this.rebuild(false)
   }
 
+  private beginSketch(kind: "road" | "terrain" | TerrainFeature["kind"]) {
+    this.selectTool("select")
+    const parent = kind !== "terrain" && kind !== "road" ? this.doc.index.get(this.selected) : undefined
+    const land = parent?.part.kind === "terrain" ? parent.part : undefined
+    const pose = parent?.pose ?? IDENTITY
+    const y = kind === "road" ? 1 : (land?.features[this.feature].y ?? 0)
+    const sketch: Sketch = {
+      label: kind === "road" ? kinds.road : kind === "terrain" ? features.plain : features[kind],
+      closed: kind !== "river" && kind !== "road",
+      road: kind === "road",
+      plane: level(pose, y),
+      points: [],
+      finish: () => {
+        const id = kind + "-" + crypto.randomUUID().slice(0, 8)
+        if (kind === "road") {
+          if (this.solo) this.showOnly()
+          const points: (Point | RoadPort)[] = [...sketch.points]
+          if (sketch.start) points[0] = sketch.start
+          if (sketch.end) points[points.length - 1] = sketch.end
+          this.addPart(road(id, points, { name: kinds.road }))
+        } else {
+          const outline = sketch.points.map((world): Point2 => {
+            const [x, , z] = toLocal(pose, world)
+            return [round(x), round(z)]
+          })
+          if (kind === "terrain") {
+            this.addPart(terrain(id, [plain(outline)], { name: kinds.terrain }))
+          } else if (land) {
+            const shape = { plain, mountain, lake, river }[kind](outline, { y })
+            this.feature = land.features.length
+            this.point = -1
+            this.patch({ features: [...land.features, shape] })
+          }
+        }
+      },
+    }
+    this.stage.sketch = sketch
+    this.update()
+  }
+
+  private finishSketch() {
+    const sketch = this.stage.sketch
+    if (!sketch) return
+    if (sketch.points.length < (sketch.closed ? 3 : 2))
+      return this.warn(sketch.label + (sketch.closed ? "至少需要三个点" : "至少需要两个点"))
+    this.stage.sketch = undefined
+    this.warn("")
+    const before = this.layer
+    sketch.finish()
+    // Keep a rejected sketch editable instead of discarding all the user's points.
+    if (before === this.layer) {
+      if (sketch.end) sketch.points.pop()
+      sketch.end = undefined
+      this.stage.sketch = sketch
+    }
+    this.update()
+  }
+
+  private addPart(part: Part) {
+    const { palette, fills } = this.doc.project
+    if (part.fill && !palette[part.fill] && !fills[part.fill]) part.fill = Object.keys(palette)[0]
+    this.commit((draft) => (draft.added ??= []).push(part))
+    if (!this.doc.index.has(part.id)) return
+    this.search.value = ""
+    if (part.kind === "terrain" || part.kind === "junction" || part.kind === "road") inspectSelection()
+    this.choose(part.id)
+  }
+
+  private editFeature(feature: TerrainFeature) {
+    const p = this.doc.index.get(this.selected)?.part
+    if (p?.kind !== "terrain") return
+    this.patch({ features: p.features.map((v, i) => (i === this.feature ? feature : v)) })
+  }
+
+  private moveOutline(i: number, value: Point2) {
+    const p = this.doc.index.get(this.selected)?.part
+    if (p?.kind !== "terrain") return
+    const f = p.features[this.feature]
+    this.point = i
+    this.editFeature({ ...f, points: f.points.map((v, j) => (j === i ? value : v)) })
+  }
+
   private editVertices(addPoint: boolean) {
     const p = this.doc.index.get(this.selected)?.part
+    if (p?.kind === "terrain") {
+      const f = p.features[this.feature],
+        points = [...f.points]
+      const i = this.point < 0 ? points.length - 1 : this.point
+      if (addPoint) {
+        const a = points[i],
+          b = points[i + 1] ?? (f.kind === "river" ? undefined : points[0])
+        this.point = i + 1
+        points.splice(
+          i + 1,
+          0,
+          b ? [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] : [2 * a[0] - points[i - 1][0], 2 * a[1] - points[i - 1][1]],
+        )
+      } else {
+        points.splice(i, 1)
+        this.point = Math.max(0, i - 1)
+      }
+      return this.editFeature({ ...f, points })
+    }
     if (!p || !("points" in p)) return
     const points = [...p.points]
-    const i = this.point < 0 ? points.length - 1 : this.point
+    let i = this.point < 0 ? points.length - 1 : this.point
+    if (p.kind === "road") {
+      // Keep a connected socket at the endpoint, inserting/removing the adjacent bend.
+      if (addPoint && this.point < 0) i = Math.floor((points.length - 2) / 2)
+      if (i === points.length - 1 && p.end) i--
+      if (!addPoint && !i && p.start) i++
+    }
     if (!addPoint) {
       points.splice(i, 1)
       this.point = Math.max(0, i - 1)
@@ -934,6 +1096,25 @@ class StudioApp {
 
   private dispatchAction(key: string) {
     this.stage.flush()
+    if (key === "finish-sketch") return this.finishSketch()
+    if (this.stage.sketch) {
+      this.stage.sketch = undefined
+      this.update()
+    }
+    if (key.startsWith("sketch:")) return this.beginSketch(key.slice(7) as TerrainFeature["kind"])
+    if (key === "remove-feature") {
+      const p = this.doc.index.get(this.selected)?.part
+      if (p?.kind !== "terrain") return
+      const features = p.features.filter((_, i) => i !== this.feature)
+      this.feature = Math.max(0, this.feature - 1)
+      this.point = -1
+      return this.patch({ features })
+    }
+    if (key === "detach-start" || key === "detach-end") {
+      const p = this.doc.index.get(this.selected)?.part
+      if (p?.kind === "road") this.patch({ points: p.points, [key.slice(7)]: null })
+      return
+    }
     if (key.startsWith("open-source:")) return this.openFiles(key.slice(12))
     if (key.startsWith("unmark:"))
       return this.commit((draft) => draft.marks!.splice(Number(key.slice(7)), 1))
@@ -954,11 +1135,9 @@ class StudioApp {
     }
     if (key.startsWith("insert:")) {
       byId("creation").hidePopover()
-      const part = insertPart(key.slice(7) as keyof typeof kinds, this.stage.current().camera)
-      if (!this.doc.project.palette.porcelain) part.fill = Object.keys(this.doc.project.palette)[0]
-      this.commit((draft) => (draft.added ??= []).push(part))
-      this.search.value = ""
-      return this.choose(part.id)
+      const kind = key.slice(7) as keyof typeof kinds
+      if (kind === "road" || kind === "terrain") return this.beginSketch(kind)
+      return this.addPart(insertPart(kind, this.stage.current().camera))
     }
 
     switch (key) {
@@ -1005,6 +1184,20 @@ class StudioApp {
           draft.added = draft.added?.filter((p) => p.id !== this.selected)
           draft.placements = draft.placements?.filter((p) => p.id !== this.selected)
           const inside = (id: string) => id === this.selected || id.startsWith(this.selected + "/")
+          // A deleted junction leaves its roads at their last resolved positions.
+          for (const { part, variant } of this.doc.index.values()) {
+            if (part.kind !== "road" || inside(part.id)) continue
+            const start = part.start && inside(part.start.junction)
+            const end = part.end && inside(part.end.junction)
+            if (!start && !end) continue
+            const table = changeTable(draft, variant)
+            table[part.id] = {
+              ...table[part.id],
+              points: part.points,
+              ...(start && { start: null }),
+              ...(end && { end: null }),
+            }
+          }
           for (const id of Object.keys(draft.changes ?? {})) if (inside(id)) delete draft.changes![id]
           for (const table of Object.values(draft.variants ?? {}))
             for (const id of Object.keys(table)) if (inside(id)) delete table[id]
@@ -1052,7 +1245,7 @@ class StudioApp {
   }
 
   private openPicker() {
-    if (this.stage.parcel) this.selectTool("select")
+    if (this.stage.parcel || this.stage.sketch) this.selectTool("select")
     for (const popover of document.querySelectorAll<HTMLElement>(":popover-open")) popover.hidePopover()
     for (const modal of document.querySelectorAll<HTMLDialogElement>("dialog[open]:not(#project-picker)"))
       modal.close()
@@ -1075,6 +1268,21 @@ class StudioApp {
       (e.target as Element)?.matches("input,select,textarea")
     )
       return
+    if (this.stage.sketch) {
+      e.preventDefault()
+      if (e.key === "Enter") return this.finishSketch()
+      if (e.key === "Escape") return this.selectTool("select")
+      if (e.key === "Backspace" || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z")) {
+        const sketch = this.stage.sketch
+        sketch.points.pop()
+        if (!sketch.points.length && sketch.start) {
+          sketch.start = undefined
+          sketch.plane = level(IDENTITY, 1)
+        }
+        this.stage.draw()
+      }
+      return
+    }
     if (e.key === "Tab") {
       e.preventDefault()
       this.switchMode(this.mode === "model" ? "voxel" : "model")

@@ -3,6 +3,8 @@ import type { Camera, Material, Part, Point, Project, Shape, Transform } from ".
 import { type Entry, type Mark } from "../../scene/document.ts"
 import { icon, symbols, escapeText as esc, type SymbolName } from "../symbols.ts"
 import { round } from "../viewport/camera.ts"
+import type { TerrainShape } from "../../geometry/terrain.ts"
+import { junction } from "../../scene/roads.ts"
 
 export const kinds = {
   group: "组",
@@ -13,11 +15,19 @@ export const kinds = {
   line: "折线",
   face: "面",
   point: "点",
+  road: "道路",
+  junction: "十字路口",
+  terrain: "实体地形",
 }
 
-export function insertPart(kind: keyof typeof kinds, camera: Camera): Part {
+export const features = { plain: "平原", mountain: "山体", river: "河流", lake: "湖泊" }
+
+export function insertPart(kind: Exclude<keyof typeof kinds, "road" | "terrain">, camera: Camera): Part {
   const center: Point = [0, 0, 0]
-  const shapes: Record<Shape["kind"], Shape> = {
+  const id = kind + "-" + crypto.randomUUID().slice(0, 8)
+  if (kind === "junction")
+    return junction(id, [Math.round(camera.target[0]), 1, Math.round(camera.target[2])], { name: kinds[kind] })
+  const shapes: Record<Exclude<Shape["kind"], "road" | "terrain" | "junction">, Shape> = {
     point: { kind: "point", center },
     box: { kind: "box", center, size: [8, 8, 8] },
     cylinder: { kind: "cylinder", center, radius: 6, height: 4 },
@@ -43,7 +53,7 @@ export function insertPart(kind: keyof typeof kinds, camera: Camera): Part {
     },
   }
   return {
-    id: kind + "-" + crypto.randomUUID().slice(0, 8),
+    id,
     name: kinds[kind],
     transform: { translate: camera.target },
     fill: "porcelain",
@@ -198,8 +208,81 @@ export function cameraPanel(root: HTMLElement, events: Controls, c: Camera, remo
   bind(root, events)
 }
 
-function geometry(p: Part, selected: number) {
+function vertexButtons(removable: boolean) {
+  return (
+    '<div class="inline">' +
+    button("plus", "加点", "在所选点后插入", "add-point") +
+    (removable ? button("minus", "删点", "删除所选点", "remove-point") : "") +
+    "</div>"
+  )
+}
+
+function terrainPanel(p: TerrainShape, index: number, selected: number) {
+  const f = p.features[index]
+  const list = p.features.map((v, i) => [i, i + 1 + " · " + features[v.kind]])
+  const water = "depth" in f
+  const removable = water || p.features.some((v, i) => i !== index && !("depth" in v))
+  return block(
+    heading("terrain", "地形轮廓") +
+      row("底面 Y", num("base", p.base)) +
+      '<div class="inline">' +
+      Object.entries(features)
+        .map(([kind, name]) => button("plus", name, "绘制" + name, "sketch:" + kind))
+        .join("") +
+      "</div>" +
+      row(
+        "当前轮廓",
+        select("feature", Object.fromEntries(list), String(index)) +
+          (removable ? button("trash", "", "删除当前轮廓", "remove-feature") : ""),
+      ) +
+      row(water ? "水面 Y" : f.kind === "mountain" ? "山脚 Y" : "地面 Y", num("feature.y", f.y)) +
+      ("height" in f ? row("山高", num("feature.height", f.height, 0.01)) : "") +
+      (water ? row("水深", num("feature.depth", f.depth, 0.01)) : "") +
+      (f.kind === "river"
+        ? row("河宽", num("feature.width", f.width, 0.01)) +
+          row("路径", select("feature.smooth", { no: "折线", yes: "平滑曲线" }, f.smooth ? "yes" : "no"))
+        : "") +
+      note("拖动圆点调整轮廓。画河湖时会自动挖出河床和湖底。") +
+      f.points
+        .map((v, i) =>
+          row(
+            "点 " + (i + 1),
+            v.map((n, j) => "<label><b>" + "XZ"[j] + "</b>" + num("outline." + i, n) + "</label>").join(""),
+            "vector" + (selected === i ? " chosen" : ""),
+          ),
+        )
+        .join("") +
+      vertexButtons(f.points.length > (f.kind === "river" ? 2 : 3)),
+  )
+}
+
+function geometry(p: Part, selected: number, feature: number) {
   let html = ""
+  if (p.kind === "terrain") return terrainPanel(p, feature, selected)
+  if (p.kind === "road" || p.kind === "junction") {
+    html = row("路宽", num("width", p.width, 0.01)) + row("厚度", num("thickness", p.thickness, 0.01))
+    if (p.kind === "junction")
+      return block(
+        heading("junction", "十字路口") +
+          html +
+          vector("中心", "center", p.center) +
+          note("从四边的橙色吸附点拖出道路。拖动中心点移动整个路口。"),
+      )
+    html +=
+      row("路径", select("smooth", { yes: "平滑曲线", no: "折线" }, p.smooth === false ? "no" : "yes")) +
+      note("拖动中心线控制点转弯，滚轮调高度。端点靠近橙点时自动连接，拖开即可断开。")
+    for (const [i, v] of p.points.entries()) {
+      const link = i === 0 ? p.start : i === p.points.length - 1 ? p.end : null
+      html += link
+        ? row(
+            i ? "终点" : "起点",
+            esc(link.junction + " · " + link.side) +
+              button("x", "", "断开连接", i ? "detach-end" : "detach-start"),
+          )
+        : vector("点 " + (i + 1), "points." + i, v, selected === i)
+    }
+    return block(heading("road", "道路中心线") + html + vertexButtons(p.points.length > 2))
+  }
   if (p.kind === "group") {
     html = note(p.children.length + " 个直接子部件 · 未单独指定填充的子部件会继承本组设置。")
   } else if ("points" in p) {
@@ -209,12 +292,7 @@ function geometry(p: Part, selected: number) {
           note(p.points.length + " 个顶点 · 拖动中心锚点移动，形状由上级建筑参数控制。"),
       )
     html = p.points.map((v, i) => vector("点 " + (i + 1), "points." + i, v, selected === i)).join("")
-    if (p.kind === "line" || !p.triangles) {
-      html += '<div class="inline">' + button("plus", "加点", "在所选点后插入", "add-point")
-      if (p.points.length > (p.kind === "line" ? 2 : 3))
-        html += button("minus", "删点", "删除所选点", "remove-point")
-      html += "</div>"
-    }
+    if (p.kind === "line" || !p.triangles) html += vertexButtons(p.points.length > (p.kind === "line" ? 2 : 3))
     if (p.kind === "line")
       html += row("路径", select("smooth", { no: "折线", yes: "平滑曲线" }, p.smooth ? "yes" : "no"))
     html +=
@@ -311,6 +389,7 @@ export interface PartPanelOptions {
   project: Project
   entry: Entry
   selectedPoint: number
+  feature?: number
   buildingName?: string
   dimensions?: Point
   owner?: string
@@ -342,6 +421,8 @@ export function partPanel(root: HTMLElement, events: Controls, opts: PartPanelOp
     for (const [k, v] of Object.entries(e.part.params ?? {})) if (k in params) params[k] = v
   }
   inherit(entry)
+  if (p.kind === "road" && fill === "road") delete params.rails
+  const draw = p.kind === "road" || p.kind === "junction" || p.kind === "terrain"
   const items: Record<string, string> = {}
   if (!fill) items["-"] = "未指定"
   for (const [k, f] of Object.entries(project.fills)) items[k] = (local(k) ? "本地 ƒ　" : "ƒ　") + f.name
@@ -396,6 +477,7 @@ export function partPanel(root: HTMLElement, events: Controls, opts: PartPanelOp
               .join(""),
         )
       : "") +
+    (draw ? geometry(p, selectedPoint, opts.feature ?? 0) : "") +
     block(
       heading("code", "填充", "<small>" + (!p.fill && fill ? "继承 · " : "") + esc(fill ?? "") + "</small>") +
         select("fill", items, key, "wide") +
@@ -412,7 +494,7 @@ export function partPanel(root: HTMLElement, events: Controls, opts: PartPanelOp
         ) +
         (typeof sampling === "number" ? row("占比", num("fraction", sampling, 0, 1)) : ""),
     ) +
-    geometry(p, selectedPoint) +
+    (draw ? "" : geometry(p, selectedPoint, 0)) +
     transform(p.transform) +
     library(project, key)
   bind(root, events)

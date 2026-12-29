@@ -20,7 +20,7 @@ import { indexedSolid } from "./solid-mesh.ts"
 import type { MeshForm } from "./forms.ts"
 import type { Shape, Transform } from "../scene/types.ts"
 
-type Operand = Exclude<Shape, { kind: "line" }> & { transform?: Transform }
+type Operand = Exclude<Shape, { kind: "line" | "road" | "terrain" | "junction" }> & { transform?: Transform }
 
 function body(s: Operand): BufferGeometry {
   if (s.kind === "face") return indexedSolid(s)

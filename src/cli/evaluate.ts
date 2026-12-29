@@ -1,6 +1,7 @@
 import { locatePart } from "../workspace/sources.ts"
 import { writeOutput } from "./output.ts"
 import { changesAt } from "../scene/document.ts"
+import { junctionPort, sides } from "../scene/roads.ts"
 import { rasterize } from "../voxel/raster.ts"
 import type { LoadedDocument } from "../workspace/load.ts"
 
@@ -17,6 +18,7 @@ export async function evaluate(doc: LoadedDocument, v: Query) {
   const { project, warnings, index, marks, snapshot, instances, bounds, boxes, units } = doc
   const entry = v.part ? index.get(v.part) : undefined
   if (v.part && !entry) throw Error("未找到部件 " + v.part)
+  const junction = entry?.part.kind === "junction" ? entry.part : undefined
   const part = entry && {
     ...locatePart(doc, units, entry.part.id),
     ...entry.part,
@@ -27,6 +29,7 @@ export async function evaluate(doc: LoadedDocument, v: Query) {
     bounds: boxes.get(entry.part.id),
     parent: entry.parent?.part.id,
     children: entry.part.kind === "group" ? entry.part.children.map((p) => p.id) : undefined,
+    ports: junction && sides.map((side) => junctionPort(junction, side, entry.pose)),
     changes: changesAt(snapshot.layer, entry),
   }
   const structure = {

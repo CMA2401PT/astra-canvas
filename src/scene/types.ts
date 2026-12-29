@@ -1,4 +1,5 @@
 import type { Point, Transform } from "../geometry/math.ts"
+import type { TerrainColumn, TerrainShape } from "../geometry/terrain.ts"
 export type { Point, Transform }
 
 export interface Material {
@@ -22,7 +23,32 @@ export interface Common {
   params?: Record<string, number>
   sampling?: Sampling
 }
+export type RoadSide = "north" | "east" | "south" | "west"
+export interface RoadLink {
+  junction: string
+  side: RoadSide
+  direction: Point // outward in road-local coordinates
+}
+export interface RoadShape {
+  kind: "road"
+  points: Point[] // centre line at the top of the deck
+  width: number
+  thickness: number
+  smooth?: boolean
+  start?: RoadLink | null
+  end?: RoadLink | null
+  followWidth?: boolean
+}
+export interface JunctionShape {
+  kind: "junction"
+  center: Point
+  width: number
+  thickness: number
+}
 export type Shape =
+  | RoadShape
+  | JunctionShape
+  | TerrainShape
   | { kind: "point"; center: Point; radius?: number }
   | { kind: "line"; points: Point[]; radius?: number; smooth?: boolean }
   | { kind: "face"; points: Point[]; triangles?: [number, number, number][]; thickness?: number; solid?: boolean } // default fan
@@ -48,6 +74,8 @@ export interface Sample {
   coverage: number
   along: number // distance along line
   distance: number // to line / face / point
+  road?: { offset: number; depth: number } // signed offset and depth below the deck surface
+  terrain?: TerrainColumn // local ground and optional water surface at this XZ
   random(salt?: number): number
 }
 export interface Fill {

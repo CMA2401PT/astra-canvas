@@ -1,10 +1,13 @@
 import { coast } from "./coast.ts"
 import { faceTriangles, pathPoints } from "../../geometry/curves.ts"
+import { roadMesh } from "../../geometry/road.ts"
+import { terrainMeshes } from "../../geometry/terrain.ts"
+import { junctionBox } from "../../scene/roads.ts"
 import { poseElements } from "../../geometry/math.ts"
 import * as T from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { indexParts } from "../../scene/document.ts"
-import type { Leaf, Material, Point, Project, Voxels } from "../../scene/types.ts"
+import type { Leaf, Material, Point, Project, Shape, Voxels } from "../../scene/types.ts"
 import { voxelGeometry } from "./voxel-geometry.ts"
 
 export interface Pick {
@@ -27,7 +30,7 @@ const vector = (p: Point) => new T.Vector3(...p)
 const up = new T.Vector3(0, 1, 0)
 
 /** 按法向向两边各挤出一半。分片建模，非共面的三角形也能单独显示。 */
-function faceGeometry(p: Leaf & { kind: "face" }) {
+function faceGeometry(p: Shape & { kind: "face" }) {
   const vertices = p.points.map(vector)
   const triangles = faceTriangles(p)
   const xyz: number[] = []
@@ -57,8 +60,12 @@ function faceGeometry(p: Leaf & { kind: "face" }) {
   return g
 }
 
-function modelGeometry(p: Leaf): T.BufferGeometry {
+function modelGeometry(p: Exclude<Shape, { kind: "terrain" }>): T.BufferGeometry {
   switch (p.kind) {
+    case "junction":
+      return modelGeometry(junctionBox(p))
+    case "road":
+      return faceGeometry(roadMesh(p))
     case "box":
       return new T.BoxGeometry(...p.size).translate(...p.center)
     case "ellipsoid":
@@ -110,31 +117,42 @@ export function buildModel(project: Project): ViewScene {
   for (const { part: p, hidden, pose, fill } of indexParts(project.scene.parts).values()) {
     if (hidden || p.kind === "group") continue
     if (p.kind === "line" && p.points.length < 2) continue
-    const key = fill && (project.fills[fill]?.preview ?? fill)
-    const style = (key && project.palette[key]) || {
-      name: "默认",
-      color: "#aeb9c3",
-      opacity: key === "air" ? 0.2 : 1,
-    }
+    const key = p.kind === "road" && fill === "road" ? "asphalt" : fill && (project.fills[fill]?.preview ?? fill)
     const sheet = p.kind === "face" && !p.thickness
-    const cacheKey = String(key) + "/" + sheet
-    if (!cache.has(cacheKey)) cache.set(cacheKey, clay(style, sheet))
-    const mesh = new T.Mesh(modelGeometry(p), cache.get(cacheKey))
-    mesh.userData.id = p.id
-    mesh.userData.material = key
-    mesh.castShadow = !mesh.material.transparent
-    mesh.receiveShadow = true
-    mesh.matrix.set(...poseElements(pose))
-    mesh.matrixAutoUpdate = false
-    mesh.matrixWorldNeedsUpdate = true
-    objects.add(mesh)
+    const append = (geometry: T.BufferGeometry, material: string | undefined) => {
+      const cacheKey = String(material) + "/" + sheet
+      if (!cache.has(cacheKey)) {
+        const style = (material && project.palette[material]) || {
+          name: "默认",
+          color: "#aeb9c3",
+          opacity: material === "air" ? 0.2 : 1,
+        }
+        cache.set(cacheKey, clay(style, sheet))
+      }
+      const mesh = new T.Mesh(geometry, cache.get(cacheKey))
+      mesh.userData.id = p.id
+      mesh.userData.material = material
+      mesh.castShadow = !mesh.material.transparent
+      mesh.receiveShadow = true
+      mesh.matrix.set(...poseElements(pose))
+      mesh.matrixAutoUpdate = false
+      mesh.matrixWorldNeedsUpdate = true
+      objects.add(mesh)
+    }
+    if (p.kind === "terrain") {
+      const { soil, water } = terrainMeshes(p)
+      append(faceGeometry(soil), key)
+      if (water) append(faceGeometry(water), fill === "landscape" ? "water" : key)
+    } else append(modelGeometry(p), key)
   }
   const result = studio(objects, undefined, project.scene.environment)
   result.preview = (leaf) => {
+    if (leaf.kind === "terrain") return
     const mesh = objects.children.find((m) => m.userData.id === leaf.id)
     if (!(mesh instanceof T.Mesh)) return
+    const next = modelGeometry(leaf)
     mesh.geometry.dispose()
-    mesh.geometry = modelGeometry(leaf)
+    mesh.geometry = next
   }
   return result
 }

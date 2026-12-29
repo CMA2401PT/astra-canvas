@@ -16,6 +16,19 @@ export {
   type Source,
 } from "./scene/building.ts"
 export { ROOT, measure, subtree } from "./scene/assembly.ts"
+export { road, junction, type RoadPort } from "./scene/roads.ts"
+export {
+  terrain,
+  plain,
+  mountain,
+  lake,
+  river,
+  terrainField,
+  type TerrainColumn,
+  type TerrainFeature,
+  type TerrainShape,
+} from "./geometry/terrain.ts"
+export type { Point2 } from "./geometry/math.ts"
 export { boundsOf, type Bounds } from "./geometry/bounds.ts"
 export {
   loft,

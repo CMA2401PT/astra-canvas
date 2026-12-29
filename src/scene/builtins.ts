@@ -143,6 +143,16 @@ export const fills: Fills = {
     preview: "graphite",
     params: { dash: 8, rails: 1 },
     apply(s) {
+      if (s.part.kind === "road" && s.road) {
+        const { offset, depth } = s.road
+        if (depth > 1) return "slate"
+        const inset = s.part.width / 2 - Math.abs(offset)
+        if (s.part.width >= 5 && inset < 1) return "silver"
+        const period = Math.max(2, s.params.dash)
+        if (s.part.width >= 4 && Math.abs(offset - 1e-8) <= 0.5 && s.along % period < period / 2)
+          return "porcelain"
+        return "asphalt"
+      }
       // 以局部 X 为横向，Z 为道路方向。给厚度 2，第二层即留给护栏。
       const [u, v, w] = s.uvw
       const width = span(s, 0)
@@ -161,6 +171,22 @@ export const fills: Fills = {
         return "porcelain"
       }
       return s.random() < 0.85 ? "graphite" : "basalt"
+    },
+  },
+  landscape: {
+    name: "实体山水",
+    preview: "grass",
+    params: { soilDepth: 2 },
+    apply({ part, local: [, y], params, random, terrain: c }) {
+      if (part.kind !== "terrain") return "grass"
+      if (!c) return "soil"
+      const depth = c.ground - y
+      if (c.water != null && depth <= 0) return "water"
+      if (depth <= 1) {
+        if (c.water != null) return "sand"
+        return random() < 0.83 ? "grass" : "moss"
+      }
+      return depth <= params.soilDepth + 1 ? "soil" : "rock"
     },
   },
   terrain: {

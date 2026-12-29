@@ -262,6 +262,7 @@ function sampleLeaf(
     let mask = 0,
       distance = Infinity,
       along = 0
+    let closest: Primitive | undefined
     for (const { shape } of active) {
       const hit = sample(shape, local)
       if (!hit) continue
@@ -271,6 +272,7 @@ function sampleLeaf(
         if (d < distance) {
           distance = d
           along = shape.along?.(local) ?? 0
+          closest = shape
         }
       }
     }
@@ -292,6 +294,8 @@ function sampleLeaf(
       uvw,
       distance,
       along,
+      road: closest?.road?.(local),
+      terrain: closest?.terrain?.(local[0], local[2]),
       coverage: ratio,
       world,
       random: (s = 0) => mixHash(base ^ s) / 4294967296,

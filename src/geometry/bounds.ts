@@ -1,5 +1,8 @@
 import { IDENTITY, compose, dot, map3, type Pose } from "./math.ts"
 import { pathPoints } from "./curves.ts"
+import { roadMesh } from "./road.ts"
+import { terrainField } from "./terrain.ts"
+import { junctionBox } from "../scene/roads.ts"
 import type { Camera, Leaf, Part, Point, Transform } from "../scene/types.ts"
 
 export interface Bounds {
@@ -12,6 +15,12 @@ export interface Bounds {
 /** 叶节点局部坐标系下的轴对齐包围盒 `[min, max]`。 */
 export function localBounds(p: Leaf): [Point, Point] {
   switch (p.kind) {
+    case "terrain":
+      return terrainField(p).bounds
+    case "road":
+      return localBounds({ id: p.id, ...roadMesh(p) })
+    case "junction":
+      return localBounds({ id: p.id, ...junctionBox(p) })
     case "box":
       return [map3((i) => p.center[i] - p.size[i] / 2), map3((i) => p.center[i] + p.size[i] / 2)]
     case "ellipsoid":
@@ -52,8 +61,23 @@ export function localBounds(p: Leaf): [Point, Point] {
   }
 }
 
+// 复杂形体只展开一次，供六个方向的边界查询复用。
+function boundsShape(p: Part) {
+  try {
+    if (p.kind === "terrain") {
+      const { center, size } = boxOf(...localBounds(p))
+      return { id: p.id, kind: "box" as const, center, size }
+    }
+    if (p.kind === "junction") return { id: p.id, ...junctionBox(p) }
+    if (p.kind === "road") return { id: p.id, ...roadMesh(p) }
+    return p
+  } catch (error) {
+    throw Error(p.id + " · " + (error instanceof Error ? error.message : error))
+  }
+}
+
 // 沿世界轴逆变换求支撑函数，避免多层旋转反复包 AABB 导致边界虚胖。
-function extent(p: Leaf, d: Point) {
+function extent(p: Exclude<Leaf, { kind: "road" | "terrain" | "junction" }>, d: Point) {
   const [x, y, z] = d
   switch (p.kind) {
     case "box":
@@ -86,9 +110,10 @@ export function boundsOf(parts: Part[], transform?: Transform, byId?: Map<string
   function visit(list: Part[], parent: Pose): Bounds | undefined {
     let lo = [Infinity, Infinity, Infinity],
       hi = [-Infinity, -Infinity, -Infinity]
-    for (const p of list) {
-      if (p.hidden) continue
-      const pose = compose(parent, p.transform ?? {})
+    for (const part of list) {
+      if (part.hidden) continue
+      const pose = compose(parent, part.transform ?? {})
+      const p = boundsShape(part)
       const box =
         p.kind === "group"
           ? visit(p.children, pose)

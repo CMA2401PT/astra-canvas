@@ -68,6 +68,7 @@ npm ci
 | 作品 | 重点参考 |
 | --- | --- |
 | [河畔新区](buildings/plan/scene.ts) | [框选地块](docs/workspace.md#先画一块地)并从菜单放置共享建筑 |
+| [松湾立交](buildings/crossing/README.md) | [画道路和地形](docs/landscape.md)，从路口拉出匝道，在山地开挖河湖 |
 | [山麓花园](buildings/garden/README.md) | 树根随地形起伏，控制树冠与花色 |
 | [镜池莲灯](docs/forms.md) | 放样塔身、弯曲莲瓣与布尔差集拱门 |
 | [曦轮庭](buildings/solstice/README.md) | 拖动控制点实时改变日冕半径 |

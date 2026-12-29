@@ -62,6 +62,14 @@ export function renderStats({
       meshed +
       " 块"
   } else byId("stats").title = ""
+  const hint = byId("drawing-hint")
+  hint.hidden = !stage.sketch
+  hint.textContent = stage.sketch
+    ? "画" +
+      stage.sketch.label +
+      (stage.sketch.closed ? "轮廓" : "中心线") +
+      " · 点击加点 · 双击或 Enter 完成 · 退格删点 · Esc 取消"
+    : ""
   byId("hint").textContent = stage.parcel
     ? "左键框选地块　·　Esc 取消"
     : isBrush(tool)
@@ -88,7 +96,7 @@ export function renderTools({ stage, mode, tool, solo, trial, catalog }: Toolbar
   ]
   const first = Object.entries(catalog).find(([, def]) => def.parcel)
   byId("tools").innerHTML =
-    tools.map(([id, title]) => button(id, "", title, id, !stage.parcel && tool === id)).join("") +
+    tools.map(([id, title]) => button(id, "", title, id, !stage.parcel && !stage.sketch && tool === id)).join("") +
     '<span class="divider"></span>' +
     (first
       ? button(
@@ -104,9 +112,12 @@ export function renderTools({ stage, mode, tool, solo, trial, catalog }: Toolbar
   const context = byId("context")
   context.innerHTML =
     (trial ? '<strong title="单独试验中的修改不保存">试验</strong>' : "") +
-    (tool !== "select" || stage.parcel
-      ? button(stage.parcel ? "grid" : tool, icon(symbols.x, 12), "结束当前工具 · Esc", "select", true)
-      : "") +
+    (stage.sketch
+      ? button("check", "<span>完成</span>", "完成绘制 · Enter", "finish-sketch", true) +
+        button("x", "", "取消绘制 · Esc", "select")
+      : tool !== "select" || stage.parcel
+        ? button(stage.parcel ? "grid" : tool, icon(symbols.x, 12), "结束当前工具 · Esc", "select", true)
+        : "") +
     (solo
       ? button(
           "scan",

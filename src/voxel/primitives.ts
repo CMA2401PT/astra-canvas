@@ -1,6 +1,9 @@
 import { Box3, DoubleSide, Matrix4, Ray, Vector3 } from "three"
 import { MeshBVH } from "three-mesh-bvh"
 import { indexedSolid } from "../geometry/solid-mesh.ts"
+import { roadPrimitives } from "../geometry/road.ts"
+import { terrainField, type TerrainShape, type TerrainColumn } from "../geometry/terrain.ts"
+import { junctionBox } from "../scene/roads.ts"
 import { faceTriangles, pathPoints } from "../geometry/curves.ts"
 import {
   map3,
@@ -35,6 +38,8 @@ export interface Primitive {
   hit(p: Point, h: Point): boolean
   distance(p: Point): number
   along?(p: Point): number
+  road?(p: Point): { offset: number; depth: number }
+  terrain?(x: number, z: number): TerrainColumn | undefined
 }
 
 type Face = Extract<Shape, { kind: "face" }>
@@ -123,7 +128,39 @@ function triangle(a: Point, b: Point, c: Point, half: number): Primitive {
   }
 }
 
+function terrainVolume(part: TerrainShape): Primitive {
+  const {
+    bounds: [lo, hi],
+    column,
+  } = terrainField(part)
+  return {
+    terrain: column,
+    vertices: [map3((i) => (lo[i] + hi[i]) / 2)],
+    pad: map3((i) => (hi[i] - lo[i]) / 2),
+    hit([x, y, z], h) {
+      if (y + h[1] < part.base || y - h[1] > hi[1]) return false
+      const c = column(x, z)
+      if (c && y - h[1] < (c.water ?? c.ground)) return true
+      if (h === ORIGIN) return false
+      // The centre of a touched cell can be outside the footprint, especially on steep banks.
+      for (const dx of [-1, 0, 1])
+        for (const dz of [-1, 0, 1]) {
+          const edge = column(x + dx * h[0], z + dz * h[2])
+          if (edge && y - h[1] < (edge.water ?? edge.ground)) return true
+        }
+      return false
+    },
+    distance([x, y, z]) {
+      const c = column(x, z)
+      return c ? Math.min(Math.abs(c.ground - y), Math.abs(y - part.base)) : 0
+    },
+  }
+}
+
 export function primitives(part: Leaf): Primitive[] {
+  if (part.kind === "terrain") return [terrainVolume(part)]
+  if (part.kind === "road") return roadPrimitives(part)
+  if (part.kind === "junction") return primitives({ id: part.id, ...junctionBox(part) })
   if (part.kind === "face" && part.solid) return [solidMesh(part)]
   if (part.kind === "line" || part.kind === "face") {
     const pts = (part.kind === "line" ? pathPoints(part) : part.points).map((p) => point(p, "points"))

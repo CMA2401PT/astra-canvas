@@ -1,4 +1,5 @@
 import { faceTriangles, pathPoints } from "../geometry/curves.ts"
+import { roadPath } from "../geometry/road.ts"
 import { Line3, Triangle, Vector3 } from "three"
 import { IDENTITY, compose, map3, toLocal, toWorld, type Pose } from "../geometry/math.ts"
 import type { Source, Options } from "./building.ts"
@@ -66,8 +67,11 @@ export function envelope(p: Leaf): [Point, Point] {
   return [map3((i) => (lo[i] + hi[i]) / 2), map3((i) => Math.max(minSize, hi[i] - lo[i]))]
 }
 // 仅靠包围盒归一化无法随内部控制点变形，落笔时绑定最近线段或三角形并记录权重。
-function bindVertices(p: Extract<Leaf, { kind: "line" | "face" }>, local: Point): Mark["binding"] {
-  const pts = (p.kind === "line" ? pathPoints(p) : p.points).map((v) => new Vector3(...v))
+function vertices(p: Extract<Leaf, { points: Point[] }>) {
+  return p.kind === "road" ? roadPath(p) : p.kind === "line" ? pathPoints(p) : p.points
+}
+function bindVertices(p: Extract<Leaf, { points: Point[] }>, local: Point): Mark["binding"] {
+  const pts = vertices(p).map((v) => new Vector3(...v))
   const q = new Vector3(...local)
   let best = Infinity,
     result: Mark["binding"]
@@ -78,7 +82,7 @@ function bindVertices(p: Extract<Leaf, { kind: "line" | "face" }>, local: Point)
       result = { count: pts.length, vertices, weights, offset: map3((i) => local[i] - position.getComponent(i)) }
     }
   }
-  if (p.kind === "line") {
+  if (p.kind !== "face") {
     for (let i = 1; i < pts.length; i++) {
       const line = new Line3(pts[i - 1], pts[i])
       const t = line.distanceSq() ? line.closestPointToPointParameter(q, true) : 0
@@ -120,7 +124,7 @@ export function resolveMark(mark: Mark, index: Map<string, Entry>): Point | unde
   const part = entry.part,
     b = mark.binding
   let q: Point
-  const points = b && "points" in part && (part.kind === "line" ? pathPoints(part) : part.points)
+  const points = b && "points" in part && vertices(part)
   if (points && b && b.count === points.length) {
     q = map3((i) => b.vertices.reduce((n, v, j) => n + points[v][i] * b.weights[j], b.offset[i]))
   } else {
@@ -187,13 +191,7 @@ function finish(compiled: Expansion, layer: Layer, isolated = false) {
       continue
     }
     const owner = m.owner && index.get(m.owner)?.part
-    if (
-      m.binding &&
-      owner &&
-      (!("points" in owner) ||
-        (owner.kind === "line" ? pathPoints(owner) : owner.points).length !== m.binding.count)
-    )
-      fallback++
+    if (m.binding && owner && (!("points" in owner) || vertices(owner).length !== m.binding.count)) fallback++
     const key = cell.join(",")
     if (marks.has(key)) conflicts++
     marks.set(key, i)

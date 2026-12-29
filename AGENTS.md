@@ -41,6 +41,8 @@
 
 ## 创作规范
 
+画路用 `road` 中心线接 `junction` 的吸附点。把平原、山体、河湖写进同一个 `terrain`，自动挖出河床和湖底。见[道路和地形](docs/landscape.md)与[松湾立交](buildings/crossing/scene.ts)。
+
 1. **模块化定义**：用 [defineBuilding](docs/buildings.md) 组织可独立运行的目录，在局部原点附近建模，给出默认参数；用 `place` 组合并结合 `measure` 测量边界。成片排布参考 [街区](buildings/plan/block/scene.ts)，有限递归参考 [云上丹阙](buildings/fractal/scene.ts)。
 2. **局部词表**：`palette` 与 `fills` 由使用它们的文件声明，跨文件共享色样时显式导入。用[填充与采样](docs/studio-sampling.md)控制方块、间隙和纹理，用[放样、曲面与布尔](docs/forms.md)构造模型视图可见的几何。
 3. **确定性随机**：用稳定的门牌或部件 ID 推导 `seedFor` / `random(key)`，避免依赖数组顺序、系统时间和 `Math.random()`。修改密度、种子或参数后复测边界。

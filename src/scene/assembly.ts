@@ -1,4 +1,5 @@
 import { Assets, namespace } from "./assets.ts"
+import { connectRoads } from "./roads.ts"
 import { boundsOf, frameBounds, type Bounds } from "../geometry/bounds.ts"
 import {
   isBuilding,
@@ -38,6 +39,7 @@ function applyPatch(part: Part, patch?: Partial<Part>): Part {
     if (Object.hasOwn(patch, forbidden)) throw Error("不能通过修改层替换 " + forbidden)
   }
   const next = { ...part, ...structuredClone(patch) } as Part
+  if (next.kind === "road" && "width" in patch && !("followWidth" in patch)) next.followWidth = false
   if (patch.transform) next.transform = { ...part.transform, ...patch.transform }
   if (part.params && patch.params) next.params = { ...part.params, ...patch.params }
   if (part.kind === "group" && next.kind === "group" && "controls" in patch)
@@ -58,6 +60,7 @@ class Assembler {
   private readonly seen = new Set<string>()
   private readonly variants = new Map<string, string>()
   private readonly painted = new Map<Part, string | undefined>()
+  private linked = false
   private readonly layer: Layer
   private readonly stack: Occurrence[]
 
@@ -101,6 +104,7 @@ class Assembler {
     const { scene } = project
     if (this.layer.added) scene.parts.push(...structuredClone(this.layer.added).map((p) => this.visitStatic(p)))
     this.checkPainted(project)
+    if (this.linked) connectRoads(scene.parts, this.warnings)
     if (this.layer.cameras) scene.cameras = structuredClone(this.layer.cameras)
     for (const id of this.changed.keys()) this.warnings.push("修改对应的部件已不存在 " + id)
 
@@ -125,6 +129,7 @@ class Assembler {
     const value = applyPatch(part, patch)
     if (variant) this.variants.set(part.id, variant)
     const result = variant ? applyPatch(value, this.layer.variants?.[variant]?.[part.id]) : value
+    if (result.kind === "road" && (result.start || result.end)) this.linked = true
     if (result.fill !== part.fill) this.painted.set(result, part.fill)
     return result
   }
@@ -215,7 +220,12 @@ class Assembler {
         variant,
       )
     }
-    return this.edit({ ...structuredClone(child), fill, id: path }, variant)
+    const part = { ...structuredClone(child), fill, id: path }
+    // Authored references are local to the building. Studio overrides already use scene paths.
+    if (prefix && part.kind === "road") {
+      for (const link of [part.start, part.end]) if (link) link.junction = prefix + link.junction
+    }
+    return this.edit(part, variant)
   }
 
   private visitStatic(part: Part): Part {

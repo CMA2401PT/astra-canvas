@@ -121,7 +121,7 @@ body:has(aside:not([hidden])) .grip {
   position: absolute;
   inset: 0;
 }
-#stage:not(.selected):not(.pointTool) .handles {
+#stage:not(.selected):not(.pointTool):not(.sketching) .handles {
   visibility: hidden;
 }
 .handles polyline {
@@ -153,6 +153,20 @@ body:has(aside:not([hidden])) .grip {
     0 0 0 1px white,
     0 0 0 5px #215bb563;
 }
+.sketching .frame, .dot.port {
+  cursor: crosshair;
+}
+.dot.port {
+  background: #d65a16;
+  width: 14px;
+  height: 14px;
+}
+.dot.port.snap {
+  box-shadow: 0 0 0 5px #ffb44499;
+}
+.dot.port.target {
+  pointer-events: none;
+}
 #activity,
 #notice {
   position: fixed;
@@ -174,6 +188,14 @@ body:has(aside:not([hidden])) .grip {
   display: grid;
   justify-items: center;
   gap: 6px;
+}
+#drawing-hint {
+  pointer-events: none;
+  line-height: 1.6;
+  text-align: center;
+}
+#activity:has(#drawing-hint:not([hidden])) {
+  pointer-events: none;
 }
 #notice {
   top: var(--gap);
