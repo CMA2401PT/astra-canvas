@@ -4,6 +4,26 @@
 
 [架构与设计思想](docs/architecture.md) · [Agent 创作指南](AGENTS.md) · [共享建筑](buildings/shared/README.md) · [几何与组合](docs/buildings.md) · [工程与工作台](docs/workspace.md) · [Java 选材与导出](docs/java.md)
 
+## 大型世界作品
+
+### [初春号 · 电站开花的那一天](buildings/projects/worlds/first-spring/README.md)（`@/projects/worlds/first-spring`）
+
+融雪高山谷、仿星器电站、算力梯田、候鸟冰河与 29 个嵌套子场景（默认启动作品）。
+
+![初春号 · 电站开花的那一天](docs/images/first-spring.jpg)
+
+### [星海图志](buildings/projects/worlds/atlas/README.md)（`@/projects/worlds/atlas`）
+
+1280 × 1160 格海湾都市、分区地形、跨海悬索桥、群岛游园与程序化高层街区。
+
+![星海图志](docs/images/atlas.jpg)
+
+### [ASTRA · 万物可解](buildings/projects/worlds/axiom/README.md)（`@/projects/worlds/axiom`）
+
+高精雕塑肖像、数学图版、全同轴爆炸视图 V8 引擎与可进入的曲轴箱地下展馆。
+
+![ASTRA · 万物可解](docs/images/axiom.jpg)
+
 ## 快速上手
 
 需要 Node.js 24+。在仓库根目录运行（也可用 `npm run canvas -- <子命令>`）：
@@ -26,7 +46,7 @@ npm ci
 
 ## 创作自己的作品
 
-想从人类建筑中提取做法，可以先看[新天堂实验](docs/transfer.md)。[两岸书院](buildings/projects/jade-river/scene.ts)只用参数化构件生成。[西街](buildings/projects/paradise/scene.ts)展示从原图中提取可移动的建筑和原有街景。
+想从人类建筑中提取做法，可以先看[新天堂实验](docs/transfer.md)。[听云渡](buildings/projects/showcase/waterfront-atelier/scene.ts)展示合坡瓦顶与水岸参数化构件的组合，[云津阙](buildings/projects/towns/jinzhou/scene.ts)展示从屋面关系生成成片中式建筑与街景。
 
 ```sh
 ./astra-canvas new "@/my-garden"
@@ -53,7 +73,7 @@ npm ci
 ./astra-canvas list --search "摩天轮"
 ./astra-canvas evaluate "@/projects/worlds/atlas" --structure --part islands/garden/wheel
 ./astra-canvas render "@/projects/worlds/atlas" --solo islands/garden/wheel --camera all --out out/wheel.png
-./astra-canvas render "@/projects/harbor" --subtree block-2-0/lot-1-1 --param floors=21 --out out/tall.png
+./astra-canvas render "@/projects/towns/tideway" --subtree north/lot-1-1 --param floors=21 --out out/tall.png
 ```
 
 `@/projects/worlds/atlas/islands/wheel` 是**定义路径**，`islands/garden/wheel` 是城里的**实例 ID**。`--solo` 保留城内摆放、参数和笔触；`--subtree` 从定义的默认值独立试做；`evaluate --cell 8,1,0` 可反查单个体素的材质与来源。

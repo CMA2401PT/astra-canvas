@@ -12,5 +12,7 @@ build/
 *.jpeg
 *.webp
 *.schem
+# Curated README showcase images.
+!docs/images/*.jpg
 # Source files used by defineSchematic are part of the building.
 !buildings/**/model.schem
