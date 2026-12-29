@@ -1,5 +1,5 @@
 import type { Fill, Node, Point } from "astra-canvas"
-import { galleryFloor } from "./layout.ts"
+import { driveEnd, galleryFloor, rear } from "./layout.ts"
 import { path, tau } from "../machine.ts"
 
 // 每一站在两壁分别画出位置曲线与一对气门的升程示意。编号朝过道内侧读。
@@ -43,15 +43,24 @@ export const gauge: Fill = {
   },
 }
 
-export const firstDial = 10.5
-export const pitch = 25
+const firstArch = rear + 2
+export const pitch = (driveEnd - firstArch) / 8
+export const firstDial = firstArch + pitch / 2
 
 export function instruments(): Node[] {
   const parts: Node[] = []
+  const mid = (rear + driveEnd + 1) / 2
+  const length = driveEnd + 1 - rear
   for (const side of [-1, 1]) {
     parts.push(
-      { kind: "box", id: "sill-" + side, fill: "iron", center: [6 * side, -4, 98], size: [2, 2, 202] },
-      { kind: "box", id: "cap-" + side, fill: "honed", center: [5.5 * side, -3.5, 98], size: [1, 1, 202] },
+      { kind: "box", id: "sill-" + side, fill: "iron", center: [6 * side, -4, mid], size: [2, 2, length] },
+      {
+        kind: "box",
+        id: "cap-" + side,
+        fill: "honed",
+        center: [5.5 * side, -3.5, mid],
+        size: [1, 1, length],
+      },
     )
     for (let i = 0; i < 8; i++) {
       const centre = firstDial + pitch * i

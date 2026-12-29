@@ -9,11 +9,17 @@ const s = Math.sin(incline)
 export const crankPose = { translate: origin, rotate: [(-incline * 180) / Math.PI, 0, 0] as Point }
 export const shaftFrame: Frame = (x, y, t) => [x, origin[1] + c * y + s * t, origin[2] - s * y + c * t]
 
-// 主轴颈宽 7，曲柄臂每片厚 3.5。四个销段的净宽为 24、26、28、30，随两列大端逐级加宽。
-export const mainStations = [7, 45, 85, 127, 171]
-export const mainRadius = 14.5
-export const mainWidth = 7
-export const webWidth = 3.5
+// 法兰中心线起于世界 Z≈204。每跨扣掉一整道主轴颈和两片臂，留下 12、13、14、15 格销面。
+export const rear = -8
+export const driveEnd = 198
+export const mainStations = [5.5, 45.5, 86.5, 128.5, 171.5]
+export const mainRadius = 17.5
+export const mainWidth = 12
+export const pinRadius = 16
+export const throwRadius = 31
+export const webWidth = 8
+export const counterweightRadii = [54, 59, 64, 68]
+export const basePhase = 25
 
 // 花键后的过渡套在世界 Z=408 竖直收口，接平直的序厅连廊。
 export const passageFloor = 192.5

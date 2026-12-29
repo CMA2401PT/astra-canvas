@@ -1,7 +1,7 @@
 import { defineBuilding } from "astra-canvas"
 import bank from "./bank/scene.ts"
 import crankshaft from "./crankshaft/scene.ts"
-import { crankPose, shaftFrame } from "./crankshaft/layout.ts"
+import { crankPose, driveEnd, outletY, passageEnd, rear, shaftFrame } from "./crankshaft/layout.ts"
 import crankcase from "./crankcase/scene.ts"
 import passages from "./passages/scene.ts"
 
@@ -54,8 +54,8 @@ export default defineBuilding({
     {
       id: "drive",
       name: "动力输出",
-      eye: [0, 951, 418.1],
-      target: [0, 178, 418],
+      eye: [0, 951, 409.1],
+      target: [0, 178, 409],
       fov: 40,
       ortho: 484,
       fitAspect: 1.34,
@@ -64,8 +64,8 @@ export default defineBuilding({
     {
       id: "cross",
       name: "轴心连廊",
-      eye: shaftFrame(0.5, -1, 188),
-      target: [0.5, 197, 429],
+      eye: shaftFrame(0.5, -1, driveEnd - 10),
+      target: [0.5, outletY, passageEnd + 5],
       fov: 65,
       rect: [0, 0, 1, 1],
     },
@@ -80,8 +80,8 @@ export default defineBuilding({
     {
       id: "oil",
       name: "轴心油道",
-      eye: shaftFrame(0, -1.5, 4),
-      target: shaftFrame(0, 0, 196),
+      eye: shaftFrame(0, -1.5, rear + 6),
+      target: shaftFrame(0, 0, driveEnd - 2),
       fov: 64,
       rect: [0, 0, 1, 1],
     },

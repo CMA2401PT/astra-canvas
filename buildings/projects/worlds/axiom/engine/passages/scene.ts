@@ -63,7 +63,7 @@ function crossPassage(): Node[] {
       box("arch-" + s, "honed", [0.5 + s * 3, 202.5, centre], [1, 1, length]),
     )
   }
-  const stops = [409, 415, 421]
+  const stops = [passageStart + 1, centre - 1, passageEnd - 3]
   for (const [i, z] of stops.entries()) {
     const bright = i !== 1
     parts.push(
@@ -169,8 +169,8 @@ export default defineBuilding({
     {
       id: "cross",
       name: "通往工坊",
-      eye: [0.5, 196, 405],
-      target: [0.5, 197, 424],
+      eye: [0.5, outletY - 1, passageStart - 3],
+      target: [0.5, outletY, passageEnd],
       fov: 65,
       rect: [0, 0, 1, 1],
     },
