@@ -1,0 +1,18 @@
+{
+  "moon": "minecraft:pearlescent_froglight",
+  "snow": "minecraft:smooth_quartz",
+  "wool": "minecraft:white_wool",
+  "shell": "minecraft:white_concrete",
+  "shade": "minecraft:white_terracotta",
+  "blaze": "minecraft:ochre_froglight",
+  "amber": "minecraft:shroomlight",
+  "gilt": "minecraft:gold_block",
+  "ore": "minecraft:yellow_concrete",
+  "honey": "minecraft:yellow_terracotta",
+  "bronze": "minecraft:orange_terracotta",
+  "blush": "minecraft:cherry_planks",
+  "heart": "minecraft:pink_terracotta",
+  "rose": "minecraft:stripped_cherry_wood",
+  "noseTip": "minecraft:brown_terracotta",
+  "ink": "minecraft:black_terracotta"
+}

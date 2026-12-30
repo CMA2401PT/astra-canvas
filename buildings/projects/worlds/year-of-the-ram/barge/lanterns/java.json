@@ -1,0 +1,12 @@
+{
+  "brass": "minecraft:gold_block",
+  "cord": "minecraft:nether_brick_fence",
+  "knot": "minecraft:bamboo_fence",
+  "lamp": "minecraft:shroomlight",
+  "ochre": "minecraft:yellow_terracotta",
+  "rail": "minecraft:mangrove_fence",
+  "red": "minecraft:red_concrete",
+  "redGlass": "minecraft:red_stained_glass",
+  "velvet": "minecraft:red_wool",
+  "wood": "minecraft:dark_oak_planks"
+}

@@ -1,0 +1,19 @@
+{
+  "book": "minecraft:lectern[facing=south]",
+  "brass": "minecraft:gold_block",
+  "candle": "minecraft:ochre_froglight",
+  "goldPad": "minecraft:light_weighted_pressure_plate",
+  "hip": "minecraft:dark_prismarine_slab",
+  "jadePad": "minecraft:warped_pressure_plate",
+  "lacquer": "minecraft:stripped_mangrove_log",
+  "lamp": "minecraft:shroomlight",
+  "mortar": "minecraft:stone_bricks",
+  "redPad": "minecraft:mangrove_pressure_plate",
+  "teal": "minecraft:warped_planks",
+  "tile": "minecraft:dark_prismarine",
+  "wood": "minecraft:dark_oak_planks",
+  "east": "minecraft:dark_oak_wall_sign[facing=east]",
+  "west": "minecraft:dark_oak_wall_sign[facing=west]",
+  "north": "minecraft:dark_oak_wall_sign[facing=north]",
+  "south": "minecraft:dark_oak_wall_sign[facing=south]"
+}

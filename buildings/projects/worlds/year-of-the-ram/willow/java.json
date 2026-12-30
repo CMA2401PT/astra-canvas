@@ -1,0 +1,20 @@
+{
+  "bark": "minecraft:cherry_wood",
+  "blush": "minecraft:cherry_planks",
+  "brass": "minecraft:gold_block",
+  "cord": "minecraft:nether_brick_fence",
+  "flowers": "minecraft:cherry_leaves",
+  "glow": "minecraft:pearlescent_froglight",
+  "knot": "minecraft:bamboo_fence",
+  "lamp": "minecraft:shroomlight",
+  "leaf": "minecraft:azalea_leaves",
+  "leaves": "minecraft:spruce_leaves",
+  "orchard": "minecraft:flowering_azalea_leaves",
+  "pine": "minecraft:spruce_wood",
+  "pink": "minecraft:pink_wool",
+  "rail": "minecraft:mangrove_fence",
+  "red": "minecraft:red_concrete",
+  "rose": "minecraft:pink_concrete",
+  "spring": "minecraft:oak_leaves",
+  "velvet": "minecraft:red_wool"
+}

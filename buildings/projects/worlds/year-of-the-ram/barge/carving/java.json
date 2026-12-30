@@ -1,0 +1,19 @@
+{
+  "brass": "minecraft:gold_block",
+  "candle": "minecraft:ochre_froglight",
+  "frost": "minecraft:smooth_quartz",
+  "greenLight": "minecraft:verdant_froglight",
+  "jade": "minecraft:diamond_block",
+  "lacquer": "minecraft:stripped_mangrove_log",
+  "lamp": "minecraft:shroomlight",
+  "mint": "minecraft:prismarine_bricks",
+  "ochre": "minecraft:yellow_terracotta",
+  "orange": "minecraft:orange_wool",
+  "pen": "minecraft:black_concrete",
+  "red": "minecraft:red_concrete",
+  "teal": "minecraft:warped_planks",
+  "tile": "minecraft:dark_prismarine",
+  "turquoise": "minecraft:waxed_oxidized_copper",
+  "velvet": "minecraft:red_wool",
+  "wine": "minecraft:red_nether_bricks"
+}

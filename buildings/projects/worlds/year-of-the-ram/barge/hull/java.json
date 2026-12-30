@@ -1,0 +1,21 @@
+{
+  "berry": "minecraft:red_terracotta",
+  "board": "minecraft:spruce_planks",
+  "brass": "minecraft:gold_block",
+  "candle": "minecraft:ochre_froglight",
+  "cinnabar": "minecraft:mangrove_planks",
+  "ink": "minecraft:nether_bricks",
+  "lacquer": "minecraft:stripped_mangrove_log",
+  "lamp": "minecraft:shroomlight",
+  "lantern": "minecraft:lantern",
+  "oak": "minecraft:oak_planks",
+  "ochre": "minecraft:yellow_terracotta",
+  "rail": "minecraft:mangrove_fence",
+  "soot": "minecraft:dark_oak_wood",
+  "teal": "minecraft:warped_planks",
+  "tile": "minecraft:dark_prismarine",
+  "velvet": "minecraft:red_wool",
+  "wine": "minecraft:red_nether_bricks",
+  "wood": "minecraft:dark_oak_planks",
+  "yellowWood": "minecraft:birch_planks"
+}

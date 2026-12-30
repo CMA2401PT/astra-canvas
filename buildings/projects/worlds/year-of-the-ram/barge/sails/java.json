@@ -1,0 +1,16 @@
+{
+  "bark": "minecraft:cherry_wood",
+  "berry": "minecraft:red_terracotta",
+  "brass": "minecraft:gold_block",
+  "candle": "minecraft:ochre_froglight",
+  "lamp": "minecraft:shroomlight",
+  "ochre": "minecraft:yellow_terracotta",
+  "pink": "minecraft:pink_wool",
+  "red": "minecraft:red_concrete",
+  "rose": "minecraft:pink_concrete",
+  "sand": "minecraft:smooth_sandstone",
+  "silk": "minecraft:end_stone_bricks",
+  "velvet": "minecraft:red_wool",
+  "wine": "minecraft:red_nether_bricks",
+  "wood": "minecraft:dark_oak_planks"
+}

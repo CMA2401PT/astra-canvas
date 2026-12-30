@@ -1,0 +1,13 @@
+{
+  "blaze": "minecraft:ochre_froglight",
+  "amber": "minecraft:shroomlight",
+  "gilt": "minecraft:gold_block",
+  "ore": "minecraft:yellow_concrete",
+  "honey": "minecraft:yellow_terracotta",
+  "bronze": "minecraft:orange_terracotta",
+  "wine": "minecraft:red_nether_bricks",
+  "carmine": "minecraft:red_concrete",
+  "red": "minecraft:red_wool",
+  "scarlet": "minecraft:nether_wart_block",
+  "coral": "minecraft:orange_concrete"
+}

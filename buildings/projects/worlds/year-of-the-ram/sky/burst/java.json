@@ -1,0 +1,23 @@
+{
+  "brass": "minecraft:gold_block",
+  "ochre": "minecraft:yellow_terracotta",
+  "orange": "minecraft:orange_wool",
+  "pink": "minecraft:pink_wool",
+  "red": "minecraft:red_concrete",
+  "rose": "minecraft:pink_concrete",
+  "teal": "minecraft:warped_planks",
+  "turquoise": "minecraft:waxed_oxidized_copper",
+  "velvet": "minecraft:red_wool",
+  "yellow": "minecraft:yellow_concrete",
+  "coral": "minecraft:shroomlight",
+  "peach": "minecraft:pink_stained_glass",
+  "soft": "minecraft:pearlescent_froglight",
+  "ember": "minecraft:shroomlight",
+  "sun": "minecraft:glowstone",
+  "spark": "minecraft:ochre_froglight",
+  "lagoon": "minecraft:verdant_froglight",
+  "dew": "minecraft:sea_lantern",
+  "mintFire": "minecraft:sea_lantern",
+  "lotus": "minecraft:pearlescent_froglight",
+  "plasma": "minecraft:magenta_stained_glass"
+}

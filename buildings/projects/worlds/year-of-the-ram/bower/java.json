@@ -1,0 +1,18 @@
+{
+  "board": "minecraft:spruce_planks",
+  "brass": "minecraft:gold_block",
+  "candle": "minecraft:ochre_froglight",
+  "cinnabar": "minecraft:mangrove_planks",
+  "knot": "minecraft:bamboo_fence",
+  "lacquer": "minecraft:stripped_mangrove_log",
+  "lamp": "minecraft:shroomlight",
+  "ledge": "minecraft:mangrove_slab",
+  "oak": "minecraft:oak_planks",
+  "pearl": "minecraft:quartz_bricks",
+  "rail": "minecraft:mangrove_fence",
+  "red": "minecraft:red_concrete",
+  "teal": "minecraft:warped_planks",
+  "tile": "minecraft:dark_prismarine",
+  "wine": "minecraft:red_nether_bricks",
+  "wood": "minecraft:dark_oak_planks"
+}

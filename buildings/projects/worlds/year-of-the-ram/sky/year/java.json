@@ -1,0 +1,12 @@
+{
+  "berry": "minecraft:red_terracotta",
+  "brass": "minecraft:gold_block",
+  "candle": "minecraft:ochre_froglight",
+  "ink": "minecraft:nether_bricks",
+  "knot": "minecraft:bamboo_fence",
+  "lamp": "minecraft:shroomlight",
+  "ochre": "minecraft:yellow_terracotta",
+  "rail": "minecraft:mangrove_fence",
+  "red": "minecraft:red_concrete",
+  "wine": "minecraft:red_nether_bricks"
+}
