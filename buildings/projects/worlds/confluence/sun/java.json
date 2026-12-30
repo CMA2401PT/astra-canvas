@@ -1,0 +1,13 @@
+{
+  "ember": "minecraft:red_stained_glass",
+  "orange": "minecraft:orange_concrete",
+  "tangerine": "minecraft:shroomlight",
+  "sunset": "minecraft:yellow_concrete",
+  "corona": "minecraft:ochre_froglight",
+  "haze": "minecraft:pearlescent_froglight",
+  "fleet": "minecraft:sea_lantern",
+  "wing": "minecraft:smooth_quartz",
+  "copper": "minecraft:waxed_copper_block",
+  "rail": "minecraft:gold_block",
+  "sky": "minecraft:yellow_stained_glass"
+}

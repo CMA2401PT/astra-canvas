@@ -1,0 +1,18 @@
+{
+  "red": "minecraft:red_wool",
+  "cloth": "minecraft:orange_wool",
+  "marigold": "minecraft:yellow_wool",
+  "flax": "minecraft:birch_planks",
+  "edge": "minecraft:red_terracotta",
+  "oak": "minecraft:oak_planks",
+  "walnut": "minecraft:dark_oak_planks",
+  "rail": "minecraft:oak_fence",
+  "crate": "minecraft:barrel[facing=up]",
+  "golden": "minecraft:gold_block",
+  "lamp": "minecraft:shroomlight",
+  "grain": "minecraft:hay_block",
+  "pumpkin": "minecraft:pumpkin",
+  "melon": "minecraft:melon",
+  "linen": "minecraft:smooth_sandstone_slab",
+  "leaf": "minecraft:moss_block"
+}

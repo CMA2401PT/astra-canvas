@@ -1,0 +1,22 @@
+{
+  "shadow": "minecraft:spruce_leaves",
+  "pine": "minecraft:dark_oak_leaves",
+  "leaf": "minecraft:oak_leaves",
+  "newLeaf": "minecraft:azalea_leaves",
+  "fern": "minecraft:flowering_azalea_leaves",
+  "blush": "minecraft:cherry_leaves",
+  "dawn": "minecraft:pink_wool",
+  "mauve": "minecraft:magenta_terracotta",
+  "violet": "minecraft:purple_stained_glass",
+  "lilac": "minecraft:purpur_block",
+  "plum": "minecraft:amethyst_block",
+  "daisy": "minecraft:oxeye_daisy",
+  "aster": "minecraft:allium",
+  "tulip": "minecraft:red_tulip",
+  "sun": "minecraft:dandelion",
+  "moss": "minecraft:moss_block",
+  "grass": "minecraft:grass_block",
+  "meadow": "minecraft:moss_block",
+  "bark": "minecraft:dark_oak_wood",
+  "limb": "minecraft:spruce_wood"
+}

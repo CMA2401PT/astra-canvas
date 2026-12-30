@@ -1,0 +1,16 @@
+{
+  "border": "minecraft:smooth_sandstone",
+  "soil": "minecraft:rooted_dirt",
+  "sod": "minecraft:moss_block",
+  "mow": "minecraft:grass_block",
+  "yew": "minecraft:spruce_leaves",
+  "hedge": "minecraft:oak_leaves",
+  "gold": "minecraft:honeycomb_block",
+  "seed": "minecraft:lily_of_the_valley",
+  "coral": "minecraft:poppy",
+  "aster": "minecraft:oxeye_daisy",
+  "azure": "minecraft:cornflower",
+  "pollen": "minecraft:dandelion",
+  "lilac": "minecraft:allium",
+  "petal": "minecraft:cherry_leaves"
+}

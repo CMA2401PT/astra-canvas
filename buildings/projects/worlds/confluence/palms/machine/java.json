@@ -1,0 +1,16 @@
+{
+  "abyss":"minecraft:blackstone",
+  "indigo":"minecraft:blue_terracotta",
+  "blue":"minecraft:lapis_block",
+  "pewter":"minecraft:clay",
+  "seam":"minecraft:polished_diorite",
+  "shell":"minecraft:smooth_quartz",
+  "moon":"minecraft:white_concrete",
+  "tip":"minecraft:snow_block",
+  "bronze":"minecraft:waxed_cut_copper",
+  "brass":"minecraft:gold_block",
+  "crest":"minecraft:ochre_froglight",
+  "beryl":"minecraft:cyan_concrete",
+  "vein":"minecraft:diamond_block",
+  "fuse":"minecraft:sea_lantern"
+}

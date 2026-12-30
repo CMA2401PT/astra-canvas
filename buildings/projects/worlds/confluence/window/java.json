@@ -1,0 +1,18 @@
+{
+  "oak": "minecraft:spruce_log",
+  "cedar": "minecraft:stripped_acacia_log",
+  "dark": "minecraft:dark_oak_planks",
+  "plank": "minecraft:spruce_planks",
+  "honey": "minecraft:birch_planks",
+  "stone": "minecraft:polished_andesite",
+  "glass": "minecraft:light_blue_stained_glass",
+  "cap": "minecraft:dark_oak_planks",
+  "first": "minecraft:cut_sandstone",
+  "light": "minecraft:ochre_froglight",
+  "amber": "minecraft:shroomlight",
+  "leaf": "minecraft:moss_block",
+  "fern": "minecraft:moss_block",
+  "nail": "minecraft:gold_block",
+  "coral": "minecraft:poppy",
+  "milk": "minecraft:oxeye_daisy"
+}

@@ -1,0 +1,9 @@
+{
+  "lamp": "minecraft:ochre_froglight",
+  "honey": "minecraft:glowstone",
+  "ember": "minecraft:shroomlight",
+  "flame": "minecraft:sea_lantern",
+  "ice": "minecraft:sea_lantern",
+  "gold": "minecraft:gold_block",
+  "ivory": "minecraft:smooth_quartz"
+}

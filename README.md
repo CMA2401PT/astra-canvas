@@ -24,6 +24,12 @@
 
 ![ASTRA · 万物可解](docs/images/axiom.jpg)
 
+### [同一捧水 · 给想象的第 25 个小时](buildings/projects/worlds/confluence/README.md)（`@/projects/worlds/confluence`）
+
+1120 × 864 格的海湾里，人手与机械手共托一湖水。七道瀑布落在麦田与候鸟书城之间，数字太阳里藏着整座海湾的缩影。
+
+![同一捧水](docs/images/confluence.jpg)
+
 ## 快速上手
 
 需要 Node.js 24+。在仓库根目录运行（也可用 `npm run canvas -- <子命令>`）：

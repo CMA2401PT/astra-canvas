@@ -1,0 +1,13 @@
+{
+  "branch": "minecraft:dark_oak_wood",
+  "bark": "minecraft:spruce_wood",
+  "cut": "minecraft:stripped_mangrove_wood",
+  "berry": "minecraft:mangrove_leaves",
+  "rouge": "minecraft:cherry_leaves",
+  "blush": "minecraft:pink_wool",
+  "peach": "minecraft:cherry_leaves",
+  "cream": "minecraft:white_wool",
+  "silk": "minecraft:glowstone",
+  "thread": "minecraft:red_wool",
+  "bell": "minecraft:ochre_froglight"
+}

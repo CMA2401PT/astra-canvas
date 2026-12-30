@@ -1,0 +1,6 @@
+{
+  "stand": "minecraft:lectern[facing=south,has_book=true]",
+  "marker": "minecraft:ochre_froglight",
+  "pencil": "minecraft:stripped_dark_oak_log",
+  "teal": "minecraft:waxed_oxidized_cut_copper_slab[type=bottom]"
+}

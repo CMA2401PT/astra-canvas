@@ -1,0 +1,17 @@
+{
+  "warm": "minecraft:spruce_planks",
+  "gold": "minecraft:gold_block",
+  "oak": "minecraft:oak_planks",
+  "umber": "minecraft:dark_oak_log",
+  "band": "minecraft:stripped_spruce_wood",
+  "rail": "minecraft:spruce_fence",
+  "light": "minecraft:ochre_froglight",
+  "crown": "minecraft:polished_blackstone_bricks",
+  "flag": "minecraft:smooth_sandstone",
+  "ivory": "minecraft:smooth_quartz",
+  "nacre": "minecraft:stone_bricks",
+  "soot": "minecraft:polished_andesite",
+  "clay": "minecraft:red_terracotta",
+  "aqua": "minecraft:waxed_oxidized_copper",
+  "rope": "minecraft:iron_bars"
+}

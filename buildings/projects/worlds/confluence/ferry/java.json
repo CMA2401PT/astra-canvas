@@ -1,0 +1,11 @@
+{
+  "keel": "minecraft:dark_oak_planks",
+  "trim": "minecraft:stripped_acacia_wood",
+  "light": "minecraft:ochre_froglight",
+  "arrow": "minecraft:red_concrete",
+  "rail": "minecraft:stripped_birch_wood",
+  "rope": "minecraft:spruce_fence",
+  "cloth": "minecraft:white_wool",
+  "warm": "minecraft:birch_planks",
+  "line": "minecraft:waxed_copper_block"
+}

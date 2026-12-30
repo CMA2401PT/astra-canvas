@@ -1,0 +1,23 @@
+{
+  "rock": "minecraft:tuff",
+  "slate": "minecraft:cobbled_deepslate",
+  "ash": "minecraft:andesite",
+  "chalk": "minecraft:calcite",
+  "sand": "minecraft:smooth_sandstone",
+  "fern": "minecraft:moss_block",
+  "leaf": "minecraft:grass_block",
+  "sod": "minecraft:grass_block",
+  "clover": "minecraft:moss_block",
+  "shrub": "minecraft:oak_leaves",
+  "peony": "minecraft:cherry_leaves",
+  "seed": "minecraft:dandelion",
+  "milk": "minecraft:oxeye_daisy",
+  "aster": "minecraft:allium",
+  "red": "minecraft:poppy",
+  "straw": "minecraft:short_grass",
+  "bough": "minecraft:spruce_planks",
+  "frame": "minecraft:dark_oak_planks",
+  "plank": "minecraft:oak_planks",
+  "lamp": "minecraft:ochre_froglight",
+  "copper": "minecraft:waxed_cut_copper"
+}

@@ -1,0 +1,25 @@
+import type { Palette } from "astra-canvas"
+
+export const palette: Palette = {
+  rock: { name: "花岗", color: "#736e77", pattern: "brick", texture: 0.4 },
+  slate: { name: "片麻岩", color: "#48485b", pattern: "grain", texture: 0.4 },
+  ash: { name: "云石", color: "#b7a794", pattern: "grain", texture: 0.4 },
+  chalk: { name: "湖石", color: "#ecdabe", pattern: "grain", texture: 0.26 },
+  sand: { name: "岩粉", color: "#edce8c" },
+  fern: { name: "草甸", color: "#7ba943", pattern: "leaf", texture: 0.32 },
+  leaf: { name: "新叶", color: "#9fbd48", pattern: "leaf", texture: 0.3 },
+  sod: { name: "沃土", color: "#5d8b38", pattern: "leaf", texture: 0.4 },
+  clover: { name: "春芽", color: "#47763e", pattern: "leaf" },
+  shrub: { name: "冬青", color: "#306042", pattern: "leaf" },
+  peony: { name: "花枝", color: "#f47088", pattern: "leaf" },
+  seed: { name: "蒲公英", color: "#ffd462", shape: "flower" },
+  milk: { name: "白菊", color: "#fff1d2", shape: "flower" },
+  aster: { name: "翠菊", color: "#b497fc", shape: "flower" },
+  red: { name: "虞美人", color: "#ff483e", shape: "flower" },
+  straw: { name: "茸草", color: "#a9bf42", shape: "flower" },
+  bough: { name: "赤杉", color: "#8e5438", pattern: "plank" },
+  frame: { name: "焦木", color: "#52313a", pattern: "plank" },
+  plank: { name: "榆板", color: "#da985b", pattern: "plank" },
+  lamp: { name: "橘黄", color: "#ffd875", glow: 0.72 },
+  copper: { name: "烛台", color: "#db8a33", pattern: "metal" },
+}

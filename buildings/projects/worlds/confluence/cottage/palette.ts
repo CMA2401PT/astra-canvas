@@ -1,0 +1,26 @@
+import type { Palette } from "astra-canvas"
+
+export const palette: Palette = {
+  ivy: { name: "爬山虎", color: "#42722b", pattern: "leaf" },
+  fern: { name: "蕨绿", color: "#89af3f", pattern: "leaf" },
+  pink: { name: "蔷薇", color: "#fd8792", pattern: "leaf" },
+  oak: { name: "橡木", color: "#724432", pattern: "plank", texture: 0.36 },
+  cedar: { name: "杉木", color: "#c67c48", pattern: "plank" },
+  dark: { name: "烟木", color: "#482d34", pattern: "plank" },
+  plank: { name: "红松", color: "#ae6337", pattern: "plank" },
+  honey: { name: "榆木", color: "#e5a04e", pattern: "plank" },
+  stone: { name: "青石", color: "#a99786", pattern: "brick" },
+  glass: { name: "窗影", color: "#5391aa", pattern: "glass", texture: 0.14, opacity: 0.58 },
+  rock: { name: "基座", color: "#857471", pattern: "brick" },
+  floor: { name: "地板", color: "#c48a52", pattern: "plank" },
+  iron: { name: "铁箍", color: "#403640", pattern: "metal" },
+  lime: { name: "石灰", color: "#ffe3ae" },
+  glow: { name: "烛火", color: "#ffd275", glow: 0.7 },
+  gold: { name: "黄铜", color: "#e49b44", pattern: "metal" },
+  books: { name: "画册", color: "#9d4539" },
+  cloth: { name: "地毯", color: "#b03528" },
+  stripe: { name: "橙毯", color: "#ff7f44" },
+  brick: { name: "烟砖", color: "#9f4236", pattern: "brick" },
+  tile: { name: "石板蓝", color: "#334355", pattern: "tile" },
+  tile2: { name: "暮蓝", color: "#455976", pattern: "tile" },
+}

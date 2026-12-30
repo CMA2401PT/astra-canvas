@@ -1,0 +1,19 @@
+{
+  "slate": "minecraft:tuff_bricks",
+  "ivory": "minecraft:calcite",
+  "cap": "minecraft:smooth_quartz_slab",
+  "rail": "minecraft:diorite_wall",
+  "crown": "minecraft:cut_sandstone_slab",
+  "stone": "minecraft:smooth_stone",
+  "red": "minecraft:red_terracotta",
+  "ash": "minecraft:polished_andesite",
+  "cliff": "minecraft:stone_bricks",
+  "lantern": "minecraft:shroomlight",
+  "step": "minecraft:smooth_stone_slab",
+  "wood": "minecraft:oak_planks",
+  "beam": "minecraft:spruce_wood",
+  "brass": "minecraft:gold_block",
+  "cedar": "minecraft:spruce_planks",
+  "westLadder": "minecraft:ladder[facing=west]",
+  "fence": "minecraft:oak_fence"
+}

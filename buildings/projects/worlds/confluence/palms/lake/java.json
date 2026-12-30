@@ -1,0 +1,11 @@
+{
+  "canyon":"minecraft:warped_planks",
+  "clear":"minecraft:cyan_concrete",
+  "jade":"minecraft:cyan_wool",
+  "blue":"minecraft:prismarine_bricks",
+  "aqua":"minecraft:diamond_block",
+  "mist":"minecraft:white_concrete",
+  "foam":"minecraft:snow_block",
+  "glint":"minecraft:ochre_froglight",
+  "star":"minecraft:sea_lantern"
+}

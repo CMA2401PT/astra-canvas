@@ -1,0 +1,18 @@
+{
+  "ivory": "minecraft:smooth_quartz",
+  "white": "minecraft:quartz_block",
+  "shell": "minecraft:smooth_sandstone",
+  "frost": "minecraft:white_concrete",
+  "shade": "minecraft:polished_andesite",
+  "stone": "minecraft:polished_diorite",
+  "rim": "minecraft:stripped_bamboo_block",
+  "gold": "minecraft:gold_block",
+  "brass": "minecraft:waxed_copper_block",
+  "copper": "minecraft:waxed_cut_copper",
+  "lamp": "minecraft:ochre_froglight",
+  "honey": "minecraft:glowstone",
+  "ember": "minecraft:shroomlight",
+  "flame": "minecraft:sea_lantern",
+  "ice": "minecraft:sea_lantern",
+  "peach": "minecraft:orange_stained_glass"
+}

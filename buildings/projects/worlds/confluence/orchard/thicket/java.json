@@ -1,0 +1,14 @@
+{
+  "laurel": "minecraft:oak_leaves",
+  "fern": "minecraft:azalea_leaves",
+  "green": "minecraft:birch_leaves",
+  "pink": "minecraft:cherry_leaves",
+  "peach": "minecraft:flowering_azalea_leaves",
+  "poppy": "minecraft:red_wool",
+  "honey": "minecraft:yellow_wool",
+  "cliff": "minecraft:tuff",
+  "face": "minecraft:stone",
+  "crest": "minecraft:moss_block",
+  "deep": "minecraft:deepslate",
+  "yellow": "minecraft:sandstone"
+}

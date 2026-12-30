@@ -1,0 +1,12 @@
+{
+  "sandal": "minecraft:oak_planks",
+  "cedar": "minecraft:spruce_planks",
+  "ebony": "minecraft:dark_oak_planks",
+  "canvas": "minecraft:white_wool",
+  "weft": "minecraft:birch_planks",
+  "dye": "minecraft:red_wool",
+  "gilt": "minecraft:yellow_wool",
+  "button": "minecraft:warped_planks",
+  "gold": "minecraft:gold_block",
+  "light": "minecraft:pearlescent_froglight"
+}
