@@ -16,6 +16,7 @@ import gondola from "./gondola/scene.ts"
 import letters from "./journal/scene.ts"
 import gardener from "./gardener/scene.ts"
 import blind from "./hide/scene.ts"
+import hearth, { site as hearthSite } from "./hearth/scene.ts"
 export default defineBuilding({
   name: "初春号 · 电站开花的那一天",
   namespace: "first-spring",
@@ -40,6 +41,7 @@ export default defineBuilding({
       place("letters", letters),
       place("gardener", gardener, { transform: { translate: [-220, 4, 177] } }),
       place("hide", blind, { transform: { translate: [198, 0, 199] } }),
+      place("hearth", hearth, { transform: { translate: hearthSite } }),
     ]
   },
   cameras: [
@@ -76,6 +78,30 @@ export default defineBuilding({
       target: [-161, 12, 196],
       fov: 55,
       rect: [0.66, 0.68, 0.34, 0.32],
+    },
+    {
+      id: "hearth",
+      name: "崖上灯窗",
+      eye: [45, 123, -370],
+      target: [59, 119, -400],
+      fov: 34,
+      rect: [0, 0, 1, 1],
+    },
+    {
+      id: "hearth-wide",
+      name: "雪山里的灯",
+      eye: [20, 155, -330],
+      target: [59, 122, -400],
+      fov: 36,
+      rect: [0, 0, 1, 1],
+    },
+    {
+      id: "window",
+      name: "窗里春天",
+      eye: [58, 118.2, -404.2],
+      target: [-18, 25, -45],
+      fov: 50,
+      rect: [0, 0, 1, 1],
     },
   ],
 })

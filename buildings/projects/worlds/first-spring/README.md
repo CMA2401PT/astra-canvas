@@ -20,7 +20,7 @@ sh astra-canvas bindings "@/projects/worlds/first-spring" --missing
 sh astra-canvas export "@/projects/worlds/first-spring" --out out/first-spring.schem
 ```
 
-初次打开全域需生成约 577 万个方块。电脑内存或显存吃紧时，可以先进入某个子建筑，再回到总图。默认视角 `spring` 从冰湖向北眺望，`delta` 靠近归鸟和花岛，`ice` 看雪线，`map` 从正上方俯视。使用 `voxel` 或 `java` 能看到地貌填充的最终形状。
+初次打开全域需生成约 577 万个方块。电脑内存或显存吃紧时，可以先进入某个子建筑，再回到总图。默认视角 `spring` 从冰湖向北眺望，`delta` 靠近归鸟和花岛，`ice` 看雪线，`map` 从正上方俯视。`hearth` 近看北侧山肩的崖屋，`hearth-wide` 看它在雪壁里的位置，`window` 是屋里的窗景。使用 `voxel` 或 `java` 能看到地貌填充的最终形状。
 
 ```sh
 sh astra-canvas studio "@/projects/worlds/first-spring/stellarator" --web
@@ -50,6 +50,7 @@ sh astra-canvas export "@/projects/worlds/first-spring/fauna/wing" --out out/cra
 | 12 | 鹿鸣台 | `198, 8, 199` | 木亭西窗向着鹿群 |
 | 13 | 听雪射电站 | `364, 18, 417` | 巨大的碟面旁停着一辆小雪车 |
 | 14 | 归雁汤屋 | `-382, 10, 294` | 泡池、灯绳、茶炉，最后一封信 |
+| 15 | 留灯崖屋 | `63, 116, -404` | 从门边走进山肩雪洞，正对电站和花洲 |
 
 从汤屋沿热桥回程，往桥下的 `X = -220, Z = 177` 看一眼。一台退役的除雪车刚刚换了工作。
 
@@ -70,14 +71,15 @@ sh astra-canvas evaluate "@/projects/worlds/first-spring" --param forest=0.65 --
 | 风机与光伏排架 | [terrain-plan.ts](terrain-plan.ts) 设定朝向、叶长、轮毂高、排架分布和禁植区。[fields.ts](fields.ts) 按坡度求基脚。 |
 | 三座主体建筑 | [曦冠](stellarator/scene.ts) 的实例名为 `corona`，[潮汐](compute/scene.ts) 为 `compute`，[候鸟园](research/scene.ts) 为 `research`。三者可独立编辑。 |
 | 山林、花木、动物 | [wilds](wilds/scene.ts) 依照水距、坡度和地热选种。[fauna](fauna/scene.ts) 布置鸟群航线和兽群，为树木分布预留间隙。 |
-| 雪原小站 | [归雁](haven/scene.ts)、[听雪](lookout/scene.ts)、[鹿鸣](hide/scene.ts)、[豆芽](gardener/scene.ts)。 |
+| 雪原小站 | [归雁](haven/scene.ts)、[听雪](lookout/scene.ts)、[鹿鸣](hide/scene.ts)、[豆芽](gardener/scene.ts)、[留灯](hearth/scene.ts)。 |
 | 金灯与书 | [journal/stops.ts](journal/stops.ts) 保存讲台、读者脚下格与札记正文。挪动建筑后记得同步调整书台和来访落点。 |
+| 山肩崖屋与观景洞 | [hearth](hearth/scene.ts) 定义洞口、屋壳、坡顶和室内陈设；门边站立点在 `63, 116, -404`。 |
 
 海拔、桥面、树根和鸟兽的落脚点相互关联。修改山脊、河岸或大型建筑后，建议沿松明径、南门、两侧热桥和观测塔再走一遍。子建筑里的 `java.json` 保留各自的材质映射。重新选材后可以用 `bindings --missing` 查缺，再以 Java 模式检查实际效果。
 
 ## 默认版的尺度
 
 - 方块范围为 X ∈ [−608, 607]，Y ∈ [−3, 266]，Z ∈ [−576, 575]。水平 1,216 × 1,152 格，垂直 270 格。按方块导出范围计算，建模包围盒会包含额外的空白。
-- 30 个建筑定义，4,467 个实例，53,946 个部件。默认总图合并后为 5,767,714 个非空气方块，884 项 Java 材质绑定，对应 212 种方块状态。
+- 31 个建筑定义，4,468 个实例，54,005 个部件。默认总图合并后为 5,768,459 个非空气方块，923 项 Java 材质绑定，覆盖二百余种方块状态。
 - 整图导出为 Sponge v3，数据版本 5023。导入前请确认工具能处理这一体积，建议在独立空世界中使用，并留出地下空间。只想移用一栋时，可单独导出相应模块。
 - 地貌由连续的岩壳和地表组成，内部有空腔，适合创造模式观光。供热、融雪、风机、索道和鸟兽造型采用静态方块。配套的 Java 26.3 存档另外写入了地表群系、已装订的讲台书、可自由活动的动物与光照。这些资料需在组装存档时添加，单纯重导 `.schem` 只保留方块和状态。

@@ -8,7 +8,7 @@
 
 ### [初春号 · 电站开花的那一天](buildings/projects/worlds/first-spring/README.md)（`@/projects/worlds/first-spring`）
 
-融雪高山谷、仿星器电站、算力梯田、候鸟冰河与 29 个嵌套子场景（默认启动作品）。
+融雪高山谷、仿星器电站、算力梯田、候鸟冰河与 30 个嵌套子场景（默认启动作品）。
 
 ![初春号 · 电站开花的那一天](docs/images/first-spring.jpg)
 
@@ -101,7 +101,7 @@ npm ci
 
 | 作品 | 重点参考 |
 | --- | --- |
-| [初春号](buildings/projects/worlds/first-spring/README.md) | 默认启动作品：融雪高山谷、仿星器电站、算力梯田与 29 个嵌套子场景 |
+| [初春号](buildings/projects/worlds/first-spring/README.md) | 默认启动作品：融雪高山谷、仿星器电站、算力梯田与 30 个嵌套子场景 |
 | [星海图志](buildings/projects/worlds/atlas/README.md) | 1280 × 1160 格海湾、分区地形、群岛游园与 [OBJ 信标](docs/obj.md) |
 | [ASTRA · 万物可解](buildings/projects/worlds/axiom/scene.ts) | 雕塑肖像、爆炸视图 V8 引擎与曲轴箱内展馆 |
 
