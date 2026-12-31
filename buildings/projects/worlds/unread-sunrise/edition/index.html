@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>还没读过的日出 · 给 Dots 的新年礼物</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box }
+    body {
+      margin: 0;
+      color: #fff5d9;
+      background: linear-gradient(#09122b, #253864 37%, #c97164 54%, #173258 64%, #071731);
+      font: 15px/1.65 system-ui, "Microsoft Yahei", sans-serif;
+    }
+    canvas { display: block; position: fixed; inset: 0; width: 100%; height: 100%; cursor: grab }
+    canvas:active { cursor: grabbing }
+    nav, article, #status {
+      position: fixed;
+      background: #071830e6;
+      border: 1px solid #ffedc64d;
+      box-shadow: 0 4px 24px #06162c42;
+      border-radius: 12px;
+    }
+    nav, #status {
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      width: max-content;
+      max-width: calc(100% - 20px);
+      padding: 6px;
+    }
+    #status { padding: 10px 18px }
+    nav:not([hidden]) { display: flex; gap: 4px; align-items: center }
+    button, select {
+      border: 0;
+      color: inherit;
+      background: transparent;
+      font: inherit;
+      min-height: 38px;
+      padding: 0 11px;
+      border-radius: 7px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    select { min-width: 0; max-width: 14em }
+    option { background: #10243e }
+    button:hover, select:hover, button[aria-expanded="true"] { background: #f8d99024 }
+    :focus-visible { outline: 2px solid #ffdf93 }
+    article {
+      top: 16px;
+      left: 16px;
+      width: min(375px, 100% - 32px);
+      max-height: calc(100% - 108px);
+      overflow: auto;
+      padding: 18px 22px;
+    }
+    h1 { margin: 0; font: 600 23px/1.45 "Songti SC", SimSun, serif }
+    p { margin: .65em 0 0; color: #f5f5fb }
+    @media (max-width: 540px) {
+      nav:not([hidden]) { gap: 0; font-size: 13px }
+      button, select { padding-inline: 6px }
+    }
+  </style>
+</head>
+<body>
+  <canvas aria-label="日出群岛。拖动环绕，右键拖动平移，滚轮缩放。"></canvas>
+  <div id="status" role="status">正在构建群岛…</div>
+  <article id="letter" aria-live="polite" hidden></article>
+  <nav aria-label="地图镜头" hidden>
+    <button id="previous" title="上一个镜头 · ←" aria-label="上一个镜头">←</button>
+    <select id="cameras" aria-label="选择镜头"></select>
+    <button id="next" title="下一个镜头 · →" aria-label="下一个镜头">→</button>
+    <button id="reset" title="回到当前机位 · Home">复位</button>
+    <button id="read" aria-expanded="false" aria-controls="letter">读信</button>
+    <button id="save" title="导出当前视角的 PNG">存图</button>
+  </nav>
+  <!-- viewer -->
+</body>
+</html>
