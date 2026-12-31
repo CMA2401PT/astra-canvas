@@ -1,0 +1,19 @@
+{
+  "keel": "minecraft:dark_oak_planks",
+  "umber": "minecraft:spruce_planks",
+  "copper": "minecraft:waxed_cut_copper",
+  "bronze": "minecraft:brown_terracotta",
+  "gold": "minecraft:yellow_terracotta",
+  "paper": "minecraft:smooth_quartz",
+  "vellum": "minecraft:smooth_sandstone",
+  "ashwood": "minecraft:stripped_jungle_wood",
+  "flame": "minecraft:ochre_froglight",
+  "amber": "minecraft:shroomlight",
+  "iron": "minecraft:polished_deepslate",
+  "green": "minecraft:waxed_oxidized_cut_copper",
+  "heart": "minecraft:redstone_block",
+  "wine": "minecraft:red_terracotta",
+  "edge": "minecraft:stripped_birch_wood",
+  "hem": "minecraft:birch_planks",
+  "froth": "minecraft:packed_ice"
+}

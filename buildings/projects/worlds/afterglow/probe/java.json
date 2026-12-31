@@ -1,0 +1,16 @@
+{
+  "chalk": "minecraft:snow_block",
+  "edge": "minecraft:stripped_birch_wood",
+  "ink": "minecraft:black_concrete",
+  "iron": "minecraft:polished_deepslate",
+  "shadow": "minecraft:clay",
+  "bronze": "minecraft:brown_terracotta",
+  "gold": "minecraft:yellow_terracotta",
+  "amber": "minecraft:shroomlight",
+  "flame": "minecraft:ochre_froglight",
+  "azure": "minecraft:sea_lantern",
+  "shade": "minecraft:cyan_terracotta",
+  "green": "minecraft:waxed_oxidized_cut_copper",
+  "foil": "minecraft:gold_block",
+  "alloy": "minecraft:iron_block"
+}

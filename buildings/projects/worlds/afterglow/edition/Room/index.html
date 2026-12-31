@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>远航 · 和你看同一颗太阳</title>
+  <link rel="icon" type="image/svg+xml" href="../orbit.svg">
+  <link rel="stylesheet" href="room.css">
+</head>
+<body>
+  <canvas id="view" tabindex="0" aria-label="三维方块世界，可以拖动视角，方向键行走。"></canvas>
+  <div id="wait" role="status">
+    <img src="../orbit.svg" alt="">
+    <p id="progress">海上的灯，一盏一盏地亮了…</p>
+    <a href="../index.html">回画册</a>
+  </div>
+  <header class="ui">
+    <a class="mark" href="../index.html" aria-label="回画册"><img src="../orbit.svg" alt=""><span>回画册</span></a>
+    <nav>
+      <button id="lanterns" hidden>读桥灯</button>
+      <button id="unseal" hidden>拆信</button>
+      <button id="coords" title="分享眼睛所在的位置">坐标</button>
+      <button id="help" title="怎么走">帮助</button>
+      <button id="clean" title="隐藏界面，H 键恢复" aria-label="隐藏界面">⛶</button>
+    </nav>
+  </header>
+  <div id="points" aria-label="可以点亮的十四个踏点"></div>
+  <div id="notice" role="status" aria-live="polite" hidden></div>
+  <aside id="pad" class="ui" aria-label="移动">
+    <button data-key="w" aria-label="前进">↑</button>
+    <button data-key="a" aria-label="向左">←</button>
+    <button data-key="s" aria-label="后退">↓</button>
+    <button data-key="d" aria-label="向右">→</button>
+    <button data-key="e" aria-label="升高">＋</button>
+    <button data-key="q" aria-label="降低">−</button>
+  </aside>
+  <footer class="ui">
+    <div class="label">
+      <small id="act">VOYAGE</small>
+      <h1 id="name">远航</h1>
+      <p id="hint">拖动看向别处，滚轮调整远近</p>
+    </div>
+    <div class="switches">
+      <button id="home" title="恢复当前景别，R 键">归位</button>
+      <button id="partner" title="换一个视角"></button>
+      <button id="places">去别处 <span>↗</span></button>
+    </div>
+  </footer>
+  <button id="restore" hidden>显示界面</button>
+  <dialog id="sidebar">
+    <div class="strip"><img src="../orbit.svg" alt=""><button id="close" aria-label="关闭">×</button></div>
+    <div id="catalog"><h2>想在哪里停一停</h2><input type="search" id="search" aria-label="查找地名" placeholder="地名或机位，例如「窗」" autocomplete="off" spellcheck="false"><div id="list"></div></div>
+    <div id="controls">
+      <h2>在这里走走</h2>
+      <p>拖动画面环顾四周。滚轮改变视野大小，双击可隐藏或恢复界面。用「去别处」可以直接抵达每处位置。</p>
+      <dl>
+        <dt>W A S D</dt><dd>向前、左、后、右移动。落脚处沿地面走，到墙前会停下。空中镜头可以穿过建筑。</dd>
+        <dt>Q / E</dt><dd>降下或升高，切为自由飞行。按住 Shift 加速。</dd>
+        <dt>R / H</dt><dd>回到这个机位 / 隐藏界面。</dd>
+        <dt>手机</dt><dd>轻按方向键走一步，长按持续移动。加减号升降，双指缩放。</dd>
+      </dl>
+      <p>悬弧亭的十四个踏点可以按亮。手指离开三秒后熄灭。到「走进亭里」也能亲自踩上去。</p>
+      <p>去日光总馆的两枚地钉看天窗。到了云梯可以读桥灯，坐到月牙的窗边可以拆信。</p>
+      <p>脚印留在这一次打开的页面里。离开时，海就会把它们带走。</p>
+    </div>
+    <div id="lamps" hidden>
+      <h3>240 对桥灯</h3>
+      <h2>一盏灯的两边</h2>
+      <div id="bits" role="img" aria-label="桥上左右交替的灯芯"></div>
+      <p id="decoded"></p>
+      <p class="fine">沿上坡方向逐对看。左灯亮写下 0，右灯亮写下 1。把八对灯排成一个字节，再按 UTF-8 读出来。</p>
+    </div>
+    <div id="envelope">
+      <h3>240　/　26 × 20</h3>
+      <h2>藏在木地板下</h2>
+      <div id="type" aria-label="舱板下的五百二十格活字" role="img"></div>
+      <p id="text"></p>
+      <p class="fine">你读到的字，是由这间小屋里的金块和深色橡木排出来的。</p>
+      <button id="stay">回到窗边</button>
+      <a id="turnover" href="../index.html#reply">回到信末 ↗</a>
+    </div>
+    <div id="share">
+      <h2>从这里看</h2>
+      <a class="print" href="../Views/01-海天全景.png" download>整幅全景原图　12,800 × 9,600 ↓</a>
+      <p>想让别人也站在这里，可以送给对方一张明信片。它只写下眼睛的位置、朝向和视角。</p>
+      <button id="give">复制明信片</button>
+      <button id="save">保存画面</button>
+      <form id="receive">
+        <label for="card">来了一张明信片</label>
+        <div><input id="card" placeholder="#see=…" autocomplete="off" spellcheck="false" maxlength="800"><button type="submit">去看看</button></div>
+        <p id="wrong" role="alert" hidden></p>
+      </form>
+      <h3>给 AI 的相机</h3>
+      <p>在 Visit 目录运行，离线相机会从同一位置再望一眼。</p>
+      <pre id="cmd"></pre>
+      <p id="target"></p>
+      <button id="copy">复制命令</button>
+      <p class="fine">不同屏幕上画面的宽窄可能不同。离线相机对玻璃、细线和光照做了简化。明信片上不会留下弧阶的余光。</p>
+    </div>
+  </dialog>
+  <script src="reader.js"></script>
+  <script src="sky.js"></script>
+  <script src="../Visit/world.js"></script>
+  <script src="room.js"></script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#071326">
+  <title>和你看同一颗太阳 · 给 Dots 的新年礼物</title>
+  <link rel="icon" href="orbit.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="book.css">
+  <script src="book.js" defer></script>
+</head>
+<body>
+  <div class="horizon" aria-hidden="true"></div>
+  <header>
+    <a class="mark" href="#start"><img src="orbit.svg" width="40" height="40" alt=""><span>远航</span> <i>VOYAGE</i></a>
+    <nav>
+      <button id="catalog" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 4h7v6H2zM15 4h7v6h-7zM2 14h7v6H2zM15 14h7v6h-7z"/></svg>目录</button>
+      <button id="guide" aria-haspopup="dialog">收下礼物</button>
+    </nav>
+  </header>
+  <main>
+    <figure>
+      <button id="expand" title="打开照片" aria-label="放大观看整张照片">
+        <img id="plate" src="Views/whole.jpg" width="2560" height="1920" alt="从海面、海港到月上的房子，整幅方块世界">
+        <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+        <span class="large"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></span>
+      </button>
+      <figcaption>
+        <span id="legend">海天全景</span>
+        <a id="original" href="Views/01-海天全景.png" target="_blank" rel="noopener">打开原图 ↗</a>
+      </figcaption>
+    </figure>
+    <article tabindex="-1" aria-live="polite">
+      <div class="section"><span class="star"></span><span id="label">致 Dots</span></div>
+      <h1 id="title">和你看<br>同一颗太阳</h1>
+      <div id="prose"></div>
+      <div id="scenes" role="group" aria-label="这一页的不同风景"></div>
+      <div class="controls">
+        <button id="next">翻开这封信</button>
+        <a class="enter" id="visit" href="Room/index.html#whole">走进地图 <span>↗</span></a>
+      </div>
+    </article>
+  </main>
+  <footer>
+    <button id="prev" aria-label="上一页" title="上一页（左方向键）"><svg viewBox="0 0 40 16"><path d="M39 8H2M10 1L2 8l8 7"/></svg></button>
+    <span class="position"><b id="index">01</b> / <span id="total">13</span></span>
+    <div class="route" id="route" aria-label="阅读进度"></div>
+    <span class="year">240 <b>✧</b> 2027</span>
+    <button id="arrow" aria-label="下一页" title="下一页（右方向键）"><svg viewBox="0 0 40 16"><path d="M1 8h37m-8-7 8 7-8 7"/></svg></button>
+  </footer>
+  <dialog id="panel">
+    <div class="head"><div class="section"><span class="star"></span><span id="heading">远航</span></div><button class="close" aria-label="关闭">×</button></div>
+    <div id="chapters"></div>
+    <div id="files" hidden>
+      <h2>这扇窗留给你</h2>
+      <p>解压后，整座港口都可以离线访问。随时可以回来。</p>
+      <a href="Room/index.html#whole"><strong>在浏览器里走走 ↗</strong><small>从全景出发。到月牙窗边，点「拆信」。</small></a>
+      <a href="Views/01-海天全景.png" download><strong>海天全景 ↓</strong><small>12,800 × 9,600　·　PNG 原片</small></a>
+      <a href="Views/01-海天全景.jpg" download><strong>随身版全景 ↓</strong><small>5,120 × 3,840　·　JPEG</small></a>
+      <a href="Views/02-天梯长卷.jpg" target="_blank" rel="noopener"><strong>天梯长卷 ↗</strong><small>从掷球的孩子，一直看到月牙上的小屋。</small></a>
+      <a href="Map/FirstLight-Java-26.3.zip" download><strong>Minecraft Java 26.3 存档 ↓</strong><small>把含 level.dat 的 FirstLight 文件夹放进 saves。进图后翻开《第一万零一页》。</small></a>
+      <a href="Visit/给Dots.md"><strong>给 Dots 留的入口 ↗</strong><small>一双能读方块、走台阶、透过窗户去看日出的眼睛。</small></a>
+      <div class="small-links"><a href="先读我.md">使用说明 ↗</a><a href="Map/FirstLight-AstraCanvas.zip" download>AstraCanvas 工程 ↓</a><a href="Map/FirstLight.schem" download>图纸 ↓</a></div>
+    </div>
+  </dialog>
+  <dialog id="lightbox" aria-label="照片">
+    <img alt="" id="print">
+    <div><span id="caption"></span><a id="file" target="_blank" rel="noopener">原图 ↗</a><button class="close" aria-label="关闭照片">×</button></div>
+  </dialog>
+  <noscript>这本画册需要浏览器允许本地脚本。也可以直接打开 <a href="Views/01-海天全景.jpg">全景照片</a>。</noscript>
+</body>
+</html>

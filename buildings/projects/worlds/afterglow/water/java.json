@@ -1,0 +1,19 @@
+{
+  "t0": "minecraft:black_concrete",
+  "t1": "minecraft:blue_terracotta",
+  "t2": "minecraft:blue_concrete",
+  "t3": "minecraft:blue_concrete",
+  "t4": "minecraft:blue_wool",
+  "t5": "minecraft:lapis_block",
+  "t6": "minecraft:lapis_block",
+  "t7": "minecraft:cyan_concrete",
+  "t8": "minecraft:cyan_wool",
+  "t9": "minecraft:light_blue_concrete",
+  "t10": "minecraft:light_blue_wool",
+  "t11": "minecraft:oxidized_copper",
+  "t12": "minecraft:diamond_block",
+  "t13": "minecraft:packed_ice",
+  "t14": "minecraft:snow_block",
+  "bit": "minecraft:blue_ice",
+  "star": "minecraft:sea_lantern"
+}

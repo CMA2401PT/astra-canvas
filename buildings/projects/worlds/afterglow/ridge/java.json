@@ -1,0 +1,19 @@
+{
+  "rock0": "minecraft:warped_stem",
+  "rock1": "minecraft:dark_prismarine",
+  "rock2": "minecraft:spruce_leaves[persistent=true]",
+  "rock3": "minecraft:moss_block",
+  "rock4": "minecraft:oxidized_copper",
+  "rock5": "minecraft:gray_concrete",
+  "rock6": "minecraft:cyan_terracotta",
+  "rock7": "minecraft:tuff",
+  "rock8": "minecraft:stone",
+  "rock9": "minecraft:andesite",
+  "rock10": "minecraft:diorite",
+  "rock11": "minecraft:light_gray_concrete",
+  "rock12": "minecraft:clay",
+  "rock13": "minecraft:calcite",
+  "rock14": "minecraft:white_concrete",
+  "rock15": "minecraft:snow_block",
+  "rock16": "minecraft:smooth_quartz"
+}

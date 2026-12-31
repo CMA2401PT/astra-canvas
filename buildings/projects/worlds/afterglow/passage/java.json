@@ -1,0 +1,20 @@
+{
+  "paper": "minecraft:smooth_quartz",
+  "chalk": "minecraft:snow_block",
+  "stone": "minecraft:smooth_sandstone",
+  "gold": "minecraft:yellow_terracotta",
+  "shade": "minecraft:cyan_terracotta",
+  "ash": "minecraft:polished_andesite",
+  "green": "minecraft:waxed_oxidized_cut_copper",
+  "edge": "minecraft:stripped_birch_wood",
+  "bronze": "minecraft:brown_terracotta",
+  "azure": "minecraft:sea_lantern",
+  "amber": "minecraft:shroomlight",
+  "flame": "minecraft:ochre_froglight",
+  "iron": "minecraft:polished_deepslate",
+  "copper": "minecraft:waxed_cut_copper",
+  "wine": "minecraft:red_terracotta",
+  "half": "minecraft:smooth_sandstone_slab[type=bottom]",
+  "vermilion": "minecraft:red_concrete",
+  "wick": "minecraft:orange_concrete"
+}
