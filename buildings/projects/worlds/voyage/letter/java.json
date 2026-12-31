@@ -1,0 +1,8 @@
+{
+  "keel": "minecraft:dark_oak_planks",
+  "copper": "minecraft:waxed_cut_copper",
+  "gold": "minecraft:gold_block",
+  "heart": "minecraft:redstone_block",
+  "paper": "minecraft:smooth_quartz",
+  "bronze": "minecraft:brown_terracotta"
+}

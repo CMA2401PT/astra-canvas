@@ -1,0 +1,15 @@
+{
+  "paper": "minecraft:smooth_quartz",
+  "chalk": "minecraft:snow_block",
+  "stone": "minecraft:cut_sandstone",
+  "ash": "minecraft:polished_andesite",
+  "amber": "minecraft:shroomlight",
+  "vellum": "minecraft:smooth_sandstone",
+  "gold": "minecraft:gold_block",
+  "edge": "minecraft:stripped_birch_wood",
+  "bronze": "minecraft:brown_terracotta",
+  "copper": "minecraft:waxed_cut_copper",
+  "heart": "minecraft:redstone_block",
+  "iron": "minecraft:polished_deepslate",
+  "green": "minecraft:waxed_oxidized_cut_copper"
+}

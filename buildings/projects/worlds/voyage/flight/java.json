@@ -1,0 +1,10 @@
+{
+  "gold": "minecraft:gold_block",
+  "edge": "minecraft:stripped_birch_wood",
+  "flame": "minecraft:ochre_froglight",
+  "heart": "minecraft:redstone_block",
+  "wine": "minecraft:red_concrete",
+  "bronze": "minecraft:brown_terracotta",
+  "filament": "minecraft:orange_wool",
+  "red": "minecraft:redstone_block"
+}

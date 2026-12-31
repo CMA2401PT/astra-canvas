@@ -1,0 +1,12 @@
+{
+  "tuff": "minecraft:polished_tuff",
+  "birch": "minecraft:stripped_birch_wood",
+  "glass": "minecraft:glass",
+  "lamp": "minecraft:sea_lantern",
+  "verdigris": "minecraft:waxed_oxidized_copper_grate",
+  "slate": "minecraft:blackstone",
+  "copper": "minecraft:waxed_exposed_copper",
+  "ivory": "minecraft:quartz_block",
+  "shade": "minecraft:cyan_terracotta",
+  "after": "minecraft:verdant_froglight"
+}

@@ -1,0 +1,11 @@
+{
+  "gold": "minecraft:gold_block",
+  "bronze": "minecraft:brown_terracotta",
+  "copper": "minecraft:waxed_cut_copper",
+  "edge": "minecraft:stripped_birch_wood",
+  "iron": "minecraft:polished_deepslate",
+  "heart": "minecraft:redstone_block",
+  "ashwood": "minecraft:stripped_jungle_wood",
+  "amber": "minecraft:shroomlight",
+  "flame": "minecraft:ochre_froglight"
+}

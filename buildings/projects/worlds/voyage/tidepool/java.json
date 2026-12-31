@@ -1,0 +1,17 @@
+{
+  "indigo0": "minecraft:black_concrete",
+  "indigo1": "minecraft:blue_terracotta",
+  "indigo2": "minecraft:blue_concrete",
+  "indigo3": "minecraft:blue_concrete",
+  "indigo4": "minecraft:lapis_block",
+  "indigo5": "minecraft:blue_wool",
+  "indigo6": "minecraft:blue_wool",
+  "indigo7": "minecraft:light_blue_concrete",
+  "indigo8": "minecraft:light_blue_wool",
+  "indigo9": "minecraft:packed_ice",
+  "gold": "minecraft:gold_block",
+  "flame": "minecraft:ochre_froglight",
+  "azure": "minecraft:sea_lantern",
+  "honey": "minecraft:orange_terracotta",
+  "spark": "minecraft:blue_ice"
+}

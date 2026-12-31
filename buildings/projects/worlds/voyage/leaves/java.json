@@ -1,0 +1,16 @@
+{
+  "bronze": "minecraft:brown_terracotta",
+  "paper": "minecraft:smooth_quartz",
+  "chalk": "minecraft:snow_block",
+  "edge": "minecraft:stripped_birch_wood",
+  "vellum": "minecraft:smooth_sandstone",
+  "gold": "minecraft:gold_block",
+  "ash": "minecraft:polished_andesite",
+  "ink": "minecraft:black_concrete",
+  "iron": "minecraft:polished_deepslate",
+  "green": "minecraft:waxed_oxidized_cut_copper",
+  "wine": "minecraft:red_terracotta",
+  "copper": "minecraft:waxed_cut_copper",
+  "ashwood": "minecraft:stripped_jungle_wood",
+  "heart": "minecraft:redstone_block"
+}

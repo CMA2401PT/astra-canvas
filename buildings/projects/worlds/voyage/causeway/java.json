@@ -1,0 +1,16 @@
+{
+  "paper": "minecraft:smooth_quartz",
+  "chalk": "minecraft:snow_block",
+  "stone": "minecraft:smooth_sandstone",
+  "vellum": "minecraft:smooth_sandstone",
+  "ash": "minecraft:polished_andesite",
+  "iron": "minecraft:polished_deepslate",
+  "shade": "minecraft:cyan_terracotta",
+  "gold": "minecraft:yellow_terracotta",
+  "bronze": "minecraft:brown_terracotta",
+  "edge": "minecraft:stripped_birch_wood",
+  "amber": "minecraft:shroomlight",
+  "heart": "minecraft:red_wool",
+  "copper": "minecraft:waxed_cut_copper",
+  "flame": "minecraft:ochre_froglight"
+}
