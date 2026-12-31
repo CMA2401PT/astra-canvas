@@ -30,6 +30,12 @@
 
 ![同一捧水](docs/images/confluence.jpg)
 
+### [花火云津 · 2027 丁未灯会](buildings/projects/worlds/year-of-the-ram/README.md)（`@/projects/worlds/year-of-the-ram`）
+
+501 × 501 格的新春水上灯会主城：金羊开泰天幕、烟花秀、年货市集、猜灯谜、花船与可复现 Java 26.3 可玩存档。
+
+![花火云津 · 2027 丁未灯会](docs/images/year-of-the-ram.jpg)
+
 ## 快速上手
 
 需要 Node.js 24+。在仓库根目录运行（也可用 `npm run canvas -- <子命令>`）：
@@ -101,9 +107,11 @@ npm ci
 
 | 作品 | 重点参考 |
 | --- | --- |
-| [初春号](buildings/projects/worlds/first-spring/README.md) | 默认启动作品：融雪高山谷、仿星器电站、算力梯田与 30 个嵌套子场景 |
+| [初春号](buildings/projects/worlds/first-spring/README.md) | 默认启动作品：融雪高山谷、仿星器电站、算力梯田、留灯崖屋与 30 个嵌套子场景 |
 | [星海图志](buildings/projects/worlds/atlas/README.md) | 1280 × 1160 格海湾、分区地形、群岛游园与 [OBJ 信标](docs/obj.md) |
-| [ASTRA · 万物可解](buildings/projects/worlds/axiom/scene.ts) | 雕塑肖像、爆炸视图 V8 引擎与曲轴箱内展馆 |
+| [ASTRA · 万物可解](buildings/projects/worlds/axiom/README.md) | 雕塑肖像、爆炸视图 V8 引擎与曲轴箱内展馆 |
+| [同一捧水](buildings/projects/worlds/confluence/README.md) | 人手与机械手共托一湖水、七道瀑布、数字太阳、候鸟书城与九封信 |
+| [花火云津](buildings/projects/worlds/year-of-the-ram/README.md) | 501 × 501 丁未灯会主城、金羊开泰烟花秀与可复现 Java 26.3 互动存档 |
 
 ### 城镇与建筑群（`projects/towns/`）
 

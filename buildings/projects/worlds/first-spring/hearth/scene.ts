@@ -262,7 +262,7 @@ export default defineBuilding({
       eye: [14, 11, 28],
       target: [0, 4, 0],
       fov: 40,
-      rect: [0, 0, 1, 1],
+      rect: [0, 0, 0.56, 1],
     },
     {
       id: "inside",
@@ -270,7 +270,7 @@ export default defineBuilding({
       eye: [-1, 3.2, -4.2],
       target: [-77, -90, 355],
       fov: 50,
-      rect: [0, 0, 1, 1],
+      rect: [0.56, 0, 0.44, 1],
     },
   ],
 })

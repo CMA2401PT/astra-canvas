@@ -12,6 +12,17 @@ import { icon, escapeText, symbols } from "../symbols.ts"
 export { frameCamera, frameView, handles, localHandle, round, tileCameras, view, wholeHandle } from "./camera.ts"
 
 const limited = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v))
+function camerasOverlap(cameras: readonly Camera[]): boolean {
+  for (let i = 0; i < cameras.length; i++) {
+    const [ax, ay, aw, ah] = cameras[i].rect
+    for (let j = i + 1; j < cameras.length; j++) {
+      const [bx, by, bw, bh] = cameras[j].rect
+      if (Math.min(ax + aw, bx + bw) - Math.max(ax, bx) > 1e-4 && Math.min(ay + ah, by + bh) - Math.max(ay, by) > 1e-4)
+        return true
+    }
+  }
+  return false
+}
 interface Events {
   contentSize(): Point
   reframe(): void
@@ -127,7 +138,11 @@ export class Stage {
       el.remove()
     }
     this.active = cameras.some((c) => c.id === layout.active) ? layout.active : cameras[0].id
-    this.enlarged = cameras.some((c) => c.id === layout.enlarged) ? layout.enlarged : ""
+    this.enlarged = cameras.some((c) => c.id === layout.enlarged)
+      ? layout.enlarged
+      : camerasOverlap(cameras)
+        ? this.active
+        : ""
     this.frames = structuredClone(cameras).map((camera) => {
       const el = document.createElement("section")
       el.className = "frame"
