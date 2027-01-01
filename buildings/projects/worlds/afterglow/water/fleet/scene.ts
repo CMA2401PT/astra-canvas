@@ -1,6 +1,6 @@
 import { defineBuilding, type Point } from "astra-canvas"
 import { mast } from "../../stations.ts"
-import { Joinery, lens, paints, seq, swatch, tau } from "../../../voyage/craft.ts"
+import { Joinery, lens, paints, seq, swatch, tau } from "@/shared/lib/joinery.ts"
 
 function ship(j: Joinery, colors: boolean, flagship:boolean) {
   const hull=(f:number,s:number):Point[]=>seq(52,t=>[

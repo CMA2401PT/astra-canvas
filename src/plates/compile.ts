@@ -1,19 +1,23 @@
-// 只供离线制作使用。scene.ts 只需 plane.ts 和生成的索引数据。
+// 离线图版排版与编译。运行时 scene.ts 只需从 "astra-canvas" 导入 planeLibrary 与生成的索引数据。
 import { readFile, writeFile } from "node:fs/promises"
 import { extname } from "node:path"
 import type { Page } from "playwright-core"
-import { launchBrowser } from "../../../../../src/server/render.ts"
+import { launchBrowser } from "../server/render.ts"
 import { indexColors, type Colors, type Pixels } from "./index-colors.ts"
 import { escapeText, mathML } from "./math.ts"
 import type { PlaneData } from "./plane.ts"
 
-interface Settings extends Colors {
+export { indexColors, type Colors, type Pixels } from "./index-colors.ts"
+export { escapeText, mathML } from "./math.ts"
+export { planeLibrary, type PlaneData, type PlanePlacement } from "./plane.ts"
+
+export interface PlateSettings extends Colors {
   width?: number
   height?: number
   thickness?: number
   sample?: number
 }
-interface TypeSettings extends Settings {
+export interface PlateTypeSettings extends PlateSettings {
   font?: string
   size?: number
   color?: string
@@ -21,13 +25,13 @@ interface TypeSettings extends Settings {
   stroke?: number
   lineHeight?: number
 }
-export const textPlane = (options: TypeSettings & { text: string }) => ({ ...options, kind: "text" as const })
-export const formulaPlane = (options: TypeSettings & { latex: string }) => ({
+export const textPlane = (options: PlateTypeSettings & { text: string }) => ({ ...options, kind: "text" as const })
+export const formulaPlane = (options: PlateTypeSettings & { latex: string }) => ({
   ...options,
   kind: "formula" as const,
 })
-export const imagePlane = (options: Settings & { source: string }) => ({ ...options, kind: "image" as const })
-export type Source = ReturnType<typeof textPlane | typeof formulaPlane | typeof imagePlane>
+export const imagePlane = (options: PlateSettings & { source: string }) => ({ ...options, kind: "image" as const })
+export type PlateSource = ReturnType<typeof textPlane | typeof formulaPlane | typeof imagePlane>
 
 async function imageUrl(source: string) {
   const inline = /^\s*<svg[\s>]/i.test(source)
@@ -44,7 +48,7 @@ async function imageUrl(source: string) {
   return "data:image/" + mime + ";base64," + bytes.toString("base64")
 }
 
-async function typeset(page: Page, source: Exclude<Source, { kind: "image" }>, sample: number) {
+async function typeset(page: Page, source: Exclude<PlateSource, { kind: "image" }>, sample: number) {
   const formula = source.kind === "formula"
   const html = formula ? mathML(source.latex) : escapeText(source.text)
   const font = source.font ?? (formula ? '"STIX Two Math", "Cambria Math", math' : "sans-serif")
@@ -74,7 +78,7 @@ async function typeset(page: Page, source: Exclude<Source, { kind: "image" }>, s
 }
 
 /** 在预乘 alpha 下做面积平均。透明边缘的 RGB 不应污染相邻笔画。 */
-async function draw(page: Page, source: Source): Promise<Pixels> {
+async function draw(page: Page, source: PlateSource): Promise<Pixels> {
   const { width, height, sample = source.kind === "image" && !/\.svg$|<svg/i.test(source.source) ? 1 : 4 } = source
   if (!Number.isInteger(sample) || sample < 1 || sample > 8) throw Error("sample 应为 1 至 8 的整数")
   for (const n of [width, height, source.thickness])
@@ -157,7 +161,7 @@ async function draw(page: Page, source: Source): Promise<Pixels> {
   return { width: result.width, height: result.height, rgba: Buffer.from(result.base64, "base64") }
 }
 
-export async function compilePlanes<K extends string>(sources: Record<K, Source>) {
+export async function compilePlanes<K extends string>(sources: Record<K, PlateSource>) {
   const browser = await launchBrowser()
   try {
     const page = await browser.newPage()
@@ -178,14 +182,14 @@ export async function compilePlanes<K extends string>(sources: Record<K, Source>
   }
 }
 
-export async function savePlanes(path: string, sources: Record<string, Source>, force = false) {
+export async function savePlanes(path: string, sources: Record<string, PlateSource>, force = false) {
   const sheets = await compilePlanes(sources)
   const rows = Object.entries(sheets).map(
     ([key, data]) => "  " + JSON.stringify(key) + ": " + JSON.stringify(data) + ",",
   )
   await writeFile(
     path,
-    ["// 由 compile.ts 生成的索引图", "export default {", ...rows, "} as const", ""].join("\n"),
+    ["// 由 astra-canvas/plates 生成的索引图", "export default {", ...rows, "} as const", ""].join("\n"),
     { flag: force ? "w" : "wx" },
   )
   return sheets

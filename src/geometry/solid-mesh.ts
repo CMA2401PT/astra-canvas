@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute } from "three"
 import { point } from "./math.ts"
-import type { Shape } from "../scene/types.ts"
+import type { Shape } from "./types.ts"
 
 type Face = Extract<Shape, { kind: "face" }>
 

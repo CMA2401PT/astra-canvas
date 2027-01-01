@@ -2,8 +2,7 @@
 import { cpSync, mkdirSync, writeFileSync, copyFileSync } from "node:fs"
 import { resolve, join } from "node:path"
 import { build } from "esbuild"
-import { composeProject } from "astra-canvas"
-import { rasterize } from "../../../../../src/voxel/raster.ts"
+import { composeProject, evaluateProject as rasterize } from "astra-canvas/engine"
 import scene from "../scene.ts"
 import { offset } from "../../voyage/craft.ts"
 import { pastEye, otherEnd } from "../../voyage/sites.ts"
@@ -17,7 +16,7 @@ import { repriseStops } from "../../voyage/reprise/plan.ts"
 import { bridgeLights } from "../ascent/lights.ts"
 import { island, leftSeat, rightSeat } from "../valley/site.ts"
 import { clockDeck, lightDeck } from "../valley/towers.ts"
-import { pack, serialize } from "../../voyage/visitors/pack.mjs"
+import { pack, serialize } from "../../../../../tools/visit/pack.mjs"
 import { verifyReprise } from "../../voyage/reprise/verify.mjs"
 
 function invitation(cameras) {
@@ -89,9 +88,9 @@ const bytes=serialize(world,join(visit,"world.js"))
 console.log("二进制地图",bytes)
 writeFileSync(join(visit,"atlas.json"),JSON.stringify(book,null,2)+"\n")
 for(const file of ["grid","sight","open","visit","photo","bricks","trace"])
-  copyFileSync(new URL("./visit/"+file+".mjs",import.meta.url),join(visit,file+".mjs"))
+  copyFileSync(new URL("../../../../../tools/visit/"+file+".mjs",import.meta.url),join(visit,file+".mjs"))
 cpSync(new URL("./Room/",import.meta.url),join(out,"Room"),{recursive:true})
-await build({entryPoints:[new URL("./visit/browser.mjs",import.meta.url).pathname],outfile:join(out,"Room/reader.js"),
+await build({entryPoints:[new URL("../../../../../tools/visit/browser.mjs",import.meta.url).pathname],outfile:join(out,"Room/reader.js"),
   bundle:true,format:"iife",globalName:"Voyage",target:"es2022",charset:"utf8"})
 const dawn=verifyReprise(raw,gallery)
 console.log("回弧",dawn)

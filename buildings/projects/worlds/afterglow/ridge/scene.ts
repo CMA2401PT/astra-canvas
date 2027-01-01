@@ -1,5 +1,5 @@
 import { defineBuilding } from "astra-canvas"
-import { lens } from "../../voyage/craft.ts"
+import { lens } from "@/shared/lib/joinery.ts"
 import { palette, alps } from "./mass.ts"
 
 export default defineBuilding({

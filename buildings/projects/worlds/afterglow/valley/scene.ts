@@ -1,5 +1,5 @@
 import { defineBuilding, type Camera, type Point } from "astra-canvas"
-import { lens, offset, translated } from "../../voyage/craft.ts"
+import { lens, offset, translated } from "@/shared/lib/joinery.ts"
 import { island, leftSeat, rightSeat, wind, crown, gallery } from "./site.ts"
 import { cliff, relief } from "./relief.ts"
 import { palette } from "./colors.ts"
@@ -12,8 +12,8 @@ import { villa, dwellings } from "./houses.ts"
 import { cabin } from "./cabin.ts"
 import { viaduct, pathFill } from "./bridges.ts"
 import { panicle, pine, woodland } from "./woodland.ts"
-import lookout from "../../first-spring/research/tower/scene.ts"
-import turbine from "../../first-spring/wind/scene.ts"
+import lookout from "@/projects/worlds/first-spring/research/tower"
+import turbine from "@/projects/worlds/first-spring/wind"
 
 const look: Point = [28, 88, 70]
 const localViews: Camera[] = [

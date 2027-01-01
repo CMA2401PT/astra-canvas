@@ -117,9 +117,7 @@ export function basin({ local, params, random }: Sample) {
   const a = Math.abs(x),
     v = Math.abs(z),
     n = z < 0
-  // 廊桥最外两券下仍是水。桥墩从 -5 起，桥头最后一级嵌进街面。
   if (occupied(params, x, y, z)) return
-  // 花桥最后一格托梁下砌满，两端的桥面与岸石都在 Y=3。
   if (v === flowerSpan.l && Math.abs(x - east) <= flowerSpan.w && y < quay) return y === bed ? "bed" : "dark"
   if (a <= rail && z <= stairFoot && z >= stairFoot - run && y >= quay) return
   const lockX = Math.abs(x - west)
@@ -179,8 +177,10 @@ const hills = [
   [99, -80, 8, 16, 13],
 ]
 export function summit(x: number, z: number, north: number) {
-  const edge = margin(x, z, north)
-  if (edge < 1) return quay
+  const outerEdge = margin(x, z, north)
+  const innerMargin = Math.min(Math.abs(x) - 45, 105 - Math.abs(x), -50 - z)
+  const boxEdge = Math.min(outerEdge, innerMargin)
+  if (boxEdge < 1) return quay
   if (x < -60 && z > -70 && pond(x, z) < 1.04) return quay
   // 每株老树根下削一方平石，三格见方，不让斜坡穿过树干。
   for (const [cx, cz] of grove) {
@@ -201,7 +201,8 @@ export function summit(x: number, z: number, north: number) {
   }
   if (!height) return quay
   const ridge = Math.sin(0.46 * x + z * 0.13) + Math.cos(z * 0.52)
-  return quay + Math.min(edge * 4, Math.max(0, Math.round(height + 1.7 * ridge)))
+  const taper = Math.min(outerEdge * 4, Math.max(1, innerMargin * 2.6))
+  return quay + Math.min(Math.round(taper), Math.max(0, Math.round(height + 1.7 * ridge)))
 }
 
 // 三叠瀑布。台阶间以整列水补齐落差，最下一叠接入池面。

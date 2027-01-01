@@ -1,4 +1,4 @@
-import { grain, tau } from "../../voyage/craft.ts"
+import { grain, tau } from "@/shared/lib/joinery.ts"
 import { Mason, type Dye } from "./stone.ts"
 
 // 院落按开间和楼层定标。狭长山墙贴住主街，低屋把长坡朝向海面，留出后排的屋脊。

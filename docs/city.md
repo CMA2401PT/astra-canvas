@@ -7,11 +7,11 @@
 在 astra-canvas 目录执行。只换种子即可得到一组新楼。看中一栋后，先保留种子和尺寸，再局部调整。
 
 ```sh
-node src/cli/main.ts studio "@/projects/towns/tideway" --mode java --web
-node src/cli/main.ts render "@/shared/architecture/modern/city-block" --seed 71 --param peak=11 --mode java --width 1800 --height 900 --out out/twins.png
-node src/cli/main.ts render "@/shared/architecture/modern/city-house" --seed 14481 --param stage=1 --out out/plates.png
-node src/cli/main.ts render "@/shared/architecture/modern/city-house" --seed 14481 --param kind=1 --param cut=2 --mode java --out out/dining.png
-node src/cli/main.ts export "@/projects/towns/tideway" --solo market/lot-1 --out out/market.schem
+./astra-canvas studio "@/projects/towns/tideway" --mode java --web
+./astra-canvas render "@/shared/architecture/modern/city-block" --seed 71 --param peak=11 --mode java --width 1800 --height 900 --out out/twins.png
+./astra-canvas render "@/shared/architecture/modern/city-house" --seed 14481 --param stage=1 --out out/plates.png
+./astra-canvas render "@/shared/architecture/modern/city-house" --seed 14481 --param kind=1 --param cut=2 --mode java --out out/dining.png
+./astra-canvas export "@/projects/towns/tideway" --solo market/lot-1 --out out/market.schem
 ```
 
 在自己的作品中可以直接放一组楼。

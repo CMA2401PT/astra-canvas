@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Vector3 } from "three"
-import type { Point, Shape } from "../scene/types.ts"
+import type { Point, Shape } from "./types.ts"
 
 /** 建模、体素相交、距离查询与附着笔触共用同一份曲线细分，源码仍保留原控制点。 */
 export function pathPoints(line: Extract<Shape, { kind: "line" }>): Point[] {

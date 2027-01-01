@@ -1,25 +1,14 @@
 import { readFile, writeFile, unlink } from "node:fs/promises"
-import { basename, dirname, join } from "node:path"
+import { bindingPath, buildingFiles } from "../workspace/files.ts"
 import { atomicWrite } from "../workspace/fs.ts"
 import type { LoadedDocument } from "../workspace/load.ts"
-import { address } from "../workspace/paths.ts"
 import { palette } from "../scene/builtins.ts"
 import { resolveBlock, type Bindings } from "./bindings.ts"
 import { catalog } from "./catalog.ts"
 import { javaResources } from "./resources.ts"
 
-export function bindingPath(entry: string) {
-  return join(dirname(entry), basename(entry) === "scene.ts" ? "java.json" : basename(entry, ".ts") + ".java.json")
-}
-export function buildingFiles(doc: LoadedDocument) {
-  const files = new Map<string, string>()
-  const units = new Set(doc.units.values())
-  for (const src of doc.sources) {
-    const file = address(doc.layout, src)
-    if (units.has(file) || src === doc.layout.entry) files.set(file, src)
-  }
-  return files
-}
+export { bindingPath, buildingFiles }
+
 async function read(file: string): Promise<Record<string, string>> {
   try {
     const data = JSON.parse(await readFile(file, "utf8"))

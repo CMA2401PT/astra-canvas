@@ -25,5 +25,7 @@
   "trail": "minecraft:calcite",
   "spire": "minecraft:diorite",
   "bluff": "minecraft:terracotta",
-  "fir": "minecraft:spruce_log"
+  "fir": "minecraft:spruce_log",
+  "plinth": "minecraft:deepslate_tiles",
+  "trim": "minecraft:oak_planks"
 }

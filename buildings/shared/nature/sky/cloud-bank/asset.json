@@ -1,0 +1,7 @@
+{
+  "category": "自然物",
+  "generator": true,
+  "tags": ["体积云","积云","云海","天象","晚霞","晨曦","高山雾"],
+  "use": "span、rise、depth 控制三维气团尺度，shear 调风切变倾角，puffs 控制热对流云头数，tone 选 0 晴昼高山、1 暮光晚霞、2 破晓金粉。锚点为中心点。",
+  "sample": {"size":[193,81,105],"controls":["span","rise","depth","shear","puffs","tone"]}
+}

@@ -1,6 +1,6 @@
-import { clamp, grain, mix, tau, wave } from "../../voyage/craft.ts"
+import { clamp, grain, mix, tau, wave } from "@/shared/lib/joinery.ts"
 import { portWalk } from "../ascent/path.ts"
-import { mist } from "../../voyage/field.ts"
+import { mist } from "@/shared/lib/sparse-grid.ts"
 import { arch, Mason, type Dye } from "./stone.ts"
 import { cypress, flowers, tree } from "./trees.ts"
 

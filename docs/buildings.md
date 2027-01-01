@@ -44,7 +44,7 @@ export default defineBuilding({
 
 ## 排成街区
 
-在上一层写 `art/block/scene.ts`。本例只导入一栋楼，增加楼型时加入 `designs`，为不同的文件传入各自声明的参数即可。可对照 [商业街区](../buildings/projects/plan/block/scene.ts) 或 [含道路和树的街区](../buildings/shared/architecture/modern/district/scene.ts)。
+在上一层写 `art/block/scene.ts`。本例只导入一栋楼，增加楼型时加入 `designs`，为不同的文件传入各自声明的参数即可。可对照 `商业街区` 或 [含道路和树的街区](../buildings/shared/architecture/modern/district/scene.ts)。
 
 ```ts
 import { defineBuilding, lots } from "astra-canvas"

@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, grain, seq } from "../../voyage/craft.ts"
+import { Joinery, grain, seq } from "@/shared/lib/joinery.ts"
 import { Mason, type Dye } from "../harbor/stone.ts"
 
 function radius(x:number):number {

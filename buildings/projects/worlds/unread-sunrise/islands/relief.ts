@@ -20,6 +20,7 @@ const peaks = [
   [515, 380, 73, 123, 57], [338, -341, 101, 61, 59], [269, -354, 83, 54, 52],
 ]
 
+export const BASE_Y = -6
 const stride = 1282
 const elevation = new Int16Array(stride * 962)
 const bottom = new Int16Array(elevation.length)
@@ -56,12 +57,29 @@ function formLand() {
       }
     }
   }
-  for (let i = stride + 1; i < elevation.length - stride - 1; i++) {
-    const y = elevation[i]
-    if (!y) continue
-    bottom[i] = Math.max(0, Math.min(y - 2, elevation[i - stride] - 1, elevation[i + stride] - 1, elevation[i - 1] - 1, elevation[i + 1] - 1))
-    const x = i % stride - 641, z = Math.floor(i / stride) - 481
-    field[i] = Math.floor(noise(x / 24, z / 24, 612) * 6.1 + noise(x / 7, z / 8) * 2.3)
+  for (let z = -480; z < 480; z++) {
+    for (let x = -640; x < 640; x++) {
+      const i = offset(x, z)
+      const y = elevation[i]
+      if (!y) continue
+      const border = x <= -637 || x >= 636 || z <= -477 || z >= 476
+      let low = y - 2
+      let touchesSea = false
+      for (let dz = -1; dz <= 1; dz++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const ni = offset(x + dx, z + dz)
+          const ny = elevation[ni]
+          if (!ny) {
+            touchesSea = true
+            low = Math.min(low, -5)
+          } else {
+            low = Math.min(low, ny - 1)
+          }
+        }
+      }
+      bottom[i] = border || touchesSea ? BASE_Y : Math.max(BASE_Y, low - 2)
+      field[i] = Math.floor(noise(x / 24, z / 24, 612) * 6.1 + noise(x / 7, z / 8) * 2.3)
+    }
   }
 }
 
@@ -77,8 +95,13 @@ const terraces = ["indigo", "shadow", "slate", "rock", "shadow", "rock", "slate"
 export function ground(x: number, y: number, z: number) {
   const i = offset(x, z)
   const top = elevation[i]
-  if (y >= top || y < bottom[i]) return
-  if (top <= 3) return top <= 1 ? "lagoon" : "sand"
+  if (!top || y >= top || y < bottom[i]) return
+  if (y < 0) {
+    // 海岸水下火山玄武岩与靛蓝沉积层
+    if (y <= BASE_Y + 1) return "soot"
+    return (Math.floor(y * 0.5 + x * 0.04 + z * 0.04) & 1) === 0 ? "granite" : "midnight"
+  }
+  if (top <= 3 && y >= top - 2) return top <= 1 ? "lagoon" : "sand"
   if (rock[i]) {
     const snow = clamp(Math.round((top - 71) / 9.7) + rock[i] - 3, 0, 8)
     return alpine[snow]
@@ -91,12 +114,14 @@ export function ground(x: number, y: number, z: number) {
 }
 
 export function tile(x: number, z: number, size: number) {
-  let upper = 0, lower = 512
-  for (let v = z; v < z + size; v++) for (let u = x; u < x + size; u++) {
-    const i = offset(u, v)
-    if (elevation[i] < 1) continue
-    upper = Math.max(upper, elevation[i])
-    lower = Math.min(lower, bottom[i])
-  }
+  let upper = 0,
+    lower = 512
+  for (let v = z; v < z + size; v++)
+    for (let u = x; u < x + size; u++) {
+      const i = offset(u, v)
+      if (elevation[i] < 1) continue
+      upper = Math.max(upper, elevation[i])
+      lower = Math.min(lower, bottom[i])
+    }
   return { upper, lower }
 }

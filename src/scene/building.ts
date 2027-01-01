@@ -1,6 +1,8 @@
-import { mixHash } from "../geometry/math.ts"
+import { seedFor } from "../geometry/math.ts"
 import type { Bounds } from "../geometry/bounds.ts"
 import type { Camera, Common, Environment, Fills, Leaf, Palette, Transform, Project } from "./types.ts"
+
+export { seedFor }
 
 export type Parameters = Record<string, number>
 export interface Options {
@@ -60,14 +62,6 @@ export function place(
   options: Options & { name?: string; hidden?: boolean } = {},
 ): Instance {
   return { ...options, id, building, kind: "instance" }
-}
-
-// 用键名派生种子，增删相邻决策不会影响其余位置的随机结果。
-export function seedFor(seed: number, key: string | number) {
-  let h = seed | 0
-  const label = String(key)
-  for (let i = 0; i < label.length; i++) h = Math.imul(h ^ label.charCodeAt(i), 0x01000193)
-  return mixHash(h)
 }
 
 export function parameters(defaults: Parameters = {}, values: Parameters = {}, path = ""): Parameters {

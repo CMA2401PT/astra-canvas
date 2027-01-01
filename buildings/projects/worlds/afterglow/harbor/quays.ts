@@ -1,4 +1,4 @@
-import { clamp, grain, tau, wave } from "../../voyage/craft.ts"
+import { clamp, grain, tau, wave } from "@/shared/lib/joinery.ts"
 import { offshore } from "../stations.ts"
 import { Mason, type Dye } from "./stone.ts"
 

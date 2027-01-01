@@ -1,6 +1,6 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { Joinery, clamp, grain, tau, wave } from "../../voyage/craft.ts"
-import { sprig } from "../../first-spring/wilds/conifer/needles.ts"
+import { Joinery, clamp, grain, tau, wave } from "@/shared/lib/joinery.ts"
+import { sprig } from "@/shared/lib/scatter.ts"
 import { hillside, index } from "./relief.ts"
 import { houses, lighthouse, conservatory, campanile } from "./quarter.ts"
 import { crown, gallery, wind } from "./site.ts"

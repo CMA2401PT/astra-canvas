@@ -1,4 +1,4 @@
-import { survey } from "../../voyage/causeway/path.ts"
+import { survey } from "@/projects/worlds/voyage/causeway/path.ts"
 import { ascentPath } from "../ascent/path.ts"
 
 // 两股向上盘旋的线，一股是临空的朱栏，一股是有住户的石巷。

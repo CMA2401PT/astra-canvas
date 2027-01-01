@@ -6,7 +6,7 @@ import { composeProject } from "../src/scene/document.ts"
 import { rasterize } from "../src/voxel/raster.ts"
 import type { Part } from "../src/scene/types.ts"
 const { base: landscape } = await loadDocument("buildings/projects/showcase/landscape-town", { defaults: true })
-import solstice from "../buildings/projects/towns/solstice/scene.ts"
+const { base: solstice } = await loadDocument("buildings/projects/towns/solstice", { defaults: true })
 
 function paint(part: Part) {
   const { cells, materials, warnings } = rasterize({

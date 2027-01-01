@@ -1,6 +1,6 @@
 /** 由矢量小稿和印刷字形生成款识。只有本文件在离线制图时需要 Chrome。 */
 import { fileURLToPath } from "node:url"
-import { imagePlane, textPlane, savePlanes } from "../plates/compile.ts"
+import { imagePlane, textPlane, savePlanes } from "astra-canvas/plates"
 
 const figure = (width: number, height: number, paths: string, material = "chrome", alpha = 0.34) =>
   imagePlane({

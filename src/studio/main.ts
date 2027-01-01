@@ -1,6 +1,6 @@
 import { frameBounds } from "../geometry/bounds.ts"
 import { IDENTITY, map3, toLocal, type Point2 } from "../geometry/math.ts"
-import { lake, mountain, plain, river, terrain, type TerrainFeature } from "../geometry/terrain.ts"
+import { lake, mountain, plain, ridge, river, terrain, type TerrainFeature } from "../geometry/terrain.ts"
 import { road, roadLink, type RoadPort } from "../scene/roads.ts"
 import { namespace } from "../scene/assets.ts"
 import { isBuilding, type Source } from "../scene/building.ts"
@@ -1008,7 +1008,7 @@ class StudioApp {
     this.rebuild(false)
   }
 
-  private beginSketch(kind: "road" | "terrain" | TerrainFeature["kind"]) {
+  private beginSketch(kind: "road" | "terrain" | keyof typeof features) {
     this.selectTool("select")
     const parent = kind !== "terrain" && kind !== "road" ? this.doc.index.get(this.selected) : undefined
     const land = parent?.part.kind === "terrain" ? parent.part : undefined
@@ -1016,7 +1016,7 @@ class StudioApp {
     const y = kind === "road" ? 1 : (land?.features[this.feature].y ?? 0)
     const sketch: Sketch = {
       label: kind === "road" ? kinds.road : kind === "terrain" ? features.plain : features[kind],
-      closed: kind !== "river" && kind !== "road",
+      closed: kind !== "river" && kind !== "ridge" && kind !== "road",
       road: kind === "road",
       plane: level(pose, y),
       points: [],
@@ -1036,7 +1036,7 @@ class StudioApp {
           if (kind === "terrain") {
             this.addPart(terrain(id, [plain(outline)], { name: kinds.terrain }))
           } else if (land) {
-            const shape = { plain, mountain, lake, river }[kind](outline, { y })
+            const shape = { plain, mountain, ridge, lake, river }[kind](outline, { y })
             this.feature = land.features.length
             this.point = -1
             this.patch({ features: [...land.features, shape] })
@@ -1098,7 +1098,7 @@ class StudioApp {
       const i = this.point < 0 ? points.length - 1 : this.point
       if (addPoint) {
         const a = points[i],
-          b = points[i + 1] ?? (f.kind === "river" ? undefined : points[0])
+          b = points[i + 1] ?? ((f.kind === "river" || f.kind === "ridge") ? undefined : points[0])
         this.point = i + 1
         points.splice(
           i + 1,
@@ -1143,7 +1143,7 @@ class StudioApp {
       this.stage.sketch = undefined
       this.update()
     }
-    if (key.startsWith("sketch:")) return this.beginSketch(key.slice(7) as TerrainFeature["kind"])
+    if (key.startsWith("sketch:")) return this.beginSketch(key.slice(7) as keyof typeof features)
     if (key === "remove-feature") {
       const p = this.doc.index.get(this.selected)?.part
       if (p?.kind !== "terrain") return

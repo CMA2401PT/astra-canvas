@@ -1,5 +1,5 @@
 import type { Fill, Part } from "astra-canvas"
-import { Joinery, grain, wave } from "../../voyage/craft.ts"
+import { Joinery, grain, wave } from "@/shared/lib/joinery.ts"
 import { hillside, index } from "./relief.ts"
 
 // 层理沿山腰倾斜。小礁只露出湿润的青石，大礁上能长出向海的一丛花。

@@ -68,6 +68,17 @@ export default defineBuilding({
     lamp: { name: "环灯", color: "#defefa", glow: 0.6, java: "minecraft:sea_lantern" },
   },
   fills: { pedestal: { name: "八棱束腰座", preview: "marble", apply: pedestal } },
+  cameras: [
+    {
+      id: "main",
+      name: "全景",
+      target: [0.5, 98, 0.5],
+      eye: [-98, 224, 519],
+      fov: 38,
+      ortho: 355,
+      rect: [0, 0, 1, 1],
+    },
+  ],
   build({ params: p, place }) {
     const { pose, rise, r, x, z, back, shoulder, tone, wrist } = vigilPlan(p)
     const nodes: Node[] = []

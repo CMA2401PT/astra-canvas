@@ -1,5 +1,4 @@
-import { defineBuilding } from "astra-canvas"
-import { planeLibrary } from "../plane.ts"
+import { defineBuilding, planeLibrary } from "astra-canvas"
 import art from "./art.ts"
 
 const { plane, fills } = planeLibrary(art)

@@ -8,7 +8,7 @@ fi
 
 src="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$src/../../../../../.." && pwd)"
-source "$src/../../../year-of-the-ram/minecraft/env.sh"
+source "$root/tools/minecraft/env.sh"
 schem="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
 name="${3:-FirstLight}"
 atlas="${ATLAS:-$root/../FirstLight/Visit/atlas.json}"
@@ -25,7 +25,7 @@ python3 "$src/navigation.py" "$GAME" "$atlas" "$work" "${LANDING:-mast}"
 cd "$out"
 "$JAVAC" -proc:none -J-Djava.io.tmpdir="$TMPDIR" -J-Duser.home="$TMPDIR/home" \
   -classpath "$CP" -sourcepath "$src" -encoding UTF-8 -d "$work/classes" "$src/FirstLight.java" \
-  "$src/../../../year-of-the-ram/minecraft/BookMetrics.java"
+  "$root/tools/minecraft/BookMetrics.java"
 exec "$JAVA" -Djava.io.tmpdir="$TMPDIR" -Duser.home="$TMPDIR/home" \
   -Djava.awt.headless=true -XX:ActiveProcessorCount=3 -Xmx1536m \
   -classpath "$work/classes:$CP" FirstLight "$1" "$schem" "$name" "$work"

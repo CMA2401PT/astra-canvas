@@ -1,6 +1,7 @@
 import { localBounds } from "../geometry/bounds.ts"
 import { clamp01 } from "../geometry/math.ts"
-import type { Fills, Palette, Sample } from "./types.ts"
+import { fbm2, noise2 } from "../geometry/noise.ts"
+import type { Fill, Fills, Palette, Sample } from "./types.ts"
 
 // 材质名只标记视觉意图。作品可合并自己的颜色和规则，底层无需认识游戏方块 ID。
 export const palette: Palette = {
@@ -95,6 +96,106 @@ export function terrainHeight(u: number, w: number, height: number, relief = 1) 
     0.035 * Math.sin(u * 32 - w * 43)
   const falloff = Math.sin(Math.PI * clamp01(u)) ** 0.8 * Math.sin(Math.PI * clamp01(w)) ** 0.65
   return 1 + Math.floor(Math.max(0, height - 1) * clamp01(ridge * falloff * relief))
+}
+
+export interface StrataFillOptions {
+  name?: string
+  preview?: string
+  /** 表草与伴生苔色材质名，默认 ["grass", "moss"] */
+  meadow?: readonly [string, string]
+  /** 高山矮草与积雪材质名 */
+  alpine?: string
+  snow?: string
+  /** 高山过渡与雪线标高（未设置则不铺雪） */
+  alpineY?: number
+  snowY?: number
+  /** 表土材质及深度（默认 "soil", 2 格） */
+  soil?: string
+  soilDepth?: number
+  /** 岩层褶皱序列：从上层岩体、沉积夹层到深部基岩，默认 ["rock", "slate", "basalt"] */
+  strata?: readonly [string, string, string]
+  /** 河湖床滩材质，默认 "sand" */
+  bed?: string
+  /** 水体浅滩、中深、深潭与波光材质，默认 ["water", "lagoon", "ocean", "porcelain"] */
+  water?: readonly [string, string, string, string?]
+  /** 沙盘底座收口：低于 baseY + 1 铺底座色，再上一层铺金属或装饰嵌线 */
+  plinth?: {
+    baseY: number
+    material?: string
+    trimMaterial?: string
+  }
+  /** 自定义覆盖回调（如 inlaid 步道、码头护岸），返回材质名则优先采用，返回 null 表示强制留空("air") */
+  overlay?: (s: Sample, column: NonNullable<Sample["terrain"]>, depth: number) => string | null | undefined
+}
+
+/**
+ * 为 terrain() 构建具有真实地质剖面、深浅渐变水系与沙盘底座切边的声明式填充。
+ * 让任何地形作品无需手写百行着色代码，即可获得厚实饱满的岩土分层与清澈水深。
+ */
+export function strataFill(options: StrataFillOptions = {}): Fill {
+  const {
+    name = "地质剖面与深浅水系",
+    preview = options.meadow?.[0] ?? "grass",
+    meadow = ["grass", "moss"],
+    alpine = "rock",
+    snow = "snow",
+    alpineY,
+    snowY,
+    soil = "soil",
+    soilDepth = 2,
+    strata = ["rock", "slate", "basalt"],
+    bed = "sand",
+    water = ["water", "lagoon", "ocean"],
+    plinth,
+    overlay,
+  } = options
+
+  return {
+    name,
+    preview,
+    apply(s) {
+      const {
+        local: [x, y, z],
+        terrain: c,
+        random,
+      } = s
+      if (!c) return soil
+      const depth = c.ground - y
+      if (overlay) {
+        const hit = overlay(s, c, depth)
+        if (hit === null) return
+        if (hit !== undefined) return hit
+      }
+      if (c.water !== undefined) {
+        if (depth <= 0) {
+          const waterDepth = c.water - c.ground
+          const wave = noise2(x * 1.4 + z * 0.5, z * 1.6 - x * 0.4, 5, s.seed)
+          if (water[3] && y >= c.water - 1 && wave > 0.82 && random(7) < 0.28) return water[3]
+          return waterDepth < 2.2 ? water[0] : waterDepth < 4.5 ? water[1] : water[2]
+        }
+        if (depth <= 1.2) return bed
+      }
+      if (plinth) {
+        if (y < plinth.baseY + 1) return plinth.material ?? "graphite"
+        if (y < plinth.baseY + 2 && c.ground > plinth.baseY + 3.5 && plinth.trimMaterial) return plinth.trimMaterial
+      }
+      const fold = fbm2(x, z, { scale: 26, octaves: 3, seed: s.seed + 19 }) * 4 - 2
+      if (depth <= 1) {
+        if (c.water !== undefined) return bed
+        const h = c.ground + fold * 0.8 + (random(3) - 0.5) * 1.4
+        if (snowY !== undefined && h >= snowY) return snow
+        if (alpineY !== undefined && h >= alpineY) return h >= (alpineY + (snowY ?? alpineY + 12)) / 2 ? strata[0] : alpine
+        const patch = fbm2(x, z, { scale: 18, octaves: 2, seed: s.seed + 41 })
+        return patch + random(1) * 0.35 > 0.52 ? meadow[0] : meadow[1]
+      }
+      if (depth <= soilDepth + 1 && (alpineY === undefined || c.ground < alpineY + 2)) {
+        return soil
+      }
+      const band = Math.sin(y * 0.75 + fold * 1.4 + x * 0.08 - z * 0.06)
+      if (y < (plinth ? plinth.baseY + 4 : -4)) return band > 0.45 ? strata[1] : strata[2]
+      return band > 0.35 ? strata[0] : band > -0.45 ? strata[1] : strata[2]
+    },
+  }
 }
 
 export const fills: Fills = {

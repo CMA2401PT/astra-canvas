@@ -1,7 +1,7 @@
 import type { Point } from "astra-canvas"
-import { offset } from "../../voyage/craft.ts"
+import { offset } from "@/shared/lib/joinery.ts"
 import { offshore } from "../stations.ts"
-import { cloudFork, firstBall, herFork, initial, survey } from "../../voyage/causeway/path.ts"
+import { cloudFork, firstBall, herFork, initial, survey } from "@/projects/worlds/voyage/causeway/path.ts"
 
 // 坐标记脚底。主桥绕海螺的北面起坡，从扉页沿书脊登上云顶，最后沿西侧靠船。
 // 纵坡在转角处留有余量，半砖台阶连起来以后，行人可以一直走上去。

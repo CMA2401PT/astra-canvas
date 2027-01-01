@@ -5,7 +5,6 @@ import {
   inverse,
   map3,
   mulMatrix,
-  point,
   positive,
   toLocal,
   toWorld,
@@ -13,7 +12,10 @@ import {
   type Point2,
   type Pose,
 } from "../geometry/math.ts"
+import { junctionBox } from "../geometry/road.ts"
 import type { Common, JunctionShape, Part, RoadLink, RoadShape, RoadSide } from "./types.ts"
+
+export { junctionBox }
 
 export type RoadPort = RoadLink & { point: Point; width: number }
 type Junction = Common & JunctionShape
@@ -44,13 +46,6 @@ export function junctionPort(p: Junction, side: RoadSide, pose: Pose): RoadPort 
     direction: unit(mulMatrix(pose.basis, axis)),
     width: p.width * Math.hypot(...mulMatrix(pose.basis, across)),
   }
-}
-
-export function junctionBox(p: JunctionShape) {
-  const [x, y, z] = point(p.center, "路口中心")
-  const width = positive(p.width, "路口宽度"),
-    h = positive(p.thickness, "路口厚度")
-  return { kind: "box" as const, center: [x, y - h / 2, z] as Point, size: [width, h, width] as Point }
 }
 
 // A 2D sketch lays one course on top of the default plain (Y = 0), as in Studio.

@@ -1,29 +1,18 @@
 import { ShapeUtils, Vector2, Vector3 } from "three"
-import { MeshBVH } from "three-mesh-bvh"
-import { positive } from "./math.ts"
-import { defineBuilding, type Building } from "../scene/building.ts"
-import { indexedSolid } from "./solid-mesh.ts"
-import type { Fills, Leaf, Material, Palette, Point, Sampling, Transform } from "../scene/types.ts"
+import type { Point } from "./types.ts"
 
-export interface ObjOptions {
-  name?: string
-  namespace?: string
-  /** OBJ 与 MTL 以文本传入。解析器不访问文件系统或网络。 */
-  mtl?: string
-  /** 强制使用统一的内置材质或填充。 */
-  fill?: string
-  /** 按原始 usemtl 名称替换为内置材质名或局部自定义材质。 */
-  materials?: Record<string, string | Material>
-  solid?: boolean
-  thickness?: number
-  sampling?: Sampling
-  /** 建筑的 scale 参数默认值。在局部变换之前应用。 */
-  scale?: number
-  transform?: Transform
+export type ObjTriangle = [number, number, number]
+export interface ObjSurface {
+  id: string
+  name: string
+  material: string
+  triangles: ObjTriangle[]
 }
-type Triangle = [number, number, number]
-type Face = Extract<Leaf, { kind: "face" }>
-type Surface = { id: string; name: string; material: string; triangles: Triangle[] }
+export interface ParsedMtlMaterial {
+  name: string
+  color: string
+  opacity?: number
+}
 
 function* records(text: string, kind: string) {
   const lines = text.split(/\r\n?|\n/)
@@ -43,9 +32,9 @@ function numeric(raw: string, location: string) {
   return Number(raw)
 }
 
-function parseMaterials(text: string) {
-  const materials = new Map<string, Material>()
-  let material: Material | undefined
+export function parseMaterials(text: string): Map<string, ParsedMtlMaterial> {
+  const materials = new Map<string, ParsedMtlMaterial>()
+  let material: ParsedMtlMaterial | undefined
   for (const { key, fields, location } of records(text, "MTL")) {
     if (key === "newmtl") {
       const name = fields.join(" ")
@@ -76,7 +65,7 @@ function parseMaterials(text: string) {
 }
 
 // 用主法向选投影面，凹多边形由耳切法剖分，再恢复 OBJ 自身的绕序。
-function triangulate(ids: number[], vertices: Point[], location: string): Triangle[] {
+function triangulate(ids: number[], vertices: Point[], location: string): ObjTriangle[] {
   if (ids.length > 3 && ids.at(-1) === ids[0]) ids.pop()
   if (ids.length < 3) throw Error(location + " 的面至少需要三个顶点")
   const normal = new Vector3()
@@ -98,11 +87,11 @@ function triangulate(ids: number[], vertices: Point[], location: string): Triang
   return faces.map(([a, b, c]) => (reverse ? [ids[a], ids[c], ids[b]] : [ids[a], ids[b], ids[c]]))
 }
 
-function parseMesh(text: string) {
+export function parseObjMesh(text: string) {
   const vertices: Point[] = [],
     refs: number[] = []
   const unique = new Map<string, number>()
-  const surfaces = new Map<string, Surface>()
+  const surfaces = new Map<string, ObjSurface>()
   let object = "",
     group = "",
     material = "",
@@ -143,19 +132,19 @@ function parseMesh(text: string) {
   return { vertices, surfaces: [...surfaces.values()], firstName }
 }
 
-function compact(vertices: Point[], faces: Triangle[]) {
+export function compactObjMesh(vertices: Point[], faces: ObjTriangle[]) {
   const points: Point[] = [],
     indices = new Map<number, number>()
   const use = (i: number) => {
     if (!indices.has(i)) indices.set(i, points.push(vertices[i]) - 1)
     return indices.get(i)!
   }
-  const triangles = faces.map(([a, b, c]): Triangle => [use(a), use(b), use(c)])
+  const triangles = faces.map(([a, b, c]): ObjTriangle => [use(a), use(b), use(c)])
   return { points, triangles }
 }
 
 // 检查完整闭壳，再沿共边传播绕序。整体有向体积决定法向是否朝外。
-function orient(points: Point[], triangles: Triangle[]) {
+export function orientObjMesh(points: Point[], triangles: ObjTriangle[]) {
   const edges = new Map<string, { face: number; forward: boolean; paired: boolean }>()
   const neighbours = triangles.map((): [number, number][] => [])
   triangles.forEach((face, index) => {
@@ -211,90 +200,5 @@ function orient(points: Point[], triangles: Triangle[]) {
   if (!volume) throw Error("OBJ 实心网格体积为零")
   triangles.forEach(([a, b, c], i) => {
     if (signs[i] * volume < 0) triangles[i] = [a, c, b]
-  })
-}
-
-/** 从 Wavefront OBJ 文本创建可独立打开、缩放和嵌套的建筑定义。 */
-export function importOBJ(text: string, options: ObjOptions = {}): Building {
-  const { vertices, surfaces, firstName } = parseMesh(text)
-  const name = options.name || firstName || "OBJ 模型"
-  const palette: Palette = {},
-    fills: Fills = {}
-  const mtl = parseMaterials(options.mtl ?? "")
-  const { solid = false, thickness = 0, transform, sampling } = options
-  if (!Number.isFinite(thickness) || thickness < 0 || (solid && thickness))
-    throw Error("OBJ 厚度必须为非负数且仅支持表面模式")
-  function materialFor(key: string) {
-    if (options.fill) return options.fill
-    const override = Object.hasOwn(options.materials ?? {}, key) ? options.materials![key] : undefined
-    if (typeof override === "string") return override
-    if (!key && !override) return "marble"
-    const id = "mtl-" + encodeURIComponent(key)
-    palette[id] = override ?? mtl.get(key) ?? { name: key, color: "#bec6cf" }
-    return id
-  }
-  const parts: Face[] = []
-  if (!solid) {
-    for (const surface of surfaces)
-      parts.push({
-        kind: "face",
-        id: surface.id,
-        name: surface.name,
-        fill: materialFor(surface.material),
-        ...compact(vertices, surface.triangles),
-        thickness,
-        sampling,
-      })
-  } else {
-    const colors = surfaces.flatMap((s) => {
-      const key = materialFor(s.material)
-      return s.triangles.map(() => key)
-    })
-    const mesh = compact(
-      vertices,
-      surfaces.flatMap((s) => s.triangles),
-    )
-    orient(mesh.points, mesh.triangles)
-    let fill = colors[0]
-    if (colors.some((c) => c !== fill)) {
-      // 保持一个闭壳，不能把不同材质拆成互相独立的开放薄片。
-      // indirect 保留原三角形编号，颜色表按这个顺序存储。
-      const cache = new WeakMap<Leaf, MeshBVH>()
-      const center = new Vector3(),
-        nearest = { point: new Vector3(), distance: 0, faceIndex: 0 }
-      fills.coating = {
-        name: "最近表面材质",
-        preview: fill,
-        apply({ part, local }) {
-          if (part.kind !== "face") return
-          let tree = cache.get(part)
-          if (!tree) {
-            tree = new MeshBVH(indexedSolid(part), { indirect: true })
-            cache.set(part, tree)
-          }
-          const hit = tree.closestPointToPoint(center.set(...local), nearest)
-          return hit ? colors[hit.faceIndex] : colors[0]
-        },
-      }
-      fill = "coating"
-    }
-    parts.push({ kind: "face", id: "solid", name, solid: true, ...mesh, fill, sampling })
-  }
-  return defineBuilding({
-    name,
-    namespace: options.namespace ?? name.replaceAll("::", "-"),
-    palette,
-    fills,
-    params: { scale: positive(options.scale ?? 1, "OBJ 缩放") },
-    normalize: ({ scale }) => ({ scale: positive(scale, "OBJ 缩放") }),
-    build({ params }) {
-      const scale = positive(params.scale, "OBJ 缩放")
-      const multiplier = transform?.scale ?? 1
-      const factor: number | Point =
-        typeof multiplier === "number"
-          ? multiplier * scale
-          : [multiplier[0] * scale, multiplier[1] * scale, multiplier[2] * scale]
-      return [{ id: "mesh", name, kind: "group", transform: { ...transform, scale: factor }, children: parts }]
-    },
   })
 }

@@ -17,8 +17,7 @@ import {
 } from "three-bvh-csg/src/index.js"
 import { compose, IDENTITY, point, poseElements, positive } from "./math.ts"
 import { indexedSolid } from "./solid-mesh.ts"
-import type { MeshForm } from "./forms.ts"
-import type { Shape, Transform } from "../scene/types.ts"
+import type { MeshForm, Shape, Transform } from "./types.ts"
 
 type Operand = Exclude<Shape, { kind: "line" | "road" | "terrain" | "junction" }> & { transform?: Transform }
 

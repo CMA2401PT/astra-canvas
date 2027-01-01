@@ -2,6 +2,7 @@ import { clamp, grain, ripple, ramp } from "../craft.ts"
 export const SX = 560,
   SZ = 432,
   Z1 = -116,
+  BASE_Y = -10,
   width = SX * 2
 const clips = [
   // irregular detached rock spires, with a notch where the little sun sets
@@ -48,11 +49,27 @@ for (let z = -SZ; z < Z1; z++)
     peak[i] = Math.round(height)
     hue[i] = Math.round(255 * base)
   }
-for (let z = -SZ + 1; z < Z1 - 1; z++)
-  for (let x = -SX + 1; x < SX - 1; x++) {
+for (let z = -SZ; z < Z1; z++)
+  for (let x = -SX; x < SX; x++) {
     const i = idx(x, z)
-    if (peak[i] > 0)
-      foot[i] = Math.min(peak[i] - 1, peak[i + 1], peak[i - 1], peak[i - width], peak[i + width]) - 1
+    const h = peak[i]
+    if (h <= 0) continue
+    const border = x < -SX + 2 || x >= SX - 2 || z < -SZ + 2
+    if (border) {
+      foot[i] = BASE_Y
+      continue
+    }
+    let low = h - 1
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx,
+          nz = z + dz
+        if (nx < -SX || nx >= SX || nz < -SZ || nz >= Z1) continue
+        const nh = peak[idx(nx, nz)]
+        // 紧邻半透明海湾的海蚀柱基座直接扎入海底岩床（-5），避免水下悬空
+        low = Math.min(low, nh > 0 ? nh : -5)
+      }
+    foot[i] = Math.max(BASE_Y, low - 2)
   }
 
 export function distanceToShore(x: number, z: number) {

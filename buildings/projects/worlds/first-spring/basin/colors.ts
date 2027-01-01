@@ -1,6 +1,7 @@
 import type { Material, Palette } from "astra-canvas"
+import { sampleGeologicalStrata } from "@/shared/lib/relief.ts"
 import { noise, hash, smooth, sat, index } from "../survey.ts"
-import { land, iceEdge, snow } from "./land.ts"
+import { BASE_Y, land, iceEdge, snow } from "./land.ts"
 
 export const palette: Palette = {}
 export const blocks: Record<string, string> = {}
@@ -27,6 +28,8 @@ const slate = ramp(
   "deepslate polished_basalt tuff andesite stone light_gray_wool diorite",
   { texture: 0.53 },
 )
+const plinth = ramp("plinth", "深板岩底座", "222634", "deepslate_tiles", { pattern: "tile", texture: 0.22 })
+const vein = ramp("vein", "矿脉嵌线", "b87e49", "raw_copper_block", { pattern: "metal", texture: 0.26 })
 const ice = ramp(
   "ice",
   "河冰",
@@ -46,7 +49,7 @@ const warmWater = ramp(
   "湍泉",
   "b6f9ee 83f3e9 51dfd9 2acac7 0cb0b4 029aa8 06899c 0d748d 116085",
   "water",
-  { opacity: 0.85, pattern: "water", texture: 0.16 },
+  { opacity: 0.83, pattern: "water", texture: 0.16 },
 )
 const gravel = ramp(
   "bed",
@@ -98,10 +101,23 @@ const reeds = ramp(
 )
 const moss = ramp("moss", "泥炭", "3b4336 665c48 937d5f", "mud rooted_dirt dirt")
 
+const warmGeology = {
+  plinth: plinth[0],
+  trim: vein[0],
+  bedrock: slate,
+  subsoil: [moss[0], moss[1], bank[1], bank[0]],
+}
+const coldGeology = {
+  plinth: plinth[0],
+  trim: vein[0],
+  bedrock: slate,
+  subsoil: [slate[2], slate[3], bank[0], bank[2]],
+}
+
 function mountain(x: number, y: number, z: number, slope: number, n: number) {
   const faults = noise(x + y * 0.64, z + y * 0.54, 12, 80)
-  const vein = Math.sin(0.66 * y - 0.21 * x - 0.24 * z + 3 * faults)
-  const light = n * 0.24 + 0.35 * noise(x, z, 27, 94) + 0.4 * faults + vein * 0.09
+  const band = Math.sin(0.66 * y - 0.21 * x - 0.24 * z + 3 * faults)
+  const light = n * 0.24 + 0.35 * noise(x, z, 27, 94) + 0.4 * faults + band * 0.09
   return pick(slate, light - 0.08 * smooth(2, 7, slope) + 0.12 * smooth(100, 200, y))
 }
 
@@ -120,69 +136,72 @@ function floe(x: number, z: number, heat: number, depth: number, n: number) {
     0.21 + 0.43 * pool + 0.23 * wave + 0.07 * n + 0.28 * smooth(13, 0, depth) + (white ? 0.25 : 0) - 0.13 * thaw,
   )
 }
-function meadow(x: number, z: number, n: number, bank: number) {
-  return 0.62 * noise(x, z, 18, 101) + 0.29 * noise(x, z, 5, 102) + 0.21 * n - 0.28 * smooth(10, 0, bank)
+
+function meadow(x: number, z: number, n: number, bankDist: number) {
+  return 0.62 * noise(x, z, 18, 101) + 0.29 * noise(x, z, 5, 102) + 0.21 * n - 0.28 * smooth(10, 0, bankDist)
 }
 
 // 远看连成花带，近看是有留白的花丛。各带有主色，也有相邻的伴生色。
 function bloom(x: number, z: number, n: number, wet: number, density: number) {
   const group = noise(x, z, 4, 15)
   const k = noise(x + 8 * group, z * 0.86, 26, 552)
-  const meadow = noise(x * 0.65, z + 7 * k, 13, 554) * 0.7 + 0.3 * noise(x, z, 5, 555)
-  const patch = smooth(0.38, 0.68, meadow) * density
+  const m = noise(x * 0.65, z + 7 * k, 13, 554) * 0.7 + 0.3 * noise(x, z, 5, 555)
+  const patch = smooth(0.38, 0.68, m) * density
   if (n > 0.14 + patch * 0.77) return
   const r = hash(x, z, 13),
     choice = hash(x, z, 14)
   if (wet < 2.4 && r < 0.55) return pick(reeds, choice)
   if (n > patch * 0.88 || choice < 0.09) return pick(tuft, group * 0.5 + 0.5 * r)
-  const tone = noise(x + 12 * k, z + 4 * meadow, 28, 556) * 0.71 + 0.23 * group + 0.06 * choice
-  const index = tone < 0.29 ? 8 : tone < 0.42 ? 5 : tone < 0.54 ? 1 : tone < 0.69 ? 4 : tone < 0.79 ? 7 : 9
-  if (r < 0.24 && meadow > 0.55)
+  const tone = noise(x + 12 * k, z + 4 * m, 28, 556) * 0.71 + 0.23 * group + 0.06 * choice
+  const idx = tone < 0.29 ? 8 : tone < 0.42 ? 5 : tone < 0.54 ? 1 : tone < 0.69 ? 4 : tone < 0.79 ? 7 : 9
+  if (r < 0.24 && m > 0.55)
     return clump[
-      index === 8
-        ? 6
-        : index === 7
-          ? 5
-          : index === 9
-            ? 7
-            : index === 5
-              ? 4
-              : index === 4
-                ? choice < 0.55
-                  ? 2
-                  : 3
-                : choice < 0.72
-                  ? 0
-                  : 1
+      idx === 8 ? 6 : idx === 7 ? 5 : idx === 9 ? 7 : idx === 5 ? 4 : idx === 4 ? (choice < 0.55 ? 2 : 3) : choice < 0.72 ? 0 : 1
     ]
-  return petal[r > 0.93 ? 10 : r > 0.7 ? index + 1 : index]
+  return petal[r > 0.93 ? 10 : r > 0.7 ? idx + 1 : idx]
 }
 
 export function sample(x: number, y: number, z: number, density: number) {
   const i = index(x, z),
-    { level, water, heat, slope, bottom, sites, roads } = land()
+    { level, bed, water, heat, slope, bottom, sites, roads } = land()
   const h = level[i] - 1,
+    b = bed[i],
     w = water[i],
     t = heat[i]
-  if (y < h && w <= 0) {
-    if (t > 0 && y === h - 1) return pick(gravel, -w / 22 + 0.16 * noise(x, z, 6, 57))
-    if (y < bottom[i]) return
-    return t < 0 ? pick(ice, noise(x, z, 14, 244)) : pick(gravel, -w / 20)
-  }
   if (y < bottom[i] || y > h + 1) return
+
   const n = hash(x, z, 135),
     cold = snow(x, z, t)
+
+  // 1. 水域剖面：多格深度的真实水体、浮冰层、砾石河床与床下褶皱基岩地层
   if (w <= 0) {
     if (y === h + 1) {
       if (t > 0 || t < -25 || -w > 26 || n > 0.64) return
       if (iceEdge(x, z, 24) > 4 + t * 0.07 && noise(x, z, 7, 170) > 0.55) return drifts[0]
       return
     }
-    if (t <= 0) return floe(x, z, t, -w, n)
-    const ripple = 0.125 * noise(x, z, 7, 111) + 0.09 * noise(x, z, 21, 112) + 0.084 * n
-    const foam = (z < 102 && z > 80 && Math.abs(x) < 9 && n < 0.44) || (w > -0.9 && n < 0.23)
-    return pick(warmWater, foam ? 0.03 : -0.035 * w + ripple - 0.069)
+    if (y > b) {
+      const subDepth = h - y
+      if (t <= 0) {
+        if (subDepth === 0) return floe(x, z, t, -w, n)
+        if (subDepth === 1 && t < -8) return pick(ice, 0.25 + 0.35 * noise(x, z, 14, 244))
+        // 冰盖下方的深寒暗水层
+        return pick(fissure, sat(0.15 + 0.18 * (y - b) + 0.12 * noise(x, z, 12, 188)))
+      }
+      const ripple = 0.125 * noise(x, z, 7, 111) + 0.09 * noise(x, z, 21, 112) + 0.084 * n
+      const foam = subDepth === 0 && ((z < 102 && z > 80 && Math.abs(x) < 9 && n < 0.44) || (w > -0.9 && n < 0.23))
+      const depthBias = subDepth * 0.14
+      return pick(warmWater, foam ? 0.03 : -0.035 * w + depthBias + ripple - 0.069)
+    }
+    if (y >= b - 1) {
+      return t > 0
+        ? pick(gravel, -w / 22 + 0.16 * noise(x, z, 6, 57))
+        : pick(bank, 0.25 + 0.4 * noise(x, z, 10, 211))
+    }
+    return sampleGeologicalStrata(x, y, z, b - 1, BASE_Y, t > 0 ? warmGeology : coldGeology, 4430)
   }
+
+  // 2. 陆地表层植物与雪檐 (y === h + 1)
   if (y === h + 1) {
     if (roads[i] < 0.7 || sites[i] < 1.5 || (x >= -321 && x <= -289 && z >= -210 && z <= -176)) return
     if (cold) {
@@ -192,15 +211,25 @@ export function sample(x: number, y: number, z: number, density: number) {
     if (slope[i] > 1 || w < 1 || (w < 2 && n < 0.5) || t < 0) return
     return bloom(x, z, n, w, density)
   }
+
+  // 3. 陆地地下剖面与深谷岩壁 (y < h)
   if (y < h) {
+    // 沙盘底座与矿脉收口线在全周界保持连贯
+    if (y <= BASE_Y + 2) {
+      return sampleGeologicalStrata(x, y, z, h, BASE_Y, cold ? coldGeology : warmGeology, 4430)
+    }
     if (cold) {
       const shelf = noise(x, z, 23, 81)
       if (h - y < 2 + 2 * shelf && (h - y === 1 || slope[i] < 4 + shelf * 4) && shelf * 2 + n * 0.48 > 0.47)
         return flakes[2]
-      return mountain(x, y, z, slope[i], hash(x, z, y))
+      if (y > 6) return mountain(x, y, z, slope[i], hash(x, z, y))
+      return sampleGeologicalStrata(x, y, z, h, BASE_Y, coldGeology, 4430)
     }
-    return w < 3 ? pick(bank, n * 0.8) : pick(moss, n)
+    if (h - y <= 2) return w < 3 ? pick(bank, n * 0.8) : pick(moss, n)
+    return sampleGeologicalStrata(x, y, z, h, BASE_Y, warmGeology, 4430)
   }
+
+  // 4. 陆地顶面 (y === h)
   if (cold) {
     const f = noise(x, z, 13, 143)
     if (

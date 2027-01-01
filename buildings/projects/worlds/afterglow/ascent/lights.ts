@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery } from "../../voyage/craft.ts"
+import { Joinery } from "@/shared/lib/joinery.ts"
 import { ascentPath, pierRuns } from "./path.ts"
 
 // 沿上坡方向看，正偏距在左。每跨五对灯盏，一对只点亮一个灯芯。

@@ -25,14 +25,14 @@ function dial(x: number, z: number, night: number) {
   return spoke < 1 ? "gold" : spoke < 5 ? tile : ashlar
 }
 
-// 负值在轮廓之内。沿水面略放脚，石墙只砌两皮并以纵横地梁相联。
+// 负值在轮廓之内。外沿砌筑三层厚实封闭裙边，内腹纵横地梁承托台面。
 function ashlarWall(x: number, y: number, z: number, edge: number, top: number, night: number) {
   if (y > top || edge > (y < 2 ? 2 : 0)) return
   const { ashlar, bevel, shade, tile, lamp } = finish(night)
   const course = Math.abs(x + z) % 12
   if (y < top) {
-    if (edge < -1) {
-      if (y === top - 1) return "slate"
+    if (edge < -3) {
+      if (y >= top - 2 || y <= -5) return y <= -5 ? "basalt" : "slate"
       if (x % 20 && z % 20) return
       return "basalt"
     }
@@ -79,7 +79,8 @@ function steps({ local, params: { night, dock } }: Sample) {
   if (y > top) return
   const { ashlar, tile, lamp, shade } = finish(night)
   if (y < top - 1) {
-    if (margin > 1 && x % 12 && z !== 240) return
+    // 两侧垂带与底边封实裙墙，消除斜向观察时的镂空梁肋穿帮
+    if (margin > 2 && y > -4 && x % 12 && z < 238 && z > 99) return
     return y < 1 ? "basalt" : "slate"
   }
   if (margin === 0) return y === top && z % 4 === 1 ? lamp : shade
@@ -93,7 +94,7 @@ function court({ local, params: { night } }: Sample) {
   if (edge >= -5) return ashlarWall(x, y, z, edge, lower - 1, night)
   const v = Math.abs(z - pool), r = Math.hypot(x, v), ring = Math.round(r)
   if (r <= pondRadius) {
-    if (y < 3) return x % 16 && v % 16 && ring < pondRadius ? undefined : "slate"
+    if (y < 3) return y === 2 || ring >= pondRadius - 2 || !(x % 16) || !(v % 16) ? "slate" : undefined
     if (y === 3) return "azure"
     if (r <= islandRadius) return
     if (y === 4) return ring === 38 || ring === 44 ? "moon" : (x + v) % 9 ? "azure" : "jade"
@@ -111,7 +112,6 @@ function court({ local, params: { night } }: Sample) {
     if (ring < 54) return mark < 0.5 ? (point < 1 ? lamp : "brass") : "lapis"
     return ashlar
   }
-  // 子午线与斜交的八芒星拼花，在门前让出一条深色御道。
   const meridian = Math.min(Math.abs(x - 6), Math.abs(x - 21), Math.abs(x - 78), Math.abs(v - 38))
   if (!meridian) return (x + v) % 16 ? "gold" : lamp
   if (meridian === 1) return shade

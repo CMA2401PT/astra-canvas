@@ -1,5 +1,5 @@
 import { defineBuilding } from "astra-canvas"
-import { lens } from "../../voyage/craft.ts"
+import { lens } from "@/shared/lib/joinery.ts"
 import { pigments } from "./stone.ts"
 import { novels, pages } from "./folio.ts"
 import { rotunda } from "./rotunda.ts"

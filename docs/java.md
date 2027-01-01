@@ -18,7 +18,7 @@ AstraCanvas 把视觉创作与 Minecraft 方块选材解耦：填充函数只输
 
 ## 绑定跟着哪一座建筑走
 
-每个直接产生方块的建筑可以在 `scene.ts` 旁存一份可选的 `java.json`。其他入口如 `gate.ts` 对应 `gate.java.json`。纯布局父级无需收集子建筑的方块。以[山麓花园](../buildings/projects/garden/java.json)为例，文件中的两条映射就能决定整条路的护栏和台阶。
+每个直接产生方块的建筑可以在 `scene.ts` 旁存一份可选的 `java.json`。其他入口如 `gate.ts` 对应 `gate.java.json`。纯布局父级无需收集子建筑的方块。以`山麓花园`为例，文件中的两条映射就能决定整条路的护栏和台阶。
 
 ```json
 {

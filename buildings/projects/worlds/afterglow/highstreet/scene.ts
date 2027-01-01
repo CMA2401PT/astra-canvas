@@ -1,5 +1,5 @@
 import { defineBuilding, road, type Fill, type Point } from "astra-canvas"
-import { Joinery, lens } from "../../voyage/craft.ts"
+import { Joinery, lens } from "@/shared/lib/joinery.ts"
 import { Mason, pigments } from "../harbor/stone.ts"
 import { alley, levels } from "./wind.ts"
 import { cottages, viaduct } from "./cornice.ts"

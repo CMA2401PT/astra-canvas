@@ -16,15 +16,16 @@ function paint({ local: [u, v, w] }: Sample) {
   const n = grain(x, z, 35)
   if (role === 2) {
     if (d < 0) return
+    const bedDepth = coast[i] < -5 ? 2 : 1
     const surf = slope[i] >= 2 || level[i - width] > h || level[i + width] < h
-    if (surf || d > 1) {
+    if (surf && d <= bedDepth + 1) {
       const string = 0.51 * grain(x, 1, 102) + 0.25 * grain(x, y, 803) + 0.24 * n
       return string > 0.62 ? "foam" : string > 0.4 ? "mist" : "pour"
     }
-    if (d) return "streambed"
-    if (slope[i] && n < 0.42) return "mist"
+    if (d > bedDepth) return d === bedDepth + 1 ? "streambed" : "cliff"
+    if (slope[i] && d === 0 && n < 0.42) return "mist"
     if (coast[i] > -3) return n < 0.23 ? "mint" : "shore"
-    return coast[i] + 5 * noise(x, z, 10, 82) < -8 ? "cove" : "pool"
+    return coast[i] + 5 * noise(x, z, 10, 82) < -8 || d > 0 ? "cove" : "pool"
   }
   if (d === -1) {
     if (role === 4) {
@@ -56,6 +57,10 @@ function paint({ local: [u, v, w] }: Sample) {
   }
   if (d === 1 && role === 4) return n < 0.32 ? "stubble" : "ochre"
   if (d === 1 && slope[i] <= 2 && h > 3 && role === 1) return "earth"
+  // 梯田田埂及台基立面砌筑干垒石挡墙
+  if ((role === 3 || role === 6) && d >= 1 && d <= 4 && y > 0) {
+    return (x + y + z) % 4 === 0 ? "slate" : n < 0.35 ? "ash" : "stone"
+  }
   const layers = 0.13 * Math.sin(0.36 * y + 0.087 * x + 0.17 * z)
   const value = layers + noise(x, z, 8, 902) * 0.56 + noise(x, z, 3.5, 622) * 0.48 + grain(x, y, 30) * 0.26
   if (value < -0.18) return "shadow"
@@ -103,13 +108,13 @@ export default defineBuilding({
     lily: { name: "小黄花", color: "#ffb325", shape: "flower" },
     clover: { name: "野草", color: "#8da34c", shape: "flower" },
     streambed: { name: "绿岩", color: "#23869b" },
-    cove: { name: "水碧", color: "#238ba3", pattern: "water" },
-    pool: { name: "清潭", color: "#24a5b0", pattern: "water" },
-    shore: { name: "汀兰", color: "#62d9d0", pattern: "water" },
-    mint: { name: "浮绿", color: "#8be4cd", pattern: "water" },
-    mist: { name: "水雾", color: "#a8edee", pattern: "water" },
-    pour: { name: "山瀑", color: "#65c7db", pattern: "water" },
-    foam: { name: "水花", color: "#e0f8fe", pattern: "water" },
+    cove: { name: "水碧", color: "#238ba3", pattern: "water", opacity: 0.88 },
+    pool: { name: "清潭", color: "#24a5b0", pattern: "water", opacity: 0.84 },
+    shore: { name: "汀兰", color: "#62d9d0", pattern: "water", opacity: 0.8 },
+    mint: { name: "浮绿", color: "#8be4cd", pattern: "water", opacity: 0.78 },
+    mist: { name: "水雾", color: "#a8edee", pattern: "water", opacity: 0.84 },
+    pour: { name: "山瀑", color: "#65c7db", pattern: "water", opacity: 0.86 },
+    foam: { name: "水花", color: "#e0f8fe", pattern: "water", opacity: 0.92 },
   },
   fills: {
     land: { name: "从山崖到田畦", preview: "grass", apply: paint },
@@ -134,7 +139,7 @@ export default defineBuilding({
           if (use[i] === 4) wheat++
         }
       if (low > high) return
-      if (w > 6 && d > 6 && (w > 24 || high - low > 16)) {
+      if (w > 6 && d > 6 && (w > 24 || high - low > 18)) {
         const u = w >> 1,
           v = d >> 1
         tile(x, z, u, v)

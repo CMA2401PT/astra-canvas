@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { offset } from "../../voyage/craft.ts"
+import { offset } from "@/shared/lib/joinery.ts"
 
 // 船朝东开。坐垫上绣的两颗星依次是 240 和 Dots 的位置。
 // 从两个人的眼睛看同一个远点，铜舌恰好只挡住其中一个人的视线。

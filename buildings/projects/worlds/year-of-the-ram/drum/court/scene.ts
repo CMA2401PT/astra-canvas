@@ -1,5 +1,5 @@
 import { defineBuilding, type Node } from "astra-canvas"
-import cloudTree from "../../../../../shared/nature/trees/cloud-tree/scene.ts"
+import cloudTree from "@/shared/nature/trees/cloud-tree"
 import { Workshop } from "../../joinery.ts"
 import { at, box, paint, signs, type Paint } from "../../gate/mason.ts"
 import { bronze, garden, stone, wood } from "../../gate/paint.ts"

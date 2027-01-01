@@ -1,6 +1,6 @@
 import { defineBuilding, type Node } from "astra-canvas"
-import arc from "../../../../../shared/architecture/chinese/arc-zither/scene.ts"
-import gallery from "../../../../../shared/parts/chinese/jin-walk/scene.ts"
+import arc from "@/shared/architecture/chinese/arc-zither"
+import gallery from "@/shared/parts/chinese/jin-walk"
 import { box, sit } from "../joinery.ts"
 import { gardenFills, detail } from "../garden.ts"
 import { festival, grove, lotus, pond, stone, tiles, timber, wares } from "../materials.ts"

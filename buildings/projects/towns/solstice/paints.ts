@@ -7,20 +7,33 @@ export const paints: Fills = {
     preview: "moss",
     params: { bloom: 0.36 },
     apply({ uvw: [u, v, w], random, params }) {
-      const x = 100 * Math.abs(u - 0.5),
-        z = 100 * Math.abs(w - 0.5)
-      const y = Math.floor(v * 5),
+      const x = 104 * Math.abs(u - 0.5),
+        z = 104 * Math.abs(w - 0.5)
+      const y = Math.floor(v * 8),
         r = Math.hypot(x, z)
       const a = Math.max(x, z),
         b = Math.min(x, z)
       const rim = Math.max(a, (a + b) * 0.62)
-      if (rim > 48 - 1.5 * Math.sin(a * 2 + b * 0.7)) return
+      const outerLimit = 49.5 - 1.2 * Math.sin(a * 2 + b * 0.7)
+      // 底部三层（y=0..2，对应世界 y=-3..-1）为八角沙盘石座与鎏金嵌线
       if (y < 3) {
-        if (rim > 43) return y === 0 ? "soil" : y === 1 ? "moss" : random() < 0.7 ? "grass" : "leaf"
-        if (y === 1) return b % 7 < 6 ? "basalt" : "gold"
-        return y === 0 ? "slate" : "silver"
+        if (rim > outerLimit + (2 - y) * 0.6) return
+        if (y === 0) return "graphite"
+        if (y === 1) return rim > outerLimit - 1.2 ? "gold" : "basalt"
+        return rim > outerLimit - 1.2 ? "slate" : "basalt"
       }
-      if (y === 3) {
+      if (rim > 48 - 1.5 * Math.sin(a * 2 + b * 0.7)) return
+      const ly = y - 3
+      if (ly < 3) {
+        if (rim > 43) return ly === 0 ? "soil" : ly === 1 ? "moss" : random() < 0.7 ? "grass" : "leaf"
+        if (ly === 2 && r > 25 && r < 38 && b > 9) {
+          // 镜池双层水深：下层铺深色水底与金边池壁，上层铺水面
+          return r < 26 || r > 37 ? "gold" : (Math.floor(x) + Math.floor(z)) % 7 === 0 ? "lagoon" : "ocean"
+        }
+        if (ly === 1) return b % 7 < 6 ? "basalt" : "gold"
+        return ly === 0 ? "slate" : "silver"
+      }
+      if (ly === 3) {
         if (rim > 43) {
           if (Math.sin(a * 1.4 + b) > 0.5) return random(2) < 0.6 ? "moss" : "leaf"
           if (random(1) < params.bloom) return random(3) < 0.7 ? "daisy" : "bluebell"
@@ -58,51 +71,49 @@ export const paints: Fills = {
       if (h < 2 || h > 21) return "graphite"
       if (h < 3 || h > 20) return "brass"
       if (h > 11 && h < 19 && r > 0.85) {
-        const col = Math.abs(Math.sin(16 * Math.atan2(x, z)))
-        return col < 0.45 ? "slate" : col > 0.92 ? "light" : "patina"
+        const angle = Math.atan2(z, x)
+        if (Math.abs(Math.sin(angle * 16)) < 0.28) return "brass"
+        return h > 17.5 ? "gold" : "glass"
       }
-      return Math.cos(32 * Math.atan2(x, z)) > 0.35 ? "silver" : "slate"
+      return Math.floor(h) % 4 === 0 ? "silver" : "slate"
     },
   },
   stairs: {
-    name: "斜坡阶梯",
+    name: "仪典石阶",
     preview: "marble",
     apply({ uvw: [u, v, w] }) {
-      const y = Math.floor(v * 12),
-        top = 11 - Math.floor(w * 12),
-        edge = Math.abs(u - 0.5) > 0.36
-      if (y > top) return
-      if (y === top) return edge ? "gold" : top % 2 ? "silver" : "marble"
-      if (y === 0 || y >= top - 2) return edge ? "porcelain" : "graphite"
-      if (top % 4 === 1) return edge ? "slate" : "basalt"
+      const step = 1 - w
+      if (v > step + 0.08) return
+      const side = Math.abs(2 * u - 1)
+      if (side > 0.78) return v > step - 0.1 ? "gold" : "slate"
+      if (v > step - 0.09) return side < 0.28 ? "copper" : "marble"
+      return "basalt"
     },
   },
   dial: {
-    name: "珐琅时盘",
-    preview: "basalt",
+    name: "时盘刻度",
+    preview: "lapis",
     apply({ uvw: [u, , w] }) {
       const x = 2 * u - 1,
-        z = 2 * w - 1,
-        r = Math.hypot(x, z)
-      const theta = Math.atan2(x, z)
-      if (r > 0.87) return "basalt"
-      const big = Math.abs(Math.sin(theta * 2)) < 0.15
-      if (r > (big ? 0.63 : 0.67) && Math.abs(Math.sin(theta * 6)) < 0.43) return "light"
-      if (r < 0.22) return "brass"
-      return r < 0.5 ? "graphite" : "basalt"
+        z = 2 * w - 1
+      const r = Math.hypot(x, z)
+      if (r > 0.92) return "gold"
+      if (r < 0.16) return "brass"
+      const a = Math.atan2(z, x)
+      if (r > 0.68 && Math.abs(Math.sin(a * 6)) < 0.14) return "light"
+      return r > 0.82 ? "graphite" : "lapis"
     },
   },
   facet: {
-    name: "旋纹玫瑰铜",
+    name: "玫瑰铜切面",
     preview: "copper",
-    params: { twist: 0.83 },
-    apply({ uvw: [u, v, w], params, random }) {
-      const angle = Math.atan2(u - 0.5, w - 0.5) + params.twist * v
-      const k = Math.cos(7 * angle) + 0.26 * Math.sin(19 * angle + v * 9)
-      if (k > 0.7) return "blush"
-      if (k < -0.87) return "bronze"
-      if (k < -0.31 + 0.17 * random()) return "clay"
-      return "copper"
+    apply({ uvw: [u, v, w] }) {
+      const a = Math.atan2(2 * w - 1, 2 * u - 1)
+      const band = Math.sin(a * 4 + v * 5)
+      if (v > 0.92) return "gold"
+      if (band > 0.55) return "blush"
+      if (band > 0) return "copper"
+      return band > -0.55 ? "clay" : "bronze"
     },
   },
 }

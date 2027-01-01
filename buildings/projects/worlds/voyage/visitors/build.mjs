@@ -18,9 +18,9 @@ import {skyAtlas,pair,shellSeed} from "../shell/stars.ts"
 import {sunAt} from "../daybreak/scene.ts"
 import {verifyReprise} from "../reprise/verify.mjs"
 import {verifySwift} from "../swift/verify.mjs"
-import {open} from "./open.mjs"
-import {pack,serialize} from "./pack.mjs"
-import {starView,readPlate} from "./sight.mjs"
+import {open} from "../../../../../tools/visit/open.mjs"
+import {pack,serialize} from "../../../../../tools/visit/pack.mjs"
+import {starView,readPlate} from "../../../../../tools/visit/sight.mjs"
 
 function invitation(cameras){
   const stops={}
@@ -149,7 +149,7 @@ export function prepare(output){
   save("atlas.json",ticket)
   save("checks.json",report)
   for(const file of ["grid.mjs","sight.mjs","open.mjs","visit.mjs","photo.mjs","bricks.mjs","trace.mjs"]){
-    copyFileSync(new URL(file,import.meta.url),join(location,file))
+    copyFileSync(new URL("../../../../../tools/visit/"+file,import.meta.url),join(location,file))
   }
   return report
 }

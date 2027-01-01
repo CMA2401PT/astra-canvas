@@ -2,7 +2,7 @@
 
 几何形体决定“占地在哪里”，填充函数 `Fill.apply(sample)` 决定“每一格放什么材质或是否留空”。拖动形体、调整参数或修改密度，都会用同一份 `scene.ts` 重新光栅化。
 
-可以先用[山麓花园](../buildings/projects/garden/scene.ts)体会一次查询：
+可以先用`山麓花园`体会一次查询：
 
 ```sh
 ./astra-canvas studio "@/projects/garden" --web

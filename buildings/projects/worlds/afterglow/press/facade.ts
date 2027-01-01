@@ -1,5 +1,5 @@
 import type { Fill, Point } from "astra-canvas"
-import { Joinery, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, seq, tau } from "@/shared/lib/joinery.ts"
 import { lantern, roses } from "./ornament.ts"
 
 const roofY = (a: number): number => 66.8 - .94 * a - .009 * a ** 2

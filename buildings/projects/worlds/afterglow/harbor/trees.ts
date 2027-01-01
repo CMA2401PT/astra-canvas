@@ -1,6 +1,6 @@
 import type { Point } from "astra-canvas"
-import { grain, tau } from "../../voyage/craft.ts"
-import { mist } from "../../voyage/field.ts"
+import { grain, tau } from "@/shared/lib/joinery.ts"
+import { mist } from "@/shared/lib/sparse-grid.ts"
 import { Mason, type Dye } from "./stone.ts"
 
 // 海风把枝条吹到同一侧，枝尖的几片叶留出缝隙，阳光才会透到路面。

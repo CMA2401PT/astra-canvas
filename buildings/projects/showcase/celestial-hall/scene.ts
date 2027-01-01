@@ -34,17 +34,31 @@ const wyrm = defineSplineWyrm("东峰 · 青金盘龙", () => {
   return spine
 }, { radius: 8, tone: 1, pearl: 1 })
 
+// 立体双倒角三十二芒日冕浮雕：内环与四正主芒厚实饱满，向芒尖渐薄收锋
 function corona({ local }: Sample) {
   const [x, y, z] = local.map(Math.floor)
+  const az = Math.abs(z)
   const r = Math.hypot(x, y), a = Math.atan2(y, x)
   const beam = Math.abs(Math.sin(a * 16)) * r / 16
   const major = Math.abs(Math.sin(a * 4)) * r / 4
   const ray = Math.round(a * 16 / Math.PI)
-  const end = ray % 4 === 0 ? 53 : ray % 2 === 0 ? 47 : 42
-  if (Math.abs(r - 35) < 1.2 || Math.abs(r - 29) < 0.95) return "gold"
-  if (r >= 28 && r <= end && beam < 0.74 + 0.036 * (end - r))
-    return r > end - 2 || (major < 0.7 && !z) ? "sun" : "gold"
-  if (r > 30 && r < 34 && major < 2.5) return "sun"
+  const isMajor = ray % 4 === 0
+  const end = isMajor ? 53 : ray % 2 === 0 ? 47 : 42
+
+  if (Math.abs(r - 35) < 1.35 || Math.abs(r - 29) < 1.1) {
+    if (az > 2) return
+    return az === 2 ? "brass" : az === 0 && Math.abs(r - 35) < 0.7 ? "sun" : "gold"
+  }
+  if (r > 30 && r < 34 && major < 2.5) {
+    if (az > 2) return
+    return az === 0 ? "sun" : "gold"
+  }
+  if (r >= 28 && r <= end && beam < 0.76 + 0.038 * (end - r)) {
+    const taperThickness = r > end - 5 ? 0 : isMajor && major < 1.3 ? 2 : r < 39 ? 1 : 0
+    if (az > taperThickness) return
+    if (r > end - 2 || (major < 0.7 && az === 0)) return "sun"
+    return az === 2 ? "brass" : "gold"
+  }
 }
 
 function crown(ctx: BuildContext) {
@@ -59,12 +73,11 @@ function crown(ctx: BuildContext) {
   const nodes: Node[] = [
     ctx.place("guardian", vigil, { params: figure, transform: { translate: seraphCenter } }),
     {
-      id: "corona", kind: "box", center: [0.5, 0.5, 0.5], size: [107, 107, 3],
+      id: "corona", kind: "box", center: [0.5, 0.5, 0.5], size: [107, 107, 7],
       fill: "sunburst", transform: { translate: [-12, sun, north - 51] },
     },
   ]
   for (const side of [-1, 1]) {
-    // 日轮下缘坐入一对弧形铜叉，叉足藏在石座后沿。仪臂从台面铰座向两边展开。
     const root: Point = [side * 36 + 0.5, base, north - 39.5]
     nodes.push(
       { id: "hinge-" + side, kind: "cylinder", radius: 5.2, topRadius: 3.4, height: 5,
@@ -79,7 +92,6 @@ function crown(ctx: BuildContext) {
       [138, 155, -56], [128, 174, -56],
     ].map(([x, y, z]) => [0.5 + x * side, base + y, north + 0.5 + z])
     nodes.push({ id: "ecliptic-" + side, kind: "line", radius: 1.65, points: arm, smooth: true, fill: "gold" })
-    // 黄道仪的外弦与内弧两端合拢，分度线从弦上垂下三枚星坠。
     const outer = arm.map(([x, y, z], i): Point => [x + side * (i && i < 9 ? 6 : 0), y, z])
     nodes.push({ id: "limb-" + side, kind: "line", radius: 0.85, points: outer, smooth: true, fill: "brass" })
     for (const i of [4, 5, 6]) {
@@ -123,7 +135,6 @@ const lip = 68 - waterPlan(fountain).b
 function court(ctx: BuildContext) {
   const { night } = ctx.params
   const lily = { rise: 12, twist: 120 }
-  // 石底向外多压四分之一格，避免格心恰在圆周上时漏出池底。
   const k = (2 * islandRadius + 0.5) / ctx.measure(lotus, { params: lily }).size[0]
   const nodes: Node[] = [
     mount(ctx, "lotus", lotus, [0.5, lower - 4, pool + 0.5], lily, { scale: [k, 0.84, k], seed: ctx.seedFor("lotus") }),
@@ -131,7 +142,6 @@ function court(ctx: BuildContext) {
   ]
   for (const side of [-1, 1]) {
     const id = side < 0 ? "west" : "east"
-    // 构件 +Z 是下游。将两端出水槽转向池心，补回轴心的半格偏移。
     nodes.push(
       mount(ctx, id + "-court", waterCourt, [side * 68 + (side > 0 ? 1 : 0), lower, pool + (side < 0 ? 1 : 0)], fountain, {
         rotate: -side * 90,
@@ -235,7 +245,6 @@ export default defineBuilding({
         params: { night, side }, transform: { translate: [side * 84 + 0.5, 16, -67.5] },
       }))
     if (dragon === 1) {
-      // 七股尾穗中最低的一缕沿 x=62..66 擦过湖面，水纹随龙一同收放。
       nodes.push(
         { id: "tail-wake", kind: "box", center: [0, 0, 0], size: [29, 2, 20],
           transform: { translate: [64.5, 0, -46] }, fill: "wake" },

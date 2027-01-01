@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, mix, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, mix, seq, tau } from "@/shared/lib/joinery.ts"
 import { ascentPath, pierRuns } from "./path.ts"
 
 // 转弯处的桥桩互相离得近，直道的悬拱跨得更远。大跨每隔几座张开一扇星窗。

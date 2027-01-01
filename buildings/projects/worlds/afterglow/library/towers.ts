@@ -1,4 +1,4 @@
-import { Joinery, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, seq, tau } from "@/shared/lib/joinery.ts"
 import type { Fills, Point } from "astra-canvas"
 import { column } from "./rotunda.ts"
 import { silk } from "./gardens.ts"

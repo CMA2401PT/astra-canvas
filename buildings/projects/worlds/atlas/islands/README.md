@@ -19,4 +19,4 @@
 ./astra-canvas evaluate "@/projects/worlds/atlas/islands" --subtree retreat/beacon --param scale=0.5
 ```
 
-[OBJ 导入说明](../../../docs/obj.md) 包含信标的导入过程和表面、实心两种采样方式。
+[OBJ 导入说明](../../../../../docs/obj.md) 包含信标的导入过程和表面、实心两种采样方式。

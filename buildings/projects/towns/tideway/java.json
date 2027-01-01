@@ -22,5 +22,15 @@
   "ocean": "minecraft:blue_terracotta",
   "lagoon": "minecraft:cyan_terracotta",
   "asphalt": "minecraft:gray_concrete",
-  "leaves": "minecraft:melon"
+  "leaves": "minecraft:melon",
+  "turf": "minecraft:light_gray_concrete",
+  "heath": "minecraft:moss_block",
+  "subsoil": "minecraft:oak_planks",
+  "sandBed": "minecraft:sandstone",
+  "shale": "minecraft:blue_terracotta",
+  "sandstone": "minecraft:birch_planks",
+  "shallows": "minecraft:light_blue_stained_glass",
+  "bayWater": "minecraft:cyan_stained_glass",
+  "deepSea": "minecraft:cyan_concrete",
+  "foam": "minecraft:snow_block"
 }

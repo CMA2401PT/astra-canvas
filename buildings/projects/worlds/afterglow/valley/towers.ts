@@ -1,5 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { Joinery, grain, tau } from "../../voyage/craft.ts"
+import { Joinery, grain, tau } from "@/shared/lib/joinery.ts"
 import { campanile, lighthouse } from "./quarter.ts"
 
 const landing = 96

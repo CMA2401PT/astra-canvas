@@ -1,6 +1,6 @@
 import type { Point } from "astra-canvas"
-import { clamp, grain, tau } from "../../voyage/craft.ts"
-import { mist } from "../../voyage/field.ts"
+import { clamp, grain, tau } from "@/shared/lib/joinery.ts"
+import { mist } from "@/shared/lib/sparse-grid.ts"
 import { arch, Mason, type Dye } from "./stone.ts"
 
 // 钟的两根指针将要在午夜重合。表面留一圈空隙，能看见后面的擒纵轮。

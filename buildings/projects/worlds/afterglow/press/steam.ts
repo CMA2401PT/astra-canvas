@@ -1,5 +1,5 @@
 import type { Fill, Point } from "astra-canvas"
-import { Joinery, grain, seq, wave } from "../../voyage/craft.ts"
+import { Joinery, grain, seq, wave } from "@/shared/lib/joinery.ts"
 
 // 每一股蒸汽从炉口上升，越高越顺风展开。风把核心掀成浪头，再从梢部分出细缕。
 function plume(length: number, height: number, seed: number): Fill {

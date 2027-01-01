@@ -1,9 +1,28 @@
-import type { Leaf, Node, Palette, Point, Transform } from "astra-canvas"
+import type { Leaf, Material, Node, Palette, Point, Transform } from "astra-canvas"
+import { autoJavaBlock } from "@/shared/lib/joinery.ts"
 
 export const tau = Math.PI * 2
 export const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t
-export const paint = (name: string, color: string, glow = 0, texture = 0.1) => ({ name, color: "#" + color, glow, texture })
+export const paint = (
+  name: string,
+  color: string,
+  glow = 0,
+  texture = 0.1,
+  pattern?: Material["pattern"],
+  opacity = 1,
+): Material => {
+  const hex = "#" + color
+  return {
+    name,
+    color: hex,
+    glow,
+    texture,
+    ...(pattern ? { pattern } : {}),
+    ...(opacity < 0.999 ? { opacity } : {}),
+    java: autoJavaBlock(hex, glow, opacity, pattern),
+  }
+}
 
 export const enamel = {
   soot: paint("墨", "101931"),

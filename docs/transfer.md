@@ -2,14 +2,14 @@
 
 把参考地图里的做法用在新设计里，先问一个可以通过变化验证的问题。例如，给三开间的楼添两间后，中门还居中吗？把陆上的柱廊架到水面，路、桥、岸还能接起来吗？
 
-[两岸书院](../buildings/projects/jade-river/scene.ts)可以单独打包。场景及四个生成器都由 TypeScript 定义，无需原始地图或任何 `.schem` 输入。下面的命令在 astra-canvas 中运行。
+[两岸书院](../buildings/projects/showcase/waterfront-atelier/scene.ts)可以单独打包。场景及四个生成器都由 TypeScript 定义，无需原始地图或任何 `.schem` 输入。下面的命令在 astra-canvas 中运行。
 
 ```sh
-node src/cli/main.ts files "@/projects/jade-river"
-node src/cli/main.ts studio "@/projects/jade-river" --mode java --web
-node src/cli/main.ts render "@/projects/jade-river" --mode java --width 1920 --height 1400 --out out/spring.png
-node src/cli/main.ts render "@/projects/jade-river" --mode java --param bridgeBays=5 --param towerFloors=2 --param spring=0 --out out/summer.png
-node src/cli/main.ts export "@/projects/jade-river" --param bridgeBays=9 --param towerFloors=4 --out out/nine.schem
+./astra-canvas files "@/projects/showcase/waterfront-atelier"
+./astra-canvas studio "@/projects/showcase/waterfront-atelier" --mode java --web
+./astra-canvas render "@/projects/showcase/waterfront-atelier" --mode java --width 1920 --height 1400 --out out/spring.png
+./astra-canvas render "@/projects/showcase/waterfront-atelier" --mode java --param bridgeBays=5 --param towerFloors=2 --param spring=0 --out out/summer.png
+./astra-canvas export "@/projects/showcase/waterfront-atelier" --param bridgeBays=9 --param towerFloors=4 --out out/nine.schem
 ```
 
 ## 把观察转成参数
@@ -74,17 +74,17 @@ export default defineBuilding({
 | lotus、lamp | B400 浮荷、B971 四面宫灯 | 荷叶落水面，灯柱落地 |
 
 ```sh
-node src/cli/main.ts list "@/shared/paradise" --search 新天堂
-node src/cli/main.ts import ../astra-analysis/out/luna/schem/新天堂/building_38.schem --name 双檐阁试作 --crop 0,1,0,45,73,49 --out out/pavilion
-node src/cli/main.ts render out/pavilion --mode java --out out/pavilion.png
+./astra-canvas list "@/shared/paradise" --search 新天堂
+./astra-canvas import ../astra-analysis/out/luna/schem/新天堂/building_38.schem --name 双檐阁试作 --crop 0,1,0,45,73,49 --out out/pavilion
+./astra-canvas render out/pavilion --mode java --out out/pavilion.png
 ```
 
 导入后用普通的 `place` 组合。支点默认为裁剪后底面中央的整数格，`anchor: "min"` 使用底部最小角。裁剪范围是相对原始分件最小角的局部 XYZ，包含下界，不含上界。空气方块透明。可以在定义里写 `replace: { oak_stairs: "birch_stairs", spruce_wood: "air" }`。同类楼梯等可保留原属性。绕 Y 轴每 90 度旋转处理常见朝向、轴向、四面连接与铁轨，镜像、任意角度及特殊方块的全部朝向未保证。
 
 直接导入支持 Sponge v2/v3，解压上限 128 MiB，非空气格上限 900 万。Canvas 导出使用自身的 Java 数据版本，保留导入的方块状态字符串，不自动迁移所有旧版 ID。资源包没有模型的方块可能仅近似预览。原始世界偏移、实体、方块实体和生物群系不随单件转移。
 
-- [西街原貌](../buildings/projects/paradise/scene.ts)还原九个分件及原街景。用 `astra_engine.district` 按范围抽出后修正了两处归属，父场景仍还原原坐标差。源窗口为 `[1749,64,1478]` 至 `[1864,155,1617)`。导出忽略最上方三层空气，补齐后逐格比较。
-- [荷津](../buildings/projects/lotus-town/scene.ts)演示十件固定形状的素材在新布局中复用，可以和程序化构件混搭。
+- `西街原貌`还原九个分件及原街景。用 `astra_engine.district` 按范围抽出后修正了两处归属，父场景仍还原原坐标差。源窗口为 `[1749,64,1478]` 至 ``1864,155,1617)`。导出忽略最上方三层空气，补齐后逐格比较。
+- [荷津`演示十件固定形状的素材在新布局中复用，可以和程序化构件混搭。
 - 整图原样复原则在 astra-analysis 中用 `astra_engine.rebuild` 和可选的方块实体补充包。操作与限制见该仓库的 `docs/rebuild.md`。1,790 个分件可以回拼，1,163 个建筑候选仍需检查是否为一座完整的建筑。
 
 ## 新天堂实验记录

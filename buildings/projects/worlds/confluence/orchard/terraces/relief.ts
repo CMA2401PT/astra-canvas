@@ -5,7 +5,8 @@ import { ellipse, grain, limit, mix, noise, rect, smooth } from "./noise.ts"
 export const west = -192,
   north = -254,
   width = 318,
-  depth = 479
+  depth = 479,
+  BASE_Y = -6
 const cells = width * depth
 export const index = (x: number, z: number) => (z - north) * width + x - west
 
@@ -272,10 +273,24 @@ export function survey() {
         b = level[i + 1],
         c = level[i - width],
         d = level[i + width]
-      const lowest = Math.min(a, b, c, d, level[i])
-      slope[i] = Math.max(level[i] - lowest, Math.max(a, b, c, d) - level[i])
-      // 薄壳与低邻格重叠两层，露出的崖壁不会透天光。
-      bottom[i] = lowest - 2
+      const lowest4 = Math.min(a, b, c, d, level[i])
+      slope[i] = Math.max(level[i] - lowest4, Math.max(a, b, c, d) - level[i])
+
+      // 8 邻域穿透溪床与海湾：近海及溪岸岛基扎入水下基岩 BASE_Y，梯田陡坎严密搭接
+      let lowSolid = use[i] === 2 ? level[i] - 3 : level[i] - 1
+      let touchesSea = false
+      for (let dz = -1; dz <= 1; dz++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const ni = index(x + dx, z + dz)
+          if (!use[ni]) {
+            touchesSea = true
+            lowSolid = Math.min(lowSolid, -4)
+          } else {
+            const ns = use[ni] === 2 ? level[ni] - 3 : level[ni] - 1
+            if (ns < lowSolid) lowSolid = ns
+          }
+        }
+      bottom[i] = touchesSea ? BASE_Y : Math.max(BASE_Y, lowSolid - 3)
       if (use[i] === 4 && slope[i] > 4) use[i] = 3
     }
   for (const [x, z] of blossomSites)

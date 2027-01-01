@@ -1,0 +1,7 @@
+{
+  "category": "建筑",
+  "generator": true,
+  "tags": ["海港","骑楼","拱廊","码头建筑","商铺","水岸"],
+  "use": "bays 取 2–8 跨，baySpan 取 5–8 格，floors 取 1–4 层，depth 取 10–20 格，tone 选 0 海盐白、1 暖杏、2 晴湾青灰。首层底心 (y=0)，正立面朝 +Z。",
+  "sample": {"size":[29,20,18],"controls":["bays","baySpan","floors","depth","tone"]}
+}

@@ -21,6 +21,7 @@ const usage = `AstraCanvas · 统一工作台（只打开可信的 TS 作品）
   ./astra-canvas pack 作品目录 --out 新目录 [--defaults]
   ./astra-canvas import 模型.obj --out 新目录 [--mtl 颜色.mtl] [--solid] [--scale 数值]
   ./astra-canvas import 分件.schem --out 新目录 [--name 建筑名] [--crop x0,y0,z0,x1,y1,z1]
+  ./astra-canvas plate [--text 文案 | --math 公式 | --image 图片] --out 图版.ts [--scene] [--force]
   ./astra-canvas blocks [名称或ID] [--color '#rrggbb'] [--shape 形状] [--limit 16]
   ./astra-canvas bindings 作品目录 [--missing] [--file ./子目录/scene.ts] [--bind 键=方块名 | --unbind 键]
   ./astra-canvas export 作品目录 --out building.schem [--force]
@@ -71,6 +72,22 @@ const argsConfig = {
     defaults: { type: "boolean" },
     tree: { type: "boolean" },
     structure: { type: "boolean" },
+    // plate 子命令专用参数
+    text: { type: "string" },
+    math: { type: "string" },
+    image: { type: "string" },
+    thickness: { type: "string" },
+    font: { type: "string" },
+    weight: { type: "string" },
+    stroke: { type: "string" },
+    sample: { type: "string" },
+    alpha: { type: "string" },
+    matte: { type: "string" },
+    palette: { type: "string" },
+    colors: { type: "string" },
+    material: { type: "string" },
+    dither: { type: "boolean" },
+    scene: { type: "boolean" },
   },
 } as const
 
@@ -142,6 +159,11 @@ function printJson(value: unknown, pretty = true) {
 }
 
 const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
+  async plate({ values: v }) {
+    const { runPlateCommand } = await import("./plate.ts")
+    await runPlateCommand(v)
+  },
+
   async blocks({ path, values: v }) {
     const { blocks } = await import("./java.ts")
     printJson(await blocks(path, v.shape, v.color, v.limit))
@@ -188,7 +210,7 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
     if (!path || !v.out) throw Error(usage)
     if (/\.schem$/i.test(path)) {
       if (v.scale !== undefined || v.solid || v.mtl) throw Error("--scale、--solid 和 --mtl 仅用于 OBJ")
-      console.log("已导入 " + await importSchematic(dir, v.out, v))
+      console.log("已导入 " + (await importSchematic(dir, v.out, v)))
       return
     }
     if (v.name !== undefined || v.crop !== undefined) throw Error("--name 和 --crop 仅用于 .schem")
@@ -256,7 +278,7 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
   async render({ path, dir, options, mode, values: v }) {
     if (v.cover && (!path || v.out || v.param || v.seed !== undefined || v.solo || v.subtree))
       throw Error("--cover 需要指定建筑目录，使用默认造型，不接受 --out 或局部参数")
-    const [width, height] = parseRenderSize(v.cover ? {width:"640",height:"480",...v} : v)
+    const [width, height] = parseRenderSize(v.cover ? { width: "640", height: "480", ...v } : v)
     parsePick(v.pick)
     const out = v.cover ? join(covers, coverName(workspace(dir).entry)) : resolve(v.out ?? "view.png")
     if (v.cover) options.defaults = true
@@ -291,7 +313,14 @@ async function main() {
     positionals: [cmd, path, ...extra],
     values: v,
   } = parseArgs(argsConfig)
-  if (v.help || !cmd) return console.log(usage)
+  if (v.help) {
+    if (cmd === "plate") {
+      const { plateUsage } = await import("./plate.ts")
+      return console.log(plateUsage)
+    }
+    return console.log(usage)
+  }
+  if (!cmd) return console.log(usage)
   if ((extra.length && cmd !== "fit" && cmd !== "find") || !Object.hasOwn(commands, cmd)) throw Error(usage)
   if (v.search !== undefined && cmd !== "list") throw Error("--search 只用于 list")
   if (v.all !== undefined && cmd !== "find") throw Error("--all 只用于 find")
@@ -303,7 +332,7 @@ async function main() {
   const ctx: CommandContext = {
     path,
     extra,
-    dir: path ? resolveInput(path) : join(buildings, "projects", "worlds", "first-spring"),
+    dir: cmd !== "plate" && path ? resolveInput(path) : join(buildings, "projects", "worlds", "first-spring"),
     values: v,
     options: parseViewOptions(v),
     mode: parseMode(v.mode),

@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { clamp, grain, tau } from "../../voyage/craft.ts"
+import { clamp, grain, tau } from "@/shared/lib/joinery.ts"
 import { Mason, type Dye } from "./stone.ts"
 
 export interface Volume {

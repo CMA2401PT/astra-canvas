@@ -1,5 +1,5 @@
 import type { Fills, Point } from "astra-canvas"
-import { Joinery, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, seq, tau } from "@/shared/lib/joinery.ts"
 
 const { sin, cos, hypot, atan2, PI } = Math
 

@@ -1,8 +1,8 @@
 // 在交付用的方块表上检查视差与脚点。脚点是地面上方的位置，眼睛在该处再高 1.62 格。
 import assert from "node:assert/strict"
 import { composeProject, rasterize } from "astra-canvas"
-import { pack } from "../../voyage/visitors/pack.mjs"
-import { atlas } from "../edition/visit/grid.mjs"
+import { pack } from "../../../../../tools/visit/pack.mjs"
+import { atlas } from "../../../../../tools/visit/grid.mjs"
 import scene from "./scene.ts"
 import { groundPath, highPath, inlet, island, leftSeat, rightSeat } from "./site.ts"
 import { houses, loggia, streets } from "./quarter.ts"

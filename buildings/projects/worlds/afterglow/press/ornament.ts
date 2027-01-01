@@ -1,5 +1,5 @@
 import type { Fill, Palette, Point } from "astra-canvas"
-import { Joinery, grain, paints, seq, swatch } from "../../voyage/craft.ts"
+import { Joinery, grain, paints, seq, swatch } from "@/shared/lib/joinery.ts"
 
 export const pigments: Palette = {
   ...paints("stone", "chalk", "ash", "vellum", "paper", "shade", "wine", "persimmon", "copper", "bronze", "gold",

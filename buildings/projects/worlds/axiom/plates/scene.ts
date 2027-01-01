@@ -1,6 +1,5 @@
-import { defineBuilding, type Camera, type Part } from "astra-canvas"
+import { defineBuilding, planeLibrary, type Camera, type Part } from "astra-canvas"
 import art from "./art.ts"
-import { planeLibrary } from "./plane.ts"
 
 const { palette, fills, plane } = planeLibrary(art, { prefix: "etch", preview: "etcha6acac" })
 // 近乎不透光的墨面避免在近百格后的底板上投出第二套字。只给白墨与游标单独发光。

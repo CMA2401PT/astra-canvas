@@ -1,5 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { Joinery, beacon, grain, seq } from "../../voyage/craft.ts"
+import { Joinery, beacon, grain, seq } from "@/shared/lib/joinery.ts"
 
 const sheds: Point[] = [[-165, 11, 204], [-134, 11, 205], [-95, 11, 204]]
 const slips = [-169, -116, -76]

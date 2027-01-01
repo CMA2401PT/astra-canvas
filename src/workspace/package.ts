@@ -1,4 +1,4 @@
-import { bindingPath, buildingFiles } from "../java/files.ts"
+import { bindingPath, buildingFiles } from "./files.ts"
 import { constants, copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises"
 import { basename, dirname, join, relative, resolve } from "node:path"
 import { isFile, pathExists } from "./fs.ts"

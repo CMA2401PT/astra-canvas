@@ -1,3 +1,4 @@
+import { computeDeepBottom } from "@/shared/lib/relief.ts"
 import {
   W,
   D,
@@ -24,8 +25,11 @@ import { turbines } from "../terrain-plan.ts"
 import { waterways, heating } from "./deltas.ts"
 import { mountains, crag } from "./ridges.ts"
 
+export const BASE_Y = -18
+
 export interface Landscape {
   level: Int16Array
+  bed: Int16Array
   bottom: Int16Array
   slope: Uint8Array
   water: Float32Array
@@ -35,6 +39,7 @@ export interface Landscape {
 }
 const area = W * D
 let cached: Landscape | undefined
+
 // 用路线的有符号边距退让河谷两岸的树木。较低的栈道沿路放坡，高架桥保留下方水面。
 function rights() {
   const roads = new Float32Array(area).fill(24)
@@ -61,8 +66,7 @@ function rights() {
 export function land(): Landscape {
   if (cached) return cached
   const level = new Int16Array(area),
-    bottom = new Int16Array(area),
-    slope = new Uint8Array(area)
+    bed = new Int16Array(area)
   const water = waterways(),
     heat = heating(),
     mountainsBase = mountains(),
@@ -124,7 +128,16 @@ export function land(): Landscape {
         const ice = glacier * (102 + 18 * a + 9 * b + 4 * c)
         y = Math.max(y, ice + Math.min(y * 0.37, 10))
       }
-      level[i] = Math.round(y)
+      const rounded = Math.round(y)
+      level[i] = rounded
+      const onPerimeter = x < -X + 4 || x >= X - 4 || z < -Z + 4 || z >= Z - 4
+      if (bank <= 0 && (warm > 0 || onPerimeter)) {
+        const surface = rounded - 1
+        const channelDepth = Math.min(5, 2 + Math.floor(smooth(0, 14, -bank) * 3.4))
+        bed[i] = Math.max(BASE_Y + 4, surface - channelDepth)
+      } else {
+        bed[i] = rounded - 1
+      }
     }
   // 修平塔座，外沿顺接自然坡面。
   for (const [cx, cz] of turbines) {
@@ -133,24 +146,17 @@ export function land(): Landscape {
       for (let z = cz - 22; z <= cz + 22; z++) {
         const i = index(x, z)
         level[i] = Math.round(mix(pad, level[i], smooth(10, 22, dist(x - cx, z - cz))))
+        if (water[i] > 0) bed[i] = level[i] - 1
       }
   }
-  // 遮住地形背后的空腔，外框收口到零标高。内陆只补齐相邻低处能看见的垂直剖面。
-  for (let k = 0; k < D; k++)
-    for (let j = 0; j < W; j++) {
-      const i = k * W + j,
-        y = level[i]
-      const a = j > 0 ? level[i - 1] : y,
-        b = j < W - 1 ? level[i + 1] : y,
-        c = k > 0 ? level[i - W] : y,
-        d = k < D - 1 ? level[i + W] : y
-      const low = Math.min(a, b, c, d)
-      slope[i] = Math.max(y - low, Math.max(a, b, c, d) - y)
-      const edge = !j || !k || j === W - 1 || k === D - 1
-      // 与低邻格多搭接一层，使陡壁、冰底与斜坡都在六邻域内连成整体。
-      bottom[i] = edge ? 0 : Math.min(y, low) - 1
-    }
-  return (cached = { level, bottom, slope, water, heat, roads, sites })
+  // 密封沙盘地质包络：外框双层完整落至 BASE_Y (-18)，水下河岸 8 邻域自动向下砌筑实心岸壁至河床以下！
+  const { bottom, slope } = computeDeepBottom(level, W, D, {
+    baseY: BASE_Y,
+    crustDepth: 1,
+    borderWidth: 2,
+    solidSurfaceAt: (i) => (water[i] <= 0 && heat[i] > 0 ? bed[i] : level[i] - 1),
+  })
+  return (cached = { level, bed, bottom, slope, water, heat, roads, sites })
 }
 export const height = (x: number, z: number) => land().level[index(x, z)]
 

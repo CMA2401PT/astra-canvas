@@ -1,5 +1,5 @@
 import type { Fill, Point } from "astra-canvas"
-import { Joinery, clamp, seq } from "../../voyage/craft.ts"
+import { Joinery, clamp, seq } from "@/shared/lib/joinery.ts"
 
 // 从滚筒到收纸端，沿 +Z 方向先经过题字，再经过几行正文和落款。
 // 题字与发黄的纸边共用一张曲面，坡度变化时不会有字钉悬在纸面上。

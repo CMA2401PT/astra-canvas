@@ -1,4 +1,4 @@
-import { grain, wave } from "../../voyage/craft.ts"
+import { grain, wave } from "@/shared/lib/joinery.ts"
 import { Mason, type Dye } from "../harbor/stone.ts"
 
 // 弯曲的星图嵌在船首伸出的铜框里。地平线贴着太阳下缘，舷窗和上方屋檐会遮去两头的支架。

@@ -1,7 +1,8 @@
-import { ShapeUtils, Vector2, Vector3 } from "three"
-import { count, finite, point, positive, sincos } from "./math.ts"
-import type { Point } from "../scene/types.ts"
+import { CatmullRomCurve3, ShapeUtils, Vector2, Vector3 } from "three"
+import { add, count, cross, dot, finite, normalize3, point, positive, scale3, sincos, sub } from "./math.ts"
+import type { MeshForm, Point } from "./types.ts"
 
+export type { MeshForm }
 export { union, difference, intersection } from "./csg.ts"
 
 type XZ = readonly [number, number]
@@ -13,13 +14,6 @@ export interface Section {
   turn?: number
   /** 旋转后再平移截面中心。 */
   offset?: XZ
-}
-export interface MeshForm {
-  kind: "face"
-  points: Point[]
-  triangles: [number, number, number][]
-  solid: boolean
-  thickness?: number
 }
 
 export function rectangle(width: number, depth: number): Profile {
@@ -156,6 +150,118 @@ export function loft(
         triangles.push(base === 0 ? [a, b, c] : [a + base, c + base, b + base])
       }
     }
+  return form
+}
+
+export interface SweepOptions {
+  steps?: number
+  smooth?: boolean
+  solid?: boolean
+  thickness?: number
+  /** 沿脊线扭转角（度），可传常数或 t ∈ [0, 1] 的函数。 */
+  twist?: number | ((t: number) => number)
+}
+
+/**
+ * 沿任意三维空间曲线采用平行输运标架（Parallel Transport Frame）扫掠截面，避免 Frenet 标架在拐点翻转。
+ * profile 可传固定二维截面，或随归一化进度 t ∈ [0, 1] 动态变化的同顶点数截面函数。
+ */
+export function sweep(
+  spine: readonly Point[],
+  profile: Profile | ((t: number) => Profile),
+  { steps, smooth = true, solid = true, thickness = 0, twist = 0 }: SweepOptions = {},
+): MeshForm {
+  if (spine.length < 2) throw Error("三维扫掠至少需要两个脊线控制点")
+  const raw = spine.map((p) => point(p, "扫掠脊线点"))
+  const totalSegments = steps ?? (smooth && raw.length >= 3 ? (raw.length - 1) * 12 : raw.length - 1)
+  count(totalSegments, "扫掠段数")
+  const centers: Point[] =
+    smooth && raw.length >= 3
+      ? new CatmullRomCurve3(
+          raw.map((p) => new Vector3(...p)),
+          false,
+          "centripetal",
+        )
+          .getPoints(totalSegments)
+          .map((v) => v.toArray())
+      : Array.from({ length: totalSegments + 1 }, (_, i) => {
+          const s = (i / totalSegments) * (raw.length - 1)
+          const idx = Math.min(raw.length - 2, Math.floor(s))
+          const f = s - idx
+          return add(raw[idx], sub(raw[idx + 1], raw[idx]), f)
+        })
+
+  const evalProfile = (t: number) => {
+    const p = typeof profile === "function" ? profile(t) : profile
+    return checked({ y: t, profile: p }).pts
+  }
+  const firstPts = evalProfile(0)
+  const n = firstPts.length
+  if ((totalSegments + 1) * n > 1_000_000) throw Error("扫掠细分过多，请减少段数或截面顶点")
+
+  const tangents: Point[] = centers.map((c, i) => {
+    const prev = centers[Math.max(0, i - 1)]
+    const next = centers[Math.min(centers.length - 1, i + 1)]
+    return normalize3(sub(next, prev))
+  })
+
+  // 初始化垂直标架并沿曲线做最小旋转平行输运。
+  const t0 = tangents[0]
+  const ref: Point = Math.abs(t0[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]
+  let normal = normalize3(cross(ref, t0))
+  const form = blank(solid, thickness)
+  const { points, triangles } = form
+
+  for (let i = 0; i < centers.length; i++) {
+    const t = i / (centers.length - 1)
+    const tan = tangents[i]
+    if (i > 0) {
+      const prevTan = tangents[i - 1]
+      const axis = cross(prevTan, tan)
+      const sinA = Math.hypot(axis[0], axis[1], axis[2])
+      if (sinA > 1e-8) {
+        const k = scale3(axis, 1 / sinA)
+        const cosA = Math.max(-1, Math.min(1, dot(prevTan, tan)))
+        // Rodrigues rotation of normal around k
+        const term1 = scale3(normal, cosA)
+        const term2 = scale3(cross(k, normal), sinA)
+        const term3 = scale3(k, dot(k, normal) * (1 - cosA))
+        normal = normalize3(add(add(term1, term2), term3))
+      }
+      normal = normalize3(sub(normal, scale3(tan, dot(normal, tan))))
+    }
+    const binormal = normalize3(cross(tan, normal))
+    const angle = typeof twist === "function" ? twist(t) : twist * t
+    const [sin, cos] = sincos(angle)
+    const uAxis = add(scale3(normal, cos), scale3(binormal, sin))
+    const vAxis = add(scale3(binormal, cos), scale3(normal, -sin))
+
+    const ring = i === 0 ? firstPts : evalProfile(t)
+    if (ring.length !== n) throw Error("扫掠动态截面的顶点数量需保持一致")
+    const base = points.length
+    for (const pt of ring) {
+      // checked() 保证在 (x, z) 平面为逆时针正面积；沿 +tan 推进时保持法向朝外。
+      const world = add(add(centers[i], uAxis, pt.x), vAxis, -pt.y)
+      points.push(world)
+    }
+    if (base > 0) {
+      for (let k = 0; k < n; k++) {
+        const u = base + k,
+          v = base + ((k + 1) % n)
+        triangles.push([u - n, u, v - n], [v - n, u, v])
+      }
+    }
+  }
+
+  if (solid) {
+    const cap0 = ShapeUtils.triangulateShape(firstPts, [])
+    const lastPts = evalProfile(1)
+    const cap1 = ShapeUtils.triangulateShape(lastPts, [])
+    if (!cap0.length || !cap1.length) throw Error("无法闭合扫掠端面，请检查轮廓是否自交")
+    for (const [a, b, c] of cap0) triangles.push([a, b, c])
+    const endBase = points.length - n
+    for (const [a, b, c] of cap1) triangles.push([a + endBase, c + endBase, b + endBase])
+  }
   return form
 }
 

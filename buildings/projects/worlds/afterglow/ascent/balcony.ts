@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, grain, mix, seq } from "../../voyage/craft.ts"
+import { Joinery, grain, mix, seq } from "@/shared/lib/joinery.ts"
 import { ascentPath, galleryWalk, portWalk, scarfWalk } from "./path.ts"
 
 // 回弧前的窄桥向下弯进云里，最后一道拱与回廊入口齐平，不在入口另立一对灯柱。

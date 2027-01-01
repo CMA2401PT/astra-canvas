@@ -1,5 +1,5 @@
 import type { Fill, Point } from "astra-canvas"
-import { Joinery, seq } from "../../voyage/craft.ts"
+import { Joinery, seq } from "@/shared/lib/joinery.ts"
 import { lantern, roses } from "./ornament.ts"
 
 interface Hall {

@@ -1,5 +1,5 @@
 import type { Part, Point } from "astra-canvas"
-import { Joinery, grain, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, grain, seq, tau } from "@/shared/lib/joinery.ts"
 
 /** 房内低台抬一格，坐垫顶面正好保留旧窗的 Y=117。 */
 function upholstery(j: Joinery): void {

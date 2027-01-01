@@ -24,5 +24,9 @@
   "blush": "minecraft:white_wool",
   "baluster": "minecraft:dark_oak_fence",
   "oak": "minecraft:oak_planks",
-  "wood": "minecraft:spruce_planks"
+  "wood": "minecraft:spruce_planks",
+  "riverJade": "minecraft:cyan_stained_glass",
+  "riverTeal": "minecraft:cyan_stained_glass",
+  "riverDeep": "minecraft:dark_prismarine",
+  "riverFoam": "minecraft:snow_block"
 }

@@ -1,6 +1,6 @@
 /** 只改这里的文案和线稿，再运行 node buildings/axiom/plates/example/design.ts。 */
 import { fileURLToPath } from "node:url"
-import { imagePlane, savePlanes, textPlane } from "../compile.ts"
+import { imagePlane, savePlanes, textPlane } from "astra-canvas/plates"
 
 const border = `<svg xmlns="http://www.w3.org/2000/svg" width="340" height="60" fill="none"
     stroke="white" stroke-width="1.4" stroke-linejoin="round">

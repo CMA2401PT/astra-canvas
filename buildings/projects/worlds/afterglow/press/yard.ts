@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, grain, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, grain, seq, tau } from "@/shared/lib/joinery.ts"
 import { roses } from "./ornament.ts"
 
 // 两边各留一车纸。已印的一车用朱绳围好，空白纸卷那车正往机房推。

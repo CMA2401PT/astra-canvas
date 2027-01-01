@@ -1,5 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { Joinery, grain, seq, tau, wave } from "../../voyage/craft.ts"
+import { Joinery, grain, seq, tau, wave } from "@/shared/lib/joinery.ts"
 import { conservatory } from "./quarter.ts"
 
 const herbs = ["ruby", "coral", "rose", "sakura", "wisteria", "iris", "ivory", "saffron"]

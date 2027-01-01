@@ -1,5 +1,6 @@
 import { defineBuilding } from "astra-canvas"
 import basin from "./basin/scene.ts"
+import clouds from "./clouds/scene.ts"
 import wilds from "./wilds/scene.ts"
 import glacier from "./glacier/scene.ts"
 
@@ -17,16 +18,18 @@ import letters from "./journal/scene.ts"
 import gardener from "./gardener/scene.ts"
 import blind from "./hide/scene.ts"
 import hearth, { site as hearthSite } from "./hearth/scene.ts"
+
 export default defineBuilding({
   name: "初春号 · 电站开花的那一天",
   namespace: "first-spring",
   seed: 317,
   environment: "coast",
-  params: { forest: 1, bloom: 1, orchard: 1 },
+  params: { forest: 1, bloom: 1, orchard: 1, clouds: 1 },
   build(ctx) {
     const { place, params, seedFor } = ctx
     return [
       place("basin", basin, { params: { bloom: params.bloom } }),
+      ...(params.clouds > 0 ? [place("clouds", clouds)] : []),
       place("wilds", wilds, { seed: seedFor("wilds"), params: { forest: params.forest, orchard: params.orchard } }),
       place("glacier", glacier),
       place("links", bridges),

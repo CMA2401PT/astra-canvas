@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, mix, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, mix, seq, tau } from "@/shared/lib/joinery.ts"
 
 // 保留第二十五个小时。两根有弧度的铜梁从最宽处向月角渐收，最后各自只留一根金丝。
 function bow(t:number, radial:number, side:number):Point {

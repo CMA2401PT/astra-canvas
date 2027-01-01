@@ -1,5 +1,5 @@
 import { defineBuilding, type Point } from "astra-canvas"
-import { Joinery, lens, seq, swatch, tau, paints } from "../../voyage/craft.ts"
+import { Joinery, lens, seq, swatch, tau, paints } from "@/shared/lib/joinery.ts"
 import { sun } from "../stations.ts"
 
 export const probeSite: Point = [-325,984,10]

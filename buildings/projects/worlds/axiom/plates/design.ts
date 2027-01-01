@@ -1,7 +1,7 @@
 /** 修改下方源稿后运行 node buildings/axiom/plates/design.ts 重建 art.ts。 */
 import { fileURLToPath } from "node:url"
 import { bank, cylinderHead, harmonic, otto, piston, terminal } from "./drawings.ts"
-import { formulaPlane, imagePlane, savePlanes, textPlane } from "./compile.ts"
+import { formulaPlane, imagePlane, savePlanes, textPlane } from "astra-canvas/plates"
 
 const inks = {
   alpha: 0.13,

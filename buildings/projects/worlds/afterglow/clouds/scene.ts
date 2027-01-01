@@ -1,6 +1,6 @@
 import { defineBuilding } from "astra-canvas"
-import { lens } from "../../voyage/craft.ts"
-import { cloudPalette, formBank, type Bank } from "../../voyage/weather/volume.ts"
+import { lens } from "@/shared/lib/joinery.ts"
+import { cloudPalette, formBank, type Bank } from "@/shared/lib/clouds.ts"
 import { sun } from "../stations.ts"
 import { openings } from "./clearance.ts"
 

@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, seq, tau } from "@/shared/lib/joinery.ts"
 import { sun as dawn, reader as seat } from "../stations.ts"
 
 // 本馆内的点都相对于书墙圆心。云上的日心由全图给定。

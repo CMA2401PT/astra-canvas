@@ -1,12 +1,13 @@
 {
   "name": "astra-canvas",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "description": "Model architecture and landscapes with procedural voxel fills, editable scenes and headless views.",
   "exports": {
     ".": "./src/index.ts",
-    "./studio": "./src/index.ts"
+    "./engine": "./src/engine.ts",
+    "./plates": "./src/plates/compile.ts"
   },
   "engines": {
     "node": ">=24"

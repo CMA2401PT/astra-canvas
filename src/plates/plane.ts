@@ -1,5 +1,5 @@
-import type { Fills, Leaf, Palette, Point, Sampling, Transform } from "astra-canvas"
 import { inflateSync } from "fflate"
+import type { Fills, Leaf, Palette, Point, Sampling, Transform } from "../scene/types.ts"
 
 /** 从左上角逐行排列，0 为留空，其余为 inks 的下标 + 1。十六进制色会自动生成材质。 */
 export interface PlaneData {
@@ -10,7 +10,7 @@ export interface PlaneData {
   pixels: string // raw DEFLATE + base64
 }
 
-interface Placement {
+export interface PlanePlacement {
   at?: Point
   id?: string
   name?: string
@@ -21,7 +21,7 @@ interface Placement {
   outline?: boolean
 }
 
-/** 本模块只在作品内解码、采样。离线工具、字体和源图均可留在制作端。 */
+/** 运行时纯解码与体素采样（同构支持浏览器与 Node）。离线字体排版与源图编译留在 src/plates/compile.ts。 */
 export function planeLibrary<K extends string>(
   sheets: Record<K, PlaneData>,
   { prefix = "ink", glow = 0, preview }: { prefix?: string; glow?: number; preview?: string } = {},
@@ -56,7 +56,7 @@ export function planeLibrary<K extends string>(
   }
 
   /** at 为图版左上角底面。图向右沿 +X、向下沿 +Z，厚度沿 +Y，旋转以 at 为轴心。 */
-  function plane(key: K, options: Placement = {}): Leaf {
+  function plane(key: K, options: PlanePlacement = {}): Leaf {
     const { width, height, thickness = 1 } = sheets[key]
     const { id = key, name, at, rotate, scale, thickness: depth = thickness, sampling } = options
     const common = { id, name, fill: fillName(key), sampling, transform: { translate: at, rotate, scale } }

@@ -12,6 +12,7 @@ export interface Transform {
 
 export const ORIGIN: Point = [0, 0, 0]
 export const DEG = Math.PI / 180
+export const TAU = Math.PI * 2
 
 export function finite(n: number, name: string): number {
   if (!Number.isFinite(n)) throw new Error(name + " 必须是有限数")
@@ -49,7 +50,24 @@ export function cross(a: Point, b: Point): Point {
 export const map3 = (f: (i: number) => number): Point => [f(0), f(1), f(2)]
 export const sub = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 export const add = (a: Point, b: Point, k = 1): Point => [a[0] + k * b[0], a[1] + k * b[1], a[2] + k * b[2]]
-export const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
+export const scale3 = (a: Point, k: number): Point => [a[0] * k, a[1] * k, a[2] * k]
+export const length3 = (a: Point): number => Math.hypot(a[0], a[1], a[2])
+export function normalize3(a: Point): Point {
+  const len = length3(a)
+  return len > 1e-12 ? [a[0] / len, a[1] / len, a[2] / len] : [0, 1, 0]
+}
+
+export const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v))
+export const clamp01 = (v: number): number => Math.min(1, Math.max(0, v))
+export const lerp = (a: number, b: number, t: number): number => a + (b - a) * t
+
+/** Hermite 平滑阶跃函数：支持 edge0 < edge1 或 edge0 > edge1（反向衰减）。 */
+export function smoothstep(edge0: number, edge1: number, x: number): number {
+  if (edge0 === edge1) return x < edge0 ? 0 : 1
+  const t = clamp01((x - edge0) / (edge1 - edge0))
+  return t * t * (3 - 2 * t)
+}
+
 /** Projection of a box with half-size h onto the given axis. */
 export const projectedRadius = (axis: Point, h: Point) =>
   Math.abs(axis[0]) * h[0] + Math.abs(axis[1]) * h[1] + Math.abs(axis[2]) * h[2]
@@ -90,6 +108,14 @@ export function mixHash(n: number): number {
   n = Math.imul(n ^ (n >>> 16), 0x7feb352d)
   n = Math.imul(n ^ (n >>> 15), 0x846ca68b)
   return (n ^ (n >>> 16)) >>> 0
+}
+
+/** 用键名派生确定性 32 位无符号种子，增删相邻决策不会影响其余位置的随机结果。 */
+export function seedFor(seed: number, key: string | number): number {
+  let h = seed | 0
+  const label = String(key)
+  for (let i = 0; i < label.length; i++) h = Math.imul(h ^ label.charCodeAt(i), 0x01000193)
+  return mixHash(h)
 }
 
 /** 体素角点环境光遮蔽：两条邻边均被挡住时忽略对角格。 */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { rasterize, type Point } from "astra-canvas"
-import { offset } from "../../voyage/craft.ts"
+import { offset } from "@/shared/lib/joinery.ts"
 import library from "./scene.ts"
 import { companion, libraryOrigin, reader, sunlight } from "./skylight.ts"
 import { sun } from "./sun.ts"

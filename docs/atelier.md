@@ -7,13 +7,13 @@
 在 astra-canvas 下执行。看成品用 Java 或体素视图，模型视图只显示填充前的包围体。
 
 ```sh
-node src/cli/main.ts studio "@/projects/tingyun" --mode java --web
-node src/cli/main.ts render "@/shared/parts/chinese/joined-roof" --param form=4 --mode java --out out/ring.png
-node src/cli/main.ts export "@/shared/architecture/folk/mesa-barn" --param bays=4 --param vents=2 --out out/granary.schem
-node src/cli/main.ts export "@/projects/tingyun" --param rise=21 --param width=95 --param tone=1 --out out/grey.schem
+./astra-canvas studio "@/projects/showcase/waterfront-atelier" --mode java --web
+./astra-canvas render "@/shared/parts/chinese/joined-roof" --param form=4 --mode java --out out/ring.png
+./astra-canvas export "@/shared/architecture/folk/mesa-barn" --param bays=4 --param vents=2 --out out/granary.schem
+./astra-canvas export "@/projects/showcase/waterfront-atelier" --param rise=21 --param width=95 --param tone=1 --out out/grey.schem
 ```
 
-[听云阁](../buildings/projects/tingyun/scene.ts)把连檐水阁、月洞墙、迎风幡阶放到一座石台上。`width` 取 67 到 111 格，`rise` 是 12 到 26 格的台高，`tone` 取 0 为青瓦朱幡，1 为灰瓦青幡。改台高后，阶长和幡数跟着变。
+[听云阁](../buildings/projects/showcase/waterfront-atelier/scene.ts)把连檐水阁、月洞墙、迎风幡阶放到一座石台上。`width` 取 67 到 111 格，`rise` 是 12 到 26 格的台高，`tone` 取 0 为青瓦朱幡，1 为灰瓦青幡。改台高后，阶长和幡数跟着变。
 
 ## 几块屋面共用一条檐线
 

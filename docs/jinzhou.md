@@ -7,10 +7,10 @@
 在 astra-canvas 根目录运行。四个相机分别是 `river` 总览、`high` 折殿和连廊、`south` 灯市、`gate` 桥头望城门。
 
 ```sh
-node src/cli/main.ts studio "@/projects/towns/jinzhou" --mode java --web
-node src/cli/main.ts render "@/projects/towns/jinzhou" --camera river --mode java --width 2160 --height 1408 --out out/river.png
-node src/cli/main.ts export "@/projects/towns/jinzhou" --seed 125 --param spring=0 --out out/summer.schem
-node src/cli/main.ts pack "@/projects/towns/jinzhou" --out out/jinzhou-source
+./astra-canvas studio "@/projects/towns/jinzhou" --mode java --web
+./astra-canvas render "@/projects/towns/jinzhou" --camera river --mode java --width 2160 --height 1408 --out out/river.png
+./astra-canvas export "@/projects/towns/jinzhou" --seed 125 --param spring=0 --out out/summer.schem
+./astra-canvas pack "@/projects/towns/jinzhou" --out out/jinzhou-source
 ```
 
 | 种子 | 主殿 | 额外楼距 | 城门 | 布局 |
@@ -24,8 +24,8 @@ node src/cli/main.ts pack "@/projects/towns/jinzhou" --out out/jinzhou-source
 ## 只取一组
 
 ```sh
-node src/cli/main.ts render "@/shared/architecture/chinese/jin-ensemble" --param form=1 --param gap=15 --param mirror=1 --mode java --out out/twins.png
-node src/cli/main.ts render "@/shared/architecture/chinese/jin-court" --seed 37 --param market=1 --mode java --out out/shops.png
+./astra-canvas render "@/shared/architecture/chinese/jin-ensemble" --param form=1 --param gap=15 --param mirror=1 --mode java --out out/twins.png
+./astra-canvas render "@/shared/architecture/chinese/jin-court" --seed 37 --param market=1 --mode java --out out/shops.png
 ```
 
 在自己的场景里按楼位接路。局部格号从 0 计，格心坐标为格号加 0.5，门朝 +Z。楼群的地板占 Y=0 这一格。要接入顶面为 Y=18 的台基，平移 17 格。

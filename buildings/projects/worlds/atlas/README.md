@@ -22,7 +22,7 @@
 
 ## 改动一个片区
 
-[东南游园](islands/garden/scene.ts)的湖心栈道在 `islands/garden/landing` 交汇。四端都能吸附，拖住节点可以同步调整路面。两处水上旋转亭落在独立承台上。岛岸和湖床共用[原有的岸线控制点](terrain/lagoon.ts)，全城用 `terrain/garden-bed`，单开乐园用 `shore`。摩天轮、黄杨迷宫、南岬悬索桥和白帆信标可以在[共享素材](../../docs/assets.md)中直接找到。
+[东南游园](islands/garden/scene.ts)的湖心栈道在 `islands/garden/landing` 交汇。四端都能吸附，拖住节点可以同步调整路面。两处水上旋转亭落在独立承台上。岛岸和湖床共用[原有的岸线控制点](terrain/lagoon.ts)，全城用 `terrain/garden-bed`，单开乐园用 `shore`。摩天轮、黄杨迷宫、南岬悬索桥和白帆信标可以在[共享素材](../../../../docs/assets.md)中直接找到。
 
 ```sh
 ./astra-canvas evaluate "@/projects/worlds/atlas" --solo financial --tree

@@ -137,9 +137,9 @@ export default defineBuilding({
 | 旧导入 | 当前导入 |
 | --- | --- |
 | `@/park/tree`、`@/park/grove` | `@/shared/nature/trees/cherry-tree`、`@/shared/nature/trees/grove` |
-| `@/projects/harbor/tree`、`@/projects/harbor/district` | `@/shared/nature/trees/street-tree`、`@/shared/architecture/modern/district` |
-| `@/projects/harbor/cascade`、`@/projects/harbor/curtain` | `@/shared/architecture/modern/apartments`、`@/shared/architecture/modern/office` |
-| `@/projects/harbor/helix`、`@/projects/harbor/style.ts` | `@/shared/architecture/modern/helix-tower`、`@/shared/lib/harbor-style.ts` |
+| `@/projects/showcase/landscape-town/tree`、`@/projects/showcase/landscape-town/district` | `@/shared/nature/trees/street-tree`、`@/shared/architecture/modern/district` |
+| `@/projects/showcase/landscape-town/cascade`、`@/projects/showcase/landscape-town/curtain` | `@/shared/architecture/modern/apartments`、`@/shared/architecture/modern/office` |
+| `@/projects/showcase/landscape-town/helix`、`@/projects/showcase/landscape-town/style.ts` | `@/shared/architecture/modern/helix-tower`、`@/shared/lib/harbor-style.ts` |
 
 - 工作台从打开的入口向上查找最近的 `astra.json`。例如 `{ "library": "./我的建筑库" }` 以该配置文件为基准。没有配置时依次使用环境变量 `ASTRA_LIBRARY` 和仓库的 [buildings/](../buildings/)。直接在命令行输入 `@/` 路径时从当前工作目录查配置。
 - `./astra-canvas list` 列出当前建筑库的全部入口，`list "@/shared"` 只看共享建筑，`list --search "山樱"` 搜索名称或路径。`files` 只列出入口实际导入的依赖，包括目录菜单引用但暂时未放置的建筑。与编辑器使用相同的加载器。作品是可执行代码，只打开可信来源。

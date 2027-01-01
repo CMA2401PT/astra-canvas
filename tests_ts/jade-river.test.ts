@@ -33,6 +33,7 @@ test("听云渡集成青瓦厅堂、三券廊桥与提栅闸楼并无警告构�
   const doc = await loadDocument("@/projects/showcase/waterfront-atelier")
   assert.deepEqual(doc.warnings, [])
   assert(doc.sources.some((f) => f.includes("jade-hall")))
+  for (const key of ["quay-house", "quay-pergola", "arc-promenade", "sampan", "jin-veranda", "jin-pagoda"]) assert(doc.sources.some((f) => f.includes(key)), "missing " + key)
   assert(doc.sources.some((f) => f.includes("jade-bridge")))
   assert(doc.sources.some((f) => f.includes("arc-grille")))
   const { cells, warnings } = rasterize(doc.project)

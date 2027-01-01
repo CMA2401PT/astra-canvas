@@ -3,10 +3,10 @@
 从 11 张地图取样，保留可以独立复用的细节。12 件构件都能直接 `place`，也能单独渲染或导出。几何、材料和连接位置写在 `buildings/shared`，生成时无需原地图。地图作者安排的地形、天际线和叙事留给新作品自行设计。
 
 ```sh
-node src/cli/main.ts list "@/shared" --search "星轨"
-node src/cli/main.ts files "@/shared/architecture/folk/quay-house"
-node src/cli/main.ts render "@/projects/asterion" --mode java --camera inside --out out/orrery.png
-node src/cli/main.ts export "@/shared/architecture/chinese/akane-loft" --param floors=4 --param width=19 --seed 83 --out out/inn.schem
+./astra-canvas list "@/shared" --search "星轨"
+./astra-canvas files "@/shared/architecture/folk/quay-house"
+./astra-canvas render "@/projects/towns/solstice" --mode java --camera inside --out out/orrery.png
+./astra-canvas export "@/shared/architecture/chinese/akane-loft" --param floors=4 --param width=19 --seed 83 --out out/inn.schem
 ```
 
 ## 用两件搭出一座水边小楼
@@ -38,7 +38,7 @@ export default defineBuilding({
 
 ## 让星轨仪落进天窗下
 
-[昼星馆](../buildings/projects/asterion/scene.ts)把《The Roman City》的圆厅与短廊放在同一层，沿 +Z 主轴接入前阶。厅的半径是 22 格，天窗在相对地板 32 格处。把《阿曼》的斜轨和垂珠收成半径 10 格的陈设，台座落在地板上方一格。两侧镜台的中心距轴线 34 格，容纳《行星宝库》的斜镜筒。入口放一对《春之小径》的檐灯。
+[昼星馆](../buildings/projects/towns/solstice/scene.ts)把《The Roman City》的圆厅与短廊放在同一层，沿 +Z 主轴接入前阶。厅的半径是 22 格，天窗在相对地板 32 格处。把《阿曼》的斜轨和垂珠收成半径 10 格的陈设，台座落在地板上方一格。两侧镜台的中心距轴线 34 格，容纳《行星宝库》的斜镜筒。入口放一对《春之小径》的檐灯。
 
 整馆的 `angle` 控制两支镜筒，`tilt` 转动黄道，`tone` 联动屋顶、灯檐和仪器材质。可以从 `main` 看轮廓，用 `inside` 从厅内看星仪。机库另有同类用法，见 [flux-hangar](../buildings/shared/architecture/modern/flux-hangar/scene.ts) 中向上翻转的涡轮灯窗。
 

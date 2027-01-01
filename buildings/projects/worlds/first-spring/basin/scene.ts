@@ -8,19 +8,19 @@ function sheets(bloom: number) {
   const { level, bottom, water, heat } = land()
   function split(x: number, z: number, w: number, d: number) {
     let low = 999,
-      high = -1,
+      high = -999,
       watery = 0,
       grass = 0
     for (let a = x; a < x + w; a++)
       for (let b = z; b < z + d; b++) {
         const i = index(a, b)
-        low = Math.min(low, bottom[i], water[i] <= 0 && heat[i] > 0 ? level[i] - 2 : level[i] - 1)
+        low = Math.min(low, bottom[i])
         high = Math.max(high, level[i] + 1)
         if (water[i] <= 0) watery++
         else if (heat[i] > 0) grass++
       }
     if (
-      (w > 12 && d > 12 && high - low > 11) ||
+      (w > 12 && d > 12 && high - low > 16) ||
       (w > 8 && d > 8 && high - low > 48) ||
       (w > 28 && d > 28 && Math.max(watery, grass) < 0.8 * w * d && watery + grass > 0)
     ) {
@@ -83,6 +83,14 @@ export default defineBuilding({
       fitAspect: W / D,
       fov: 43,
       rect: [0.58, 0.7, 0.42, 0.3],
+    },
+    {
+      id: "cutaway",
+      name: "地层剖面",
+      eye: [195, 68, 690],
+      target: [18, -4, 495],
+      fov: 46,
+      rect: [0, 0, 1, 1],
     },
   ],
 })

@@ -1,9 +1,8 @@
 import { IDENTITY, compose, dot, map3, type Pose } from "./math.ts"
 import { pathPoints } from "./curves.ts"
-import { roadMesh } from "./road.ts"
+import { junctionBox, roadMesh } from "./road.ts"
 import { terrainField } from "./terrain.ts"
-import { junctionBox } from "../scene/roads.ts"
-import type { Camera, Leaf, Part, Point, Transform } from "../scene/types.ts"
+import type { Camera, Leaf, Part, Point, Transform } from "./types.ts"
 
 export interface Bounds {
   min: Point

@@ -75,7 +75,7 @@ node out/Visit/visit.mjs photo right --width=1200 > out/right.png
 ./node_modules/.bin/esbuild "$V/visitors/browser.mjs" --bundle --format=iife --global-name=Voyage --target=es2022 --outfile=out/reader.js
 ```
 
-如需更新随图画册与漫游，把新 `out/Visit` 中的生成文件复制到画册的 `Visit/`，把 `out/reader.js` 复制为 `Room/reader.js`。保留目标文件夹中的手册、画册和漫游界面文件。生成时使用的脚点与命名机位在 [build.mjs](visitors/build.mjs) 中。站在地面的近景朝向可在 [sight.mjs](visitors/sight.mjs) 调整。检查采用四向网格、1.8 格净高和最高一格的步差。游戏中的碰撞、重力和流体另由运行环境决定。
+如需更新随图画册与漫游，把新 `out/Visit` 中的生成文件复制到画册的 `Visit/`，把 `out/reader.js` 复制为 `Room/reader.js`。保留目标文件夹中的手册、画册和漫游界面文件。生成时使用的脚点与命名机位在 [build.mjs](visitors/build.mjs) 中。站在地面的近景朝向可在 `sight.mjs` 调整。检查采用四向网格、1.8 格净高和最高一格的步差。游戏中的碰撞、重力和流体另由运行环境决定。
 
 单件复核同样从 AstraCanvas 根目录运行。
 

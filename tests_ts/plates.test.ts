@@ -3,12 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { test } from "node:test"
-import { defineBuilding, rasterize, type Leaf } from "astra-canvas"
+import { defineBuilding, planeLibrary, type Leaf, type PlaneData } from "astra-canvas"
+import { rasterize } from "astra-canvas/engine"
+import { compilePlanes, formulaPlane, imagePlane, indexColors, mathML, textPlane } from "astra-canvas/plates"
 import { inflateSync } from "fflate"
-import { compilePlanes, formulaPlane, imagePlane, textPlane } from "./compile.ts"
-import { indexColors } from "./index-colors.ts"
-import { mathML } from "./math.ts"
-import { planeLibrary, type PlaneData } from "./plane.ts"
 
 const unpack = (data: PlaneData) => [...inflateSync(Buffer.from(data.pixels, "base64"))]
 const sample = {
@@ -86,7 +84,7 @@ test("嵌套分式、根号、希腊字母与格式错误", () => {
 })
 
 test("同一次离线排版处理中文、拉丁字母、公式、SVG 和 PNG", async (t) => {
-  const out = fileURLToPath(new URL("../../../../../out/axiom-plates", import.meta.url))
+  const out = fileURLToPath(new URL("../out/plates-test", import.meta.url))
   await mkdir(out, { recursive: true })
   const dir = await mkdtemp(join(out, "test-"))
   t.after(() => rm(dir, { recursive: true, force: true }))

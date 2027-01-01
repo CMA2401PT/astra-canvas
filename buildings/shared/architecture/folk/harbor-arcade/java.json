@@ -1,0 +1,16 @@
+{
+  "ashlar": "minecraft:sandstone",
+  "quoins": "minecraft:birch_planks",
+  "plaster0": "minecraft:smooth_quartz",
+  "plaster1": "minecraft:sandstone",
+  "plaster2": "minecraft:white_concrete",
+  "timber": "minecraft:spruce_planks",
+  "shutter": "minecraft:cyan_concrete",
+  "roof0": "minecraft:copper_block",
+  "roof1": "minecraft:tuff",
+  "pane": "minecraft:bone_block",
+  "iron": "minecraft:deepslate_tiles",
+  "gold": "minecraft:birch_planks",
+  "amber": "minecraft:ochre_froglight",
+  "paving": "minecraft:andesite"
+}

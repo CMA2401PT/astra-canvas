@@ -1,5 +1,5 @@
 import type { Fills, Point } from "astra-canvas"
-import { grain, Joinery, seq, tau } from "../../voyage/craft.ts"
+import { grain, Joinery, seq, tau } from "@/shared/lib/joinery.ts"
 
 const { abs, cos, floor, hypot, PI, round, sin } = Math
 const covers = [

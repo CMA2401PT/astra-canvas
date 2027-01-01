@@ -1,5 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { Joinery, beacon, grain, seq } from "../../voyage/craft.ts"
+import { Joinery, beacon, grain, seq } from "@/shared/lib/joinery.ts"
 import { hillside, index } from "./relief.ts"
 
 /** 同一块石阶同时承接小巷和廊桥。每隔八格的黄铜菱形嵌在路面，不妨碍行走。 */

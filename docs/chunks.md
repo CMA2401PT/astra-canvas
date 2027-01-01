@@ -2,7 +2,7 @@
 
 AstraCanvas 在常驻 Worker 中维护两层增量缓存：**叶子稀疏写入流** 与 **32³ 空间块网格**（原理见[架构说明](architecture.md#5-双层增量缓存srcvoxelchunkstssrcstudioviewportpreviewts)）。修改单栋楼的参数或手修一格时，无需重建整座城市。
 
-在[镜潮湾](../buildings/projects/harbor/scene.ts)中将 `block-0-0/lot-0-0` 的 `floors` 改为 22 后，可在浏览器控制台执行 `JSON.parse(document.body.dataset.stats)` 查看本次增量统计（移动摄像机不触发体素更新）：
+在[镜潮湾](../buildings/projects/showcase/landscape-town/scene.ts)中将 `block-0-0/lot-0-0` 的 `floors` 改为 22 后，可在浏览器控制台执行 `JSON.parse(document.body.dataset.stats)` 查看本次增量统计（移动摄像机不触发体素更新）：
 
 | 字段 | 说明 |
 | --- | --- |

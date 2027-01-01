@@ -1,7 +1,7 @@
 import type { Point } from "astra-canvas"
-import { grain, swatch } from "../../voyage/craft.ts"
+import { grain, swatch } from "@/shared/lib/joinery.ts"
 import { colors } from "../library/palette.ts"
-import { Shell } from "../../voyage/field.ts"
+import { Shell } from "@/shared/lib/sparse-grid.ts"
 
 export const pigments = {
   ...colors,

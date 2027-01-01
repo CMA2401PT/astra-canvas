@@ -1,5 +1,5 @@
 import type { Fill, Point } from "astra-canvas"
-import { Joinery, grain } from "../../voyage/craft.ts"
+import { Joinery, grain } from "@/shared/lib/joinery.ts"
 import { lantern } from "./ornament.ts"
 
 const pavement: Fill = {

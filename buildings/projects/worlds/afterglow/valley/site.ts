@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { offset } from "../../voyage/craft.ts"
+import { offset } from "@/shared/lib/joinery.ts"
 
 // 雪谷局部 X=0 是西岛中线。旧窗和两张座位从初春号平移而来，朝向仍然是南。
 export const island: Point = [-467, 0, 0]

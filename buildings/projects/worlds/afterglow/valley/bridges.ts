@@ -1,5 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { Joinery, beacon, clamp, mix, seq } from "../../voyage/craft.ts"
+import { Joinery, beacon, clamp, mix, seq } from "@/shared/lib/joinery.ts"
 import { hillside, index, survey } from "./relief.ts"
 import { groundPath, highPath } from "./site.ts"
 

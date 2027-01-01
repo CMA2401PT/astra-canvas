@@ -1,6 +1,6 @@
 import { defineBuilding, road, type Fill, type Point } from "astra-canvas"
-import { Joinery, lens, seq, beacon, paints, swatch, mix } from "../../voyage/craft.ts"
-import { survey } from "../../voyage/causeway/path.ts"
+import { Joinery, lens, seq, beacon, paints, swatch, mix } from "@/shared/lib/joinery.ts"
+import { survey } from "@/projects/worlds/voyage/causeway/path.ts"
 import { launch } from "../stations.ts"
 
 const west = survey([

@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { grain, tau } from "../../voyage/craft.ts"
+import { grain, tau } from "@/shared/lib/joinery.ts"
 import { Mason, type Dye } from "./stone.ts"
 import { type Volume } from "./folio.ts"
 

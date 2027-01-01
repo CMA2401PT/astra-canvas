@@ -180,6 +180,7 @@ export async function serve(dir: string, port = 0, readonly = false, options: Vi
   const initial = await loadDocument(dir, options)
   const { html, css, assets } = await clientAssets()
   const registry = new ProjectRegistry(initial, options)
+  const bindHost = process.env.ASTRA_HOST?.trim() || "127.0.0.1"
   let url = ""
   let pending = Promise.resolve()
 
@@ -294,11 +295,12 @@ export async function serve(dir: string, port = 0, readonly = false, options: Vi
 
   await new Promise<void>((ok, fail) => {
     server.once("error", fail)
-    server.listen(port, "127.0.0.1", ok)
+    server.listen(port, bindHost, ok)
   })
   const listener = server.address()
   if (!listener || typeof listener === "string") throw Error("无法启动预览")
-  url = "http://127.0.0.1:" + listener.port
+  const urlHost = bindHost.includes(":") && !bindHost.startsWith("[") ? "[" + bindHost + "]" : bindHost
+  url = "http://" + urlHost + ":" + listener.port
   return {
     url,
     doc: initial,

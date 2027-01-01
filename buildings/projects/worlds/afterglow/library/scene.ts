@@ -1,5 +1,5 @@
 import { defineBuilding } from "astra-canvas"
-import { Joinery, lens, translated } from "../../voyage/craft.ts"
+import { Joinery, lens, translated } from "@/shared/lib/joinery.ts"
 import { gardenFills } from "./gardens.ts"
 import { quays, quayFills } from "./quays.ts"
 import { galleryFills, wings } from "./wings.ts"

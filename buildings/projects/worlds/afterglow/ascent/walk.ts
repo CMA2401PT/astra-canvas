@@ -1,5 +1,5 @@
 import { road, type Fill, type Point } from "astra-canvas"
-import { Joinery, mix, seq } from "../../voyage/craft.ts"
+import { Joinery, mix, seq } from "@/shared/lib/joinery.ts"
 import { ascentPath, ballWalk, galleryWalk, pierRuns, portWalk, scarfWalk } from "./path.ts"
 
 type Course = typeof ascentPath

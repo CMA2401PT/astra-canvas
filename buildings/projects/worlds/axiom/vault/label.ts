@@ -1,6 +1,6 @@
 import { Form, point, cos, sin, tau, sample } from "../atelier.ts"
 import marks from "./marks.ts"
-import { planeLibrary } from "../plates/plane.ts"
+import { planeLibrary } from "astra-canvas"
 
 // 六角孔的两侧留给署名和四冲程，在主图下边缘形成一对很小的平衡点。
 export function label() {

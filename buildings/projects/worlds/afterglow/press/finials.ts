@@ -1,5 +1,5 @@
 import type { Fill, Point } from "astra-canvas"
-import { Joinery, seq, tau } from "../../voyage/craft.ts"
+import { Joinery, seq, tau } from "@/shared/lib/joinery.ts"
 import { roses } from "./ornament.ts"
 
 // 圆窗塔的背后嵌进正房。贴着边缘立双层窗，给东面留出一条能走到机身边的窄巷。

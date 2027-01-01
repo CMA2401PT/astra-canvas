@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, seq } from "../../voyage/craft.ts"
+import { Joinery, seq } from "@/shared/lib/joinery.ts"
 import { cherry, festoon, lamp, pine, silk } from "./gardens.ts"
 import { column } from "./rotunda.ts"
 

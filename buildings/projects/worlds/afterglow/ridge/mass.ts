@@ -1,6 +1,6 @@
 import { type Palette } from "astra-canvas"
-import { mist, Shell } from "../../voyage/field.ts"
-import { swatch, grain, clamp } from "../../voyage/craft.ts"
+import { mist, Shell } from "@/shared/lib/sparse-grid.ts"
+import { swatch, grain, clamp } from "@/shared/lib/joinery.ts"
 
 // 山脉在港口以北围成三道山坳，从每一条街出去都有不同的远山。
 // 每座峰依次给出东西位置、南北位置、标高与两边的延伸长度。

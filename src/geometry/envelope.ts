@@ -1,6 +1,5 @@
-import { seedFor } from "../scene/building.ts"
-import type { MeshForm } from "./forms.ts"
-import { add, cross, dot, finite, positive, sub, type Point, type Point2 } from "./math.ts"
+import { add, cross, dot, finite, positive, seedFor, sub, type Point, type Point2 } from "./math.ts"
+import type { MeshForm } from "./types.ts"
 
 /** 保留 nx*x + ny*y + nz*z <= d 的一侧。法向量不必是单位向量。 */
 export type EnvelopePlane = readonly [nx: number, ny: number, nz: number, d: number]

@@ -1,4 +1,5 @@
-import { defineBuilding, type Group, type Part, type Point } from "astra-canvas"
+import { defineBuilding, type BuildContext, type Group, type Node, type Part, type Point } from "astra-canvas"
+import cloudTree from "@/shared/nature/trees/cloud-tree"
 import frame from "./frame/scene.ts"
 import halo from "./halo/scene.ts"
 import { paints as vines } from "./frame/paints.ts"
@@ -7,9 +8,16 @@ import { paints } from "./paints.ts"
 // 「曦轮庭」 以正 Z 为入口。组 ID 也用于保存用户对某一扇翼、某一枚刻度的独立修改。
 const dialHeight = 20.5
 
-function court(): Group {
+function court(ctx: BuildContext): Node[] {
   const children: Part[] = [
-    { id: "lawn", name: "庭院与镜池", kind: "box", center: [0, 2.5, 0], size: [100, 5, 100], fill: "garden" },
+    { id: "lawn", name: "庭院与镜池石座", kind: "box", center: [0, 1, 0], size: [104, 8, 104], fill: "garden" },
+  ]
+  const trees: Node[] = []
+  const corners: Array<[number, number]> = [
+    [31.5, 31.5],
+    [31.5, -31.5],
+    [-31.5, -31.5],
+    [-31.5, 31.5],
   ]
   for (let i = 0; i < 4; i++) {
     const id = "corner" + i
@@ -27,15 +35,6 @@ function court(): Group {
           radius: 8.6,
           height: 2,
           fill: "flowerbed",
-        },
-        {
-          id: id + "-tree",
-          name: "春樱",
-          kind: "box",
-          center: [31.5, 11, 31.5],
-          size: [11, 12, 11],
-          fill: "tree",
-          params: { blossom: 0.68 },
         },
         { id: id + "-path", name: "步道", kind: "box", center: [0, 4, 34], size: [9, 1, 25], fill: "marble" },
         {
@@ -66,8 +65,18 @@ function court(): Group {
         },
       ],
     })
+    const [tx, tz] = corners[i]
+    const treeId = id + "-tree"
+    trees.push(
+      ctx.place(treeId, cloudTree, {
+        name: "四季春樱 " + (i + 1),
+        seed: ctx.seedFor(treeId),
+        params: { height: 15, width: 12, blossom: 1 },
+        transform: { translate: [Math.round(tx), 6, Math.round(tz)], rotate: i * 90 },
+      }),
+    )
   }
-  return { id: "court", name: "四季花园", kind: "group", children }
+  return [{ id: "court", name: "四季花园", kind: "group", children }, ...trees]
 }
 
 function hall(): Group {
@@ -262,7 +271,6 @@ function needle(): Group {
     },
     { id: "spark", name: "星火", kind: "point", center: [0, 121, 0], radius: 1.5, fill: "light" },
   ]
-  // 不同高度收束的晶棱，改变轮廓，也让旋转的高光从多个角度都能看到。
   for (let i = 0; i < 8; i++) {
     const at = (v: number, offset: number): Point => {
       const angle = (i * Math.PI) / 4 - v * 0.83
@@ -285,7 +293,7 @@ export default defineBuilding({
   name: "曦轮庭",
   selection: "crystal",
   seed: 26,
-  catalog: { frame, halo },
+  catalog: { frame, halo, cloudTree },
   fills: {
     garland: vines.garland,
     garden: paints.garden,
@@ -294,9 +302,10 @@ export default defineBuilding({
     dial: paints.dial,
     facet: paints.facet,
   },
-  build({ place }) {
+  build(ctx) {
+    const { place } = ctx
     return [
-      court(),
+      ...court(ctx),
       hall(),
       clock(),
       needle(),

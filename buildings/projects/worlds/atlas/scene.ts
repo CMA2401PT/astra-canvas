@@ -1,4 +1,5 @@
 import { defineBuilding, type Node } from "astra-canvas"
+import cloudBank from "@/shared/nature/sky/cloud-bank"
 import terrain from "./terrain/scene.ts"
 import islands from "./islands/scene.ts"
 import roads from "./roads/scene.ts"
@@ -17,7 +18,7 @@ export default defineBuilding({
   name: "星海图志",
   seed: 911,
   environment: "coast",
-  params: { height: 1, density: 0.96, forest: 1, relief: 1 },
+  params: { height: 1, density: 0.96, forest: 1, relief: 1, clouds: 1 },
   cameras: [
     {
       id: "map",
@@ -121,6 +122,22 @@ export default defineBuilding({
       parts.push(
         place("yacht-" + i, marina, { params: { mast: i % 2 }, transform: { translate: [x, 0, z], rotate: a } }),
       )
+    }
+    if (p.clouds > 0) {
+      for (const [i, [cx, cy, cz, span, rise, depth, rot]] of [
+        [240, 148, 168, 220, 62, 104, 8],
+        [560, 156, 156, 240, 68, 112, -5],
+        [880, 142, 164, 196, 58, 96, 11],
+      ].entries()) {
+        const id = "cloud-" + i
+        parts.push(
+          place(id, cloudBank, {
+            seed: seedFor(id),
+            params: { span, rise, depth, puffs: 8, shear: 0.24, tone: 0 },
+            transform: { translate: [cx, cy, cz], rotate: rot },
+          }),
+        )
+      }
     }
     return parts
   },

@@ -1,7 +1,7 @@
 import { defineBuilding } from "astra-canvas"
 import { finials, oriel } from "./finials.ts"
 import { yard } from "./yard.ts"
-import { Joinery, lens } from "../../voyage/craft.ts"
+import { Joinery, lens } from "@/shared/lib/joinery.ts"
 import { pigments, windows } from "./ornament.ts"
 import { machineHalls, roofs } from "./halls.ts"
 import { facade, frontFills } from "./facade.ts"

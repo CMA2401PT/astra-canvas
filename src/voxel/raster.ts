@@ -17,8 +17,8 @@ import type { Matrix, Point, Pose } from "../geometry/math.ts"
 import type { Leaf, Part, Project, Sampling, SchematicGrid, Voxels } from "../scene/types.ts"
 
 // 不构造整个场景的稠密网格。另限候选数量，避免很大的留空规则耗尽工作线程。
-export const MAX_CELLS = 9_000_000,
-  MAX_TESTS = 100_000_000,
+export const MAX_CELLS = 12_000_000,
+  MAX_TESTS = 140_000_000,
   MAX_LEAF_TESTS = 40_000_000
 
 // 用格层裁剪线段和三角形，避免斜线、斜面遍历整个三维包围盒。

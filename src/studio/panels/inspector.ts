@@ -20,7 +20,8 @@ export const kinds = {
   terrain: "实体地形",
 }
 
-export const features = { plain: "平原", mountain: "山体", river: "河流", lake: "湖泊" }
+export const features = { plain: "平原", mountain: "山体", ridge: "山脊", river: "河流", lake: "湖泊" }
+export const featureLabels: Record<TerrainShape["features"][number]["kind"], string> = { ...features, heightfield: "高度场" }
 
 export function insertPart(kind: Exclude<keyof typeof kinds, "road" | "terrain">, camera: Camera): Part {
   const center: Point = [0, 0, 0]
@@ -219,7 +220,7 @@ function vertexButtons(removable: boolean) {
 
 function terrainPanel(p: TerrainShape, index: number, selected: number) {
   const f = p.features[index]
-  const list = p.features.map((v, i) => [i, i + 1 + " · " + features[v.kind]])
+  const list = p.features.map((v, i) => [i, i + 1 + " · " + featureLabels[v.kind]])
   const water = "depth" in f
   const removable = water || p.features.some((v, i) => i !== index && !("depth" in v))
   return block(
@@ -238,8 +239,8 @@ function terrainPanel(p: TerrainShape, index: number, selected: number) {
       row(water ? "水面 Y" : f.kind === "mountain" ? "山脚 Y" : "地面 Y", num("feature.y", f.y)) +
       ("height" in f ? row("山高", num("feature.height", f.height, 0.01)) : "") +
       (water ? row("水深", num("feature.depth", f.depth, 0.01)) : "") +
-      (f.kind === "river"
-        ? row("河宽", num("feature.width", f.width, 0.01)) +
+      (f.kind === "river" || f.kind === "ridge"
+        ? row(f.kind === "river" ? "河宽" : "脊宽", num("feature.width", f.width, 0.01)) +
           row("路径", select("feature.smooth", { no: "折线", yes: "平滑曲线" }, f.smooth ? "yes" : "no"))
         : "") +
       note("拖动圆点调整轮廓。画河湖时会自动挖出河床和湖底。") +
@@ -252,7 +253,7 @@ function terrainPanel(p: TerrainShape, index: number, selected: number) {
           ),
         )
         .join("") +
-      vertexButtons(f.points.length > (f.kind === "river" ? 2 : 3)),
+      vertexButtons(f.points.length > (f.kind === "river" || f.kind === "ridge" ? 2 : 3)),
   )
 }
 

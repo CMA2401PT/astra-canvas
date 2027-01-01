@@ -1,4 +1,5 @@
 import { defineBuilding, terrainField, type Node } from "astra-canvas"
+import { Joinery } from "@/shared/lib/joinery.ts"
 import house from "@/shared/architecture/modern/city-house"
 import depot from "@/shared/architecture/modern/metro-depot"
 import inn from "@/shared/architecture/classical/arc-mansard"
@@ -13,7 +14,7 @@ import grove from "@/shared/nature/trees/grove"
 import block from "./block/scene.ts"
 import { enamel, streetFills, streetLife } from "./street.ts"
 import { quay, waterfront } from "./quay.ts"
-import { box, upperMast } from "./site.ts"
+import { upperMast } from "./site.ts"
 import { colors, landscape, summit, valley } from "./valley.ts"
 import { network, roadPaint } from "./roads.ts"
 import { forestFills, needles, woodland } from "./woodland.ts"
@@ -53,6 +54,7 @@ export default defineBuilding({
     const { params: { peak, waterways, lakeDepth, rise, blossom }, place } = ctx
     const land = valley(peak, waterways, lakeDepth)
     const field = terrainField(land)
+    const j = new Joinery()
     const parts: Node[] = [
       land, ...network(field, rise), ...(waterways ? quay(field) : []),
       place("station", depot, {
@@ -93,14 +95,25 @@ export default defineBuilding({
       const params = { width: 13, depth: y ? 9 : 11, stilts: 2, pitch: 2, tone }
       const { front, stilts } = cottagePlan(params)
       parts.push(place("cottage-" + x, cottage, { params, transform: { translate: [x, y, z] } }))
-      for (let i = 1; i <= stilts; ++i) {
-        const h = stilts + 1 - i
-        parts.push(box(`steps-${x}-${i}`, [x + 0.5, y + h / 2, z + front + i + 0.5], [5, h, 1], "oak"))
-      }
+      j.stairFlight("cottage-steps-" + x, {
+        at: [x + 0.5, y, z + front + stilts + 1],
+        width: 5,
+        rise: stilts,
+        run: stilts,
+        rotate: 180,
+        treadFill: "oak",
+        cheekFill: "wood",
+      })
     }
-    for (let i = 1; i <= 5; i++) {
-      parts.push(box("trail-step-" + i, [-80.5 - i, i / 2, -34.5], [1, i, 3], "ashlar"))
-    }
-    return [...parts, ...woodland(ctx, field), ...streetLife(rise)]
+    j.stairFlight("trail-steps", {
+      at: [-81, 0, -34.5],
+      width: 3,
+      rise: 5,
+      run: 5,
+      rotate: -90,
+      treadFill: "coping",
+      cheekFill: "ashlar",
+    })
+    return [...parts, ...j.parts, ...woodland(ctx, field), ...streetLife(rise)]
   },
 })

@@ -83,7 +83,10 @@ export async function bundle(
     format: "esm",
     metafile: true,
     logLevel: "silent",
-    alias: { "astra-canvas/studio": join(app, "src/index.ts"), "astra-canvas": join(app, "src/index.ts") },
+    alias: {
+      "astra-canvas/engine": join(app, "src/engine.ts"),
+      "astra-canvas": join(app, "src/index.ts"),
+    },
   })
   let text = result.outputFiles[0].text
   if (workspace) {

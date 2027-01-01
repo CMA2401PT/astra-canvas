@@ -1,5 +1,5 @@
 import type { Point } from "astra-canvas"
-import { Joinery, grain, mix, seq } from "../../voyage/craft.ts"
+import { Joinery, grain, mix, seq } from "@/shared/lib/joinery.ts"
 import { ascentPath } from "./path.ts"
 
 type Page = (u: number, v: number) => Point

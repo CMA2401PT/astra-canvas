@@ -8,9 +8,9 @@
 ./astra-canvas list "@/shared" --search "层羽"
 ./astra-canvas files "@/shared/landmarks/fantasy/seraph-vigil"
 ./astra-canvas export "@/shared/architecture/classical/seraph-arch" --param width=25 --param glass=1 --out out/star-window.schem
-./astra-canvas render "@/projects/vesper" --camera hall --mode java --out out/hall.png
-./astra-canvas export "@/projects/vesper" --param night=1 --out out/dusk.schem
-./astra-canvas export "@/projects/lantern-quay" --out out/dock.schem
+./astra-canvas render "@/projects/showcase/celestial-hall" --camera hall --mode java --out out/hall.png
+./astra-canvas export "@/projects/showcase/celestial-hall" --param night=1 --out out/dusk.schem
+./astra-canvas export "@/projects/showcase/waterfront-atelier" --out out/dock.schem
 ```
 
 ## 先试一段可以延长的索道
@@ -39,8 +39,8 @@ export default defineBuilding({
 
 ## 把不同地图的细节放进一件新作品
 
-- [灯市渡](../buildings/projects/lantern-quay/scene.ts)把《熔岩骨龙》的桥亭和流苏灯冠、《连结城镇》的旅馆、《天堂门》的曲桥、《天空之境》的花灯放在同一对渡口。两岸石面在 Y=7 和 9，桥端坐标是 `(−14,7,11)` 和 `(14,9,11)`。桥弯向外侧，摊位留在转弯前。两端台阶各自通向 Y=3 的小船台。水面用静态玻璃表现。成品为 81×57×58 格。
-- [暮星门](../buildings/projects/vesper/scene.ts)的八角门殿独立设计。殿顶与像底共用 Y=53，四角各有一盏棱晶供灯。吊炉从 Y=48 向下垂，灯盘从 Y=7 向上托，二者对准天使。白昼守望像为 205×229×125 格，`night=1` 切到执剑像和红铜门殿，为 203×228×125 格。
+- [灯市渡](../buildings/projects/showcase/waterfront-atelier/scene.ts)把《熔岩骨龙》的桥亭和流苏灯冠、《连结城镇》的旅馆、《天堂门》的曲桥、《天空之境》的花灯放在同一对渡口。两岸石面在 Y=7 和 9，桥端坐标是 `(−14,7,11)` 和 `(14,9,11)`。桥弯向外侧，摊位留在转弯前。两端台阶各自通向 Y=3 的小船台。水面用静态玻璃表现。成品为 81×57×58 格。
+- [暮星门](../buildings/projects/showcase/celestial-hall/scene.ts)的八角门殿独立设计。殿顶与像底共用 Y=53，四角各有一盏棱晶供灯。吊炉从 Y=48 向下垂，灯盘从 Y=7 向上托，二者对准天使。白昼守望像为 205×229×125 格，`night=1` 切到执剑像和红铜门殿，为 203×228×125 格。
 - [双环游龙](../buildings/shared/landmarks/fantasy/wyrm-orbit/scene.ts)和[托松木龙](../buildings/shared/landmarks/fantasy/wyrm-grove/scene.ts)共用[后颈定位的龙首](../buildings/shared/parts/special/wyrm-mouth/scene.ts)。一条按手绘脊线在空中回旋，一条从树池拱起，用龙背托住树冠。可以把龙首单独装上屋脊，先用 `mouthPlan` 算出下颌底线。
 
 ## 换翼与换装

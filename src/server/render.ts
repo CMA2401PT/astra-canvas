@@ -59,7 +59,7 @@ export async function capture(browser: Browser, service: Awaited<ReturnType<type
     await page.waitForFunction(() => document.body.dataset.result, null, { timeout: 120000 })
     const data = await page.evaluate(() => ({ ...document.body.dataset }))
     if (data.result !== "ok") throw Error(data.result)
-    const image = await page.screenshot(shot.cover ? { type: "jpeg", quality: 88 } : { type: "png" })
+    const image = await page.screenshot(shot.cover ? { type: "jpeg", quality: 88, timeout: 120000, animations: "disabled" } : { type: "png", timeout: 120000, animations: "disabled" })
     return {
       image,
       mode,

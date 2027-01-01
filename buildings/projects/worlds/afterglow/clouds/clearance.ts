@@ -1,7 +1,7 @@
 import type { Point } from "astra-canvas"
 import { ascentSamples } from "../ascent/path.ts"
 import { sun, inJet, reader } from "../stations.ts"
-import { swiftStops } from "../../voyage/swift/flight.ts"
+import { swiftStops } from "@/projects/worlds/voyage/swift/flight.ts"
 
 const paths: Point[][] = Array.from({length:960},(_,h)=>ascentSamples.filter(([,y])=>Math.abs(y+2-h)<27))
 const [wx, wy, wz] = inJet(swiftStops.window)

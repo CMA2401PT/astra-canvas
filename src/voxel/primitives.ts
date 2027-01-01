@@ -1,9 +1,8 @@
 import { Box3, DoubleSide, Matrix4, Ray, Vector3 } from "three"
 import { MeshBVH } from "three-mesh-bvh"
 import { indexedSolid } from "../geometry/solid-mesh.ts"
-import { roadPrimitives } from "../geometry/road.ts"
+import { junctionBox } from "../geometry/road.ts"
 import { terrainField, type TerrainShape, type TerrainColumn } from "../geometry/terrain.ts"
-import { junctionBox } from "../scene/roads.ts"
 import { faceTriangles, pathPoints } from "../geometry/curves.ts"
 import {
   map3,
@@ -18,7 +17,8 @@ import {
   sub,
   type Point,
 } from "../geometry/math.ts"
-import type { Leaf, Shape } from "../scene/types.ts"
+import type { Leaf, Shape } from "../geometry/types.ts"
+import { roadPrimitives } from "./road.ts"
 
 const length = (p: Point) => Math.hypot(p[0], p[1], p[2])
 const near = (d: number, h: number) => Math.max(0, Math.abs(d) - h)

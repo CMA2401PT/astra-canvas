@@ -1,16 +1,4 @@
-import {
-  defineBuilding,
-  terrain,
-  plain,
-  lake,
-  river,
-  mountain,
-  terrainField,
-  road,
-  type Node,
-  type Point2,
-} from "astra-canvas"
-import { decor } from "./decor.ts"
+import { defineBuilding, road, terrainField, type Node, type Point2 } from "astra-canvas"
 import pagoda from "@/shared/architecture/chinese/jin-pagoda"
 import hall from "@/shared/architecture/chinese/jade-hall"
 import ensemble, { ensemblePlan } from "@/shared/architecture/chinese/jin-ensemble"
@@ -20,6 +8,7 @@ import house from "@/shared/architecture/chinese/jin-house"
 import walk from "@/shared/parts/chinese/jin-walk"
 import tree from "@/shared/nature/trees/cloud-tree"
 import boat from "@/shared/props/decor/sampan"
+import { jinzhouFills, jinzhouPalette, jinzhouTerrain } from "./valley.ts"
 
 export default defineBuilding({
   name: "锦州 · 云津阙",
@@ -27,6 +16,8 @@ export default defineBuilding({
   seed: 616,
   params: { gap: -1, peak: 0, spring: 1, gateBays: 0, mirror: -1 },
   catalog: { ensemble, palace, house, court, walk, tree, boat },
+  palette: jinzhouPalette,
+  fills: jinzhouFills,
   cameras: [
     {
       id: "river",
@@ -68,100 +59,6 @@ export default defineBuilding({
       rect: [0.7, 0.67, 0.3, 0.33],
     },
   ],
-  fills: {
-    ...decor,
-    base: {
-      name: "须弥石座、白石栏板",
-      preview: "slate",
-      apply({ local, params: { x0, x1, z0, z1, top, entry }, random }) {
-        const [x, y, z] = local.map(Math.floor)
-        const edge = Math.min(x - x0, x1 - x, z - z0, z1 - z)
-        const t = x === x0 || x === x1 ? z : x
-        if (y > top) {
-          if (edge || (z === z1 && Math.abs(x - entry) <= 10)) return
-          if (t % 6 === 0) return y === top + 3 ? "step" : "limestone"
-          if (y <= top + 2) return y === top + 1 ? "rail" : "step"
-          return
-        }
-        if (y === top)
-          return edge < 2
-            ? "limestone"
-            : edge === 2
-              ? "graphite"
-              : x % 11 === 0 || z % 11 === 0
-                ? "marble"
-                : "silver"
-        if (y === top - 1 || y === 2) return "limestone"
-        if (y === top - 2 || y === 3) return "graphite"
-        if (t % 9 === 0 && !edge) return "granite"
-        return random() < 0.18 ? "rock" : "slate"
-      },
-    },
-    stairs: {
-      name: "螭陛",
-      preview: "limestone",
-      apply({ local: [u, v, w], params: { top } }) {
-        const x = Math.abs(Math.floor(u)),
-          h = top - 1 - Math.floor(w),
-          y = Math.floor(v)
-        if (x >= 9) return y <= h + 2 ? "limestone" : undefined
-        if (y > h) return
-        if (y === h) return x === 7 || x === 8 ? "slate" : x === 5 ? "limestone" : "marble"
-        return "slate"
-      },
-    },
-    avenue: {
-      name: "青石御路",
-      preview: "marble",
-      apply({ road, random }) {
-        const a = Math.abs(road?.offset ?? 0)
-        if (a > 7) return "limestone"
-        if (a > 6) return "graphite"
-        if (a < 0.6) return "tile"
-        return random() < 0.2 ? "silver" : "marble"
-      },
-    },
-    arch: {
-      name: "三曲石桥",
-      preview: "marble",
-      apply({ local }) {
-        const [x, y, z] = local.map(Math.floor)
-        const a = Math.abs(z),
-          edge = Math.abs(x)
-        const top = Math.max(0, 6 - Math.floor(a / 4))
-        if (y === top) return edge >= 6 ? "limestone" : Math.abs(x) === 4 ? "silver" : "marble"
-        if (y > top) {
-          if (edge > 5 && a % 4 === 0 && y <= top + 3) return y === top + 3 ? "step" : "limestone"
-          return edge > 5 && y === top + 1 ? "rail" : undefined
-        }
-        if (a < 18 && y < Math.round(4 - 9 * (a / 18) ** 2)) return
-        return edge === 6 && y === top - 1 ? "graphite" : "slate"
-      },
-    },
-    lights: {
-      name: "宫灯",
-      preview: "lantern",
-      apply({ local }) {
-        const [x, y, z] = local.map(Math.floor),
-          corner = x && z
-        if (y === 0) return "slate"
-        if (y <= 4) return !x && !z ? "ebony" : undefined
-        if (y === 5 || y === 9) return "brass"
-        return corner ? "clay" : "lantern"
-      },
-    },
-    flower: {
-      name: "水上芙蕖",
-      preview: "blossom",
-      apply({ local: [x, y, z], random }) {
-        const r = Math.hypot(x, z),
-          a = Math.atan2(z, x)
-        if (y < 1) return r < 6 && Math.cos(a) < 0.94 ? (random() > 0.3 ? "moss" : "leaf") : undefined
-        if (r < 1 && y < 3) return "gold"
-        if (r < 2.8 + Math.cos(a * 5 + y) && y < 4 - r * 0.35) return y > 2 ? "blush" : "blossom"
-      },
-    },
-  },
   build({ params: p, place, seedFor, random }) {
     const mirror = p.mirror < 0 ? +(random("mirror") > 0.5) : +!!p.mirror
     const gap = p.gap < 0 ? Math.floor(random("space") * 4) * 4 : Math.max(0, Math.min(12, Math.round(p.gap)))
@@ -173,106 +70,11 @@ export default defineBuilding({
     const turn = mirror ? -1 : 1
     const gateBays = p.gateBays || 5 + 2 * Math.floor(random("gates") * 3),
       g = ensemblePlan(seedFor("gate"), { form: 2, bays: gateBays })
-    const ridge = (points: Point2[], height: number) =>
-      mountain(
-        points.map(([x, z]) => [x * turn, z]),
-        { height, y: 1 },
-      )
-    const land = terrain(
-      "island",
-      [
-        plain(
-          [
-            [-223, -65],
-            [-221, -143],
-            [-166, -203],
-            [-53, -222],
-            [92, -214],
-            [162, -199],
-            [215, -116],
-            [220, -5],
-            [207, 77],
-            [223, 139],
-            [184, 190],
-            [65, 203],
-            [-37, 199],
-            [-170, 190],
-            [-215, 155],
-            [-227, 65],
-            [-210, 8],
-          ],
-          { y: 1 },
-        ),
-        ridge(
-          [
-            [-204, -131],
-            [-151, -196],
-            [-11, -221],
-            [119, -196],
-            [64, -180],
-            [-110, -176],
-            [-161, -125],
-          ],
-          31,
-        ),
-        ridge(
-          [
-            [-202, -121],
-            [-167, -188],
-            [-86, -206],
-            [-108, -142],
-            [-148, -122],
-          ],
-          31,
-        ),
-        ridge(
-          [
-            [156, -166],
-            [213, -107],
-            [216, -13],
-            [183, -21],
-            [160, -67],
-          ],
-          30,
-        ),
-        river(
-          [
-            [-240, 115],
-            [-156, 119],
-            [-76, 111],
-            [0, 118],
-            [63, 119],
-            [136, 112],
-            [239, 134],
-          ],
-          { width: 34, y: -2, depth: 3 },
-        ),
-        lake(
-          [
-            [-219, 105],
-            [-184, 90],
-            [-146, 106],
-            [-142, 145],
-            [-201, 160],
-          ],
-          { y: -2, depth: 3 },
-        ),
-        lake(
-          [
-            [115, 111],
-            [167, 92],
-            [212, 103],
-            [225, 141],
-            [186, 164],
-            [127, 141],
-          ],
-          { y: -2, depth: 3 },
-        ),
-      ],
-      { base: -6 },
-    )
+
+    const land = jinzhouTerrain(turn)
     const nodes: Node[] = [land],
       field = terrainField(land)
+
     const plant = (id: string, x: number, z: number, h: number, bloom: boolean, y?: number) => {
       const c = field.column(x + 0.5, z + 0.5)
       if (!c || c.water != null) return
@@ -284,6 +86,7 @@ export default defineBuilding({
         }),
       )
     }
+
     function path(id: string, points: Point2[], width = 9) {
       nodes.push(
         road(
@@ -293,65 +96,18 @@ export default defineBuilding({
         ),
       )
     }
-    path(
-      "procession",
-      [
-        [0, -14],
-        [0, 96],
-      ],
-      17,
-    )
-    path(
-      "harbor",
-      [
-        [0, 142],
-        [0, 192],
-      ],
-      17,
-    )
+
+    path("procession", [[0, -14], [0, 96]], 17)
+    path("harbor", [[0, 142], [0, 192]], 17)
     path(
       "market-street",
-      [
-        [-174, 72],
-        [-136, 69],
-        [-64, 61],
-        [0, 46],
-        [60, 54],
-        [112, 65],
-        [175, 72],
-      ],
+      [[-174, 72], [-136, 69], [-64, 61], [0, 46], [60, 54], [112, 65], [175, 72]],
       8,
     )
-    path(
-      "stone-quay",
-      [
-        [-152, 81],
-        [-62, 82],
-        [0, 88],
-        [98, 81],
-        [167, 79],
-      ],
-      7,
-    )
-    path(
-      "canal-street",
-      [
-        [-136, 150],
-        [-80, 143],
-        [0, 148],
-        [118, 144],
-      ],
-      7,
-    )
-    path(
-      "shops",
-      [
-        [-130, 184],
-        [0, 188],
-        [143, 183],
-      ],
-      8,
-    )
+    path("stone-quay", [[-152, 81], [-62, 82], [0, 88], [98, 81], [167, 79]], 7)
+    path("canal-street", [[-136, 150], [-80, 143], [0, 148], [118, 144]], 7)
+    path("shops", [[-130, 184], [0, 188], [143, 183]], 8)
+
     function terrace(id: string, x0: number, x1: number, z0: number, z1: number, top: number, entry: number) {
       nodes.push({
         id: id + "-base",
@@ -371,19 +127,18 @@ export default defineBuilding({
         transform: face(entry, 0, z1 + 1),
       })
     }
+
     const x0 = group.west - 12,
       x1 = group.east + 12,
       back = group.north - 47
     terrace("main", x0, x1, back, 0, 17, 0)
-    nodes.push(
-      place("crown", ensemble, { seed: seedFor("crown"), params: main, transform: face(0, 17, -43) }),
-    )
+    nodes.push(place("crown", ensemble, { seed: seedFor("crown"), params: main, transform: face(0, 17, -43) }))
+
     const side = turn * 114
     const south = twins.halls[1].x + side
     terrace("pagoda", side - 38, side + 38, twins.north - 97, twins.south - 88, 9, south)
-    nodes.push(
-      place("twins", ensemble, { seed: seedFor("twins"), params: east, transform: face(side, 9, -92) }),
-    )
+    nodes.push(place("twins", ensemble, { seed: seedFor("twins"), params: east, transform: face(side, 9, -92) }))
+
     const flank = group.halls[1].x
     for (const [i, x, z, y] of [
       [0, flank + 17 * turn, back + 55, 17],
@@ -394,6 +149,7 @@ export default defineBuilding({
     ]) {
       plant("court-tree-" + i, x, z, 24 + i * 2, i % 2 === 0, y + 1)
     }
+
     nodes.push(
       place("gate", ensemble, {
         seed: seedFor("gate"),
@@ -401,6 +157,7 @@ export default defineBuilding({
         transform: face(0, 0, 65),
       }),
     )
+
     for (const s of [-1, 1]) {
       const end = 172,
         start = g.east - 5
@@ -410,22 +167,18 @@ export default defineBuilding({
           params: { kind: 2, gate: 1, length },
           transform: face(s * (start + Math.floor(length / 2)), 0, 67),
         }),
-      )
-      nodes.push(
         place("return-" + s, walk, {
           params: { kind: 2, gate: 1, length: 97 },
           transform: face(s * end, 0, 19, 90),
         }),
-      )
-      nodes.push({
-        id: "tower-lip-" + s,
-        kind: "box",
-        fill: "base",
-        params: { x0: s * end - 20, x1: s * end + 20, z0: 45, z1: 89, top: 16, entry: 999 },
-        center: [s * end + 0.5, 10, 67.5],
-        size: [41, 20, 45],
-      })
-      nodes.push(
+        {
+          id: "tower-lip-" + s,
+          kind: "box",
+          fill: "base",
+          params: { x0: s * end - 20, x1: s * end + 20, z0: 45, z1: 89, top: 16, entry: 999 },
+          center: [s * end + 0.5, 10, 67.5],
+          size: [41, 20, 45],
+        },
         place("watch-" + s, palace, {
           seed: seedFor("watch-" + s),
           params: { bays: 3, floors: 1, style: s > 0 ? 0 : 2 },
@@ -433,8 +186,7 @@ export default defineBuilding({
         }),
       )
     }
-    // 院子的地块由平台、城墙和仪道夹出来。与主楼同时镜像，保留东侧双塔脚下的开敞地。
-    // 保持靠外城墙的一边不动，内侧随门楼翼角后退。
+
     const retreat = (edge: number) => Math.max(0, Math.ceil((g.east + 5 - edge) / 2))
     const left = retreat(52),
       right = retreat(58)
@@ -452,6 +204,7 @@ export default defineBuilding({
         }),
       )
     }
+
     for (const s of [-1, 1]) {
       const west = s < 0
       const trade = 3 + (seedFor("quay/count/" + s) % 2)
@@ -486,6 +239,7 @@ export default defineBuilding({
         plant("lane-" + s + "-" + i, s * x, z, 17 + Math.round(random(s * 100 + i) * 17), i % 3 !== 1)
       }
     }
+
     for (const [i, x, z] of [
       [0, 0, 118],
       [1, -106, 115],
@@ -533,29 +287,13 @@ export default defineBuilding({
         transform: face(x, -2, z),
       })
     }
-    // 两侧小门有各自的石板支路。门洞和御道之间以灯柱标出仪仗范围。
+
     for (const s of [-1, 1]) {
       const sideGate = Math.floor(g.east * 0.56) * s
-      path(
-        "side-path-" + s,
-        [
-          [s * 8, 29],
-          [sideGate, 43],
-          [sideGate, 84],
-          [s * 6, 89],
-        ],
-        6,
-      )
+      path("side-path-" + s, [[s * 8, 29], [sideGate, 43], [sideGate, 84], [s * 6, 89]], 6)
     }
     for (const s of [-1, 1])
-      for (const [i, z] of [
-        24,
-        Math.min(39, 62 - g.south),
-        Math.max(91, 68 + g.south),
-        149,
-        168,
-        182,
-      ].entries()) {
+      for (const [i, z] of [24, Math.min(39, 62 - g.south), Math.max(91, 68 + g.south), 149, 168, 182].entries()) {
         nodes.push({
           id: "lamp-" + s + "-" + i,
           kind: "box",
@@ -565,40 +303,41 @@ export default defineBuilding({
           transform: face(s * 10, 1, z),
         })
       }
-    // 西山塔与水榭。两岸用小尺度的檐和幡，衬出城楼的尺度。
+
     const summit = -140 * turn
-    nodes.push({
-      id: "peak-base",
-      kind: "box",
-      fill: "foot",
-      center: [0.5, -18, 0.5],
-      size: [43, 40, 43],
-      transform: face(summit, 33, -150),
-    })
     nodes.push(
+      {
+        id: "peak-base",
+        kind: "box",
+        fill: "foot",
+        center: [0.5, -18, 0.5],
+        size: [43, 40, 43],
+        transform: face(summit, 33, -150),
+      },
       place("spire", pagoda, {
         seed: seedFor("spire"),
         params: { floors: 5, tone: 0 },
         transform: face(summit, 33, -150),
       }),
     )
+
     for (const s of [-1, 1]) {
       const x = s * 175
-      nodes.push({
-        id: "stage-" + s,
-        kind: "box",
-        fill: "bank",
-        center: [0.5, -2, 0.5],
-        size: [25, 8, 25],
-        transform: face(x, 1, 122),
-      })
       nodes.push(
+        {
+          id: "stage-" + s,
+          kind: "box",
+          fill: "bank",
+          center: [0.5, -2, 0.5],
+          size: [25, 8, 25],
+          transform: face(x, 1, 122),
+        },
         place("water-" + s, hall, {
           params: { bays: 1, rows: 1, open: 1, centerBay: 9 },
           transform: face(x, 1, 122),
         }),
+        { id: "planks-" + s, kind: "box", fill: "oak", size: [7, 2, 24], center: [x + 0.5, 1, 99] },
       )
-      nodes.push({ id: "planks-" + s, kind: "box", fill: "oak", size: [7, 2, 24], center: [x + 0.5, 1, 99] })
       for (const [i, at] of [
         [0, 10],
         [1, g.east - 9],
@@ -615,18 +354,18 @@ export default defineBuilding({
           transform: face(s * at, i > 1 ? 3 : 4, depth),
         })
       }
-      for (const x of [52, 114]) {
+      for (const bx of [52, 114]) {
         nodes.push({
-          id: "lanterns-" + s + "-" + x,
+          id: "lanterns-" + s + "-" + bx,
           kind: "box",
           fill: "string",
           size: [49, 12, 3],
           center: [0.5, 6, 0.5],
           params: { w: 24 },
-          transform: face(x * s, 1, 186),
+          transform: face(bx * s, 1, 186),
         })
       }
-      for (const [i, x, z, h] of [
+      for (const [i, px, pz, h] of [
         [0, 16, 159, 20],
         [1, 85, 146, 20],
         [2, 147, 170, 25],
@@ -638,7 +377,7 @@ export default defineBuilding({
         [8, 64, -48, 26],
         [9, 57, -107, 22],
       ]) {
-        plant("silk-" + s + "-" + i, x * s, z, h, i % 2 === 0 || i === 5)
+        plant("silk-" + s + "-" + i, px * s, pz, h, i % 2 === 0 || i === 5)
       }
       for (const z of [-26, -116])
         nodes.push({
@@ -650,6 +389,7 @@ export default defineBuilding({
           transform: face(side + 24 * s, 9, z),
         })
     }
+
     for (const z of [-60, -89, -115, -147])
       plant("gorge-" + z, 54 * turn, z, 22 + Math.round(8 * random(z)), random(z + 2) < 0.5)
     for (const [i, x, z] of [
