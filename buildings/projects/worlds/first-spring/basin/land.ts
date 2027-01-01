@@ -27,7 +27,6 @@ import { mountains, crag } from "./ridges.ts"
 
 export const BASE_Y = -22
 export const TILE_STRIDE = 64
-export const PLINTH_H = 3
 
 export interface Landscape {
   level: Int16Array
@@ -151,15 +150,13 @@ export function land(): Landscape {
         if (water[i] > 0) bed[i] = level[i] - 1
       }
   }
-  // 厚实沙盘地质体：
-  // 1. 整个中央盆地、花洲、河床、聚变站与算力园区（level <= 12，占全图 60%+）100% 全实心直通 BASE_Y (-22)，零空腔；
-  // 2. 高山峰峦拥有 14 格厚实连续片麻岩层 + 每 64×64 分块六面封闭地质岩芯隔墙 + 全图 100% 封底深板岩基座！
+  // 100% 实心片麻岩地质体：
+  // 1. 中央盆地、花洲、河床与外沿剖面逐格采样折叠地层直至 BASE_Y (-22)；
+  // 2. 高山峰峦表层 14 格精细片麻岩地层之下，由 solidColumnSpans 以 slate0 实心基岩全量贯通至 BASE_Y。
   const { bottom, slope } = computeDeepBottom(level, W, D, {
     baseY: BASE_Y,
     crustDepth: 14,
     borderWidth: 2,
-    bulkheadStride: TILE_STRIDE,
-    plinthHeight: PLINTH_H,
     fullSolidBelowY: 12,
     solidSurfaceAt: (i) => (water[i] <= 0 ? bed[i] : level[i] - 1),
   })

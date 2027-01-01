@@ -1,8 +1,8 @@
 import { defineBuilding, type Node, type Sample } from "astra-canvas"
-import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
+import { solidColumnSpans } from "@/shared/lib/relief.ts"
 import { box, clamp, enamel, line, noise, paint, path } from "../atelier.ts"
 import { sunX, sunZ } from "../dawn/scene.ts"
-import { BASE_Y, PLINTH_H, height as landHeight, isSunriseBulkhead } from "../islands/relief.ts"
+import { BASE_Y, height as landHeight, isSunriseBorder } from "../islands/relief.ts"
 
 const sky = ["trench", "deep", "twilight", "lapis", "cove", "shallows", "cyan", "lagoon", "aqua"]
 const light = ["twilight", "mauve", "rose", "salmon", "orange", "gilt", "lamp", "pearl"]
@@ -19,7 +19,7 @@ function shoreFactor(x: number, z: number) {
 }
 
 function seaBottomAt(x: number, z: number, shore: number): number {
-  if (isSunriseBulkhead(x, z)) return BASE_Y
+  if (isSunriseBorder(x, z)) return BASE_Y
   const bedY = shore >= 0.32 ? -2 - Math.min(3, Math.floor((1 - shore) * 5)) : -4
   return Math.max(BASE_Y, bedY - 2)
 }
@@ -27,7 +27,7 @@ function seaBottomAt(x: number, z: number, shore: number): number {
 function tideColumnSpans(x: number, z: number) {
   if (x < -640 || x >= 640 || z < -480 || z >= 480) return
   if (landHeight(x, z) > 0) return
-  return dioramaColumnSpans(seaBottomAt(x, z, shoreFactor(x, z)), -1, BASE_Y, PLINTH_H)
+  return solidColumnSpans(seaBottomAt(x, z, shoreFactor(x, z)), -1, BASE_Y, "soot")
 }
 
 function tide({ local: [lx, ly, lz], random }: Sample) {
@@ -35,11 +35,10 @@ function tide({ local: [lx, ly, lz], random }: Sample) {
     y = Math.floor(ly),
     z = Math.floor(lz)
   if (y > -1 || y < BASE_Y || landHeight(x, z) > 0) return
-  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) return y <= BASE_Y + 1 ? "soot" : "brass"
 
   const shore = shoreFactor(x, z)
   const bot = seaBottomAt(x, z, shore)
-  if (y < bot) return
+  if (y < bot) return "soot"
 
   if (y < -1) {
     const bedY = shore >= 0.32 ? -2 - Math.min(3, Math.floor((1 - shore) * 5)) : -4

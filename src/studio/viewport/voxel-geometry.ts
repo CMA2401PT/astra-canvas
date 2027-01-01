@@ -3,8 +3,11 @@ import { patterns, noise, pixel, strength } from "./patterns.ts"
 import * as T from "three"
 import type { Material, Palette, Point, Voxels } from "../../scene/types.ts"
 
-// 给六面、十二边、八角的邻格查询留一圈边距。紧凑场景用连续下标，稀疏场景仅索引已占用格。
+import { SectionVolume } from "../../voxel/section.ts"
+
+// 给六面、十二边、八角的邻格查询留一圈边距。紧凑模型用连续数组，超大跨度退回到 16^3 分块体素卷。
 function neighbours(c: Int32Array, materials: Material[]) {
+  if (!c.length) return () => undefined
   let x0 = Infinity,
     y0 = Infinity,
     z0 = Infinity
@@ -27,14 +30,17 @@ function neighbours(c: Int32Array, materials: Material[]) {
     const ids = materials.length < 256 ? new Uint8Array(size) : new Uint16Array(size)
     for (let i = 0; i < c.length; i += 5) ids[offset(c[i], c[i + 1], c[i + 2])] = c[i + 3] + 1
     return (x: number, y: number, z: number) => {
+      if (x < x0 - 1 || x > x1 + 1 || y < y0 - 1 || y > y1 + 1 || z < z0 - 1 || z > z1 + 1) return undefined
       const id = ids[offset(x, y, z)]
       return id ? materials[id - 1] : undefined
     }
   }
-  const key = Number.isSafeInteger(size) ? offset : (x: number, y: number, z: number) => x + "," + y + "," + z
-  const map = new Map<string | number, Material>()
-  for (let i = 0; i < c.length; i += 5) map.set(key(c[i], c[i + 1], c[i + 2]), materials[c[i + 3]])
-  return (x: number, y: number, z: number) => map.get(key(x, y, z))
+  const vol = new SectionVolume(c.length / 5 + 1)
+  for (let i = 0; i < c.length; i += 5) vol.write(c[i], c[i + 1], c[i + 2], c[i + 3], 0)
+  return (x: number, y: number, z: number) => {
+    const hit = vol.get(x, y, z)
+    return hit ? materials[hit.material] : undefined
+  }
 }
 
 // 每个纹样提供八档强度，共用一张贴图，避免为每个方块创建单独材质。

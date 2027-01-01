@@ -17,8 +17,8 @@
 ## 常用命令
 
 ```bash
-./astra-canvas summary "@/projects/worlds/afterglow"
-./astra-canvas render "@/projects/worlds/afterglow" out/afterglow.png --camera whole
+./astra-canvas evaluate "@/projects/worlds/afterglow"
+./astra-canvas render "@/projects/worlds/afterglow" --tier basic --camera whole --out out/afterglow.png --force
 ```
 
 漫游导出与离线游览工具已统一提炼至仓库顶层 [`tools/visit/`](../../../../tools/visit/) 与 [`tools/minecraft/`](../../../../tools/minecraft/)。

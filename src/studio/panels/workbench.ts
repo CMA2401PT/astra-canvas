@@ -34,17 +34,19 @@ export function placeMenus() {
   if (creation.matches(":popover-open")) positionMenu(creation, element("add"), false)
 }
 
-export function bindWorkbench(reveal: () => void) {
+export function bindWorkbench(onToggle: () => void) {
   launcher.onclick = () => {
     scene(left.hidden)
-    if (!left.hidden) reveal()
+    onToggle()
   }
   element("close-left").onclick = () => {
     scene(false)
+    onToggle()
     launcher.focus({ preventScroll: true })
   }
   element("close-right").onclick = () => {
     right.hidden = true
+    onToggle()
     launcher.focus({ preventScroll: true })
   }
   small.onchange = () => {

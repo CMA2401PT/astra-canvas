@@ -12,8 +12,10 @@ import {
   road,
   terrain,
 } from "../src/index.ts"
-import { buildModel, buildVoxels } from "../src/studio/viewport/graphics.ts"
+import { buildModel } from "../src/studio/viewport/graphics.ts"
 import { ChunkRaster, type Tile } from "../src/voxel/chunks.ts"
+import { SECTION_MASK, SECTION_SHIFT, SECTION_VOL } from "../src/voxel/section.ts"
+import { rasterizeVolume } from "../src/voxel/raster.ts"
 
 test("只用 XZ 坐标就能在平原上铺路，填充能直接查询河床与水面", () => {
   const source = defineBuilding({
@@ -114,17 +116,29 @@ test("先声明道路再放路口，嵌套实例分别按自己的变换和修�
   assert.equal(patch.stats.recomputed, 2)
   for (const key of patch.removed) tiles.delete(key)
   for (const tile of patch.changed) tiles.set(tile.key, tile)
-  function contents(parts: Iterable<Pick<Tile, "cells" | "sources">>, materials: string[]) {
+  function contents(parts: Iterable<Tile>, materials: string[]) {
     const result = new Map<string, string>()
-    for (const { cells, sources } of parts) {
-      for (let i = 0; i < cells.length; i += 5) {
-        result.set(cells.subarray(i, i + 3).join(","), materials[cells[i + 3]] + "/" + sources[cells[i + 4]])
+    for (const tile of parts) {
+      const bx = tile.sx << SECTION_SHIFT,
+        by = tile.sy << SECTION_SHIFT,
+        bz = tile.sz << SECTION_SHIFT
+      for (let p = 0; p < SECTION_VOL; p++) {
+        const m = tile.mats ? tile.matPalette[tile.mats[p]] : tile.matPalette[0]
+        if (m < 0) continue
+        const s = tile.srcs ? tile.srcPalette[tile.srcs[p]] : tile.srcPalette[0]
+        result.set(
+          (bx + (p >> 8)) + "," + (by + (p & SECTION_MASK)) + "," + (bz + ((p >> 4) & SECTION_MASK)),
+          materials[m] + "/" + (tile.sources[s] ?? ""),
+        )
       }
     }
     return result
   }
   const full = rasterize(town, edits)
-  assert.deepEqual(contents(tiles.values(), patch.materials), contents([full], full.materials))
+  const expected = new Map<string, string>()
+  for (let i = 0; i < full.cells.length; i += 5)
+    expected.set(full.cells.subarray(i, i + 3).join(","), full.materials[full.cells[i + 3]] + "/" + full.sources[full.cells[i + 4]])
+  assert.deepEqual(contents(tiles.values(), patch.materials), expected)
 })
 
 test("显式路宽优先，端点可改接另一处路口，也能解除两端的吸附", () => {
@@ -177,26 +191,32 @@ test("模型与体素都能拾取地表、水面、路口和跨湖桥面，桥�
     },
   })
   const { project } = composeProject(source)
-  for (const scene of [buildModel(project), buildVoxels(project, rasterize(source))]) {
-    try {
-      const down = (x: number, z: number, y = 10) =>
-        scene.pick(new Raycaster(new Vector3(x, y, z), new Vector3(0, -1, 0)))
-      const ground = down(6.5, 4.5)
-      assert.equal(ground?.id, "land")
-      assert.equal(ground.point.y, 2)
-      const cross = down(-7.5, 0.5)
-      assert.equal(cross?.id, "cross")
-      assert.equal(cross.point.y, 7)
-      const deck = down(0.5, 0.5)
-      assert.equal(deck?.id, "bridge")
-      assert.equal(deck.point.y, 7)
-      const water = down(0.5, 0.5, 5)
-      assert.equal(water?.id, "land")
-      assert.equal(water.material, "water")
-      assert.equal(water.point.y, 0)
-      assert.equal(down(0.5, 0.5, -0.5)?.point.y, -2)
-    } finally {
-      scene.dispose()
-    }
+  const model = buildModel(project)
+  try {
+    const down = (x: number, z: number, y = 10) =>
+      model.pick(new Raycaster(new Vector3(x, y, z), new Vector3(0, -1, 0)))
+    const ground = down(6.5, 4.5)
+    assert.equal(ground?.id, "land")
+    assert.equal(ground.point.y, 2)
+    const cross = down(-7.5, 0.5)
+    assert.equal(cross?.id, "cross")
+    assert.equal(cross.point.y, 7)
+    const deck = down(0.5, 0.5)
+    assert.equal(deck?.id, "bridge")
+    assert.equal(deck.point.y, 7)
+    const water = down(0.5, 0.5, 5)
+    assert.equal(water?.id, "land")
+    assert.equal(water.material, "water")
+    assert.equal(water.point.y, 0)
+    assert.equal(down(0.5, 0.5, -0.5)?.point.y, -2)
+  } finally {
+    model.dispose()
   }
+  const { volume, materials, sources } = rasterizeVolume(project)
+  assert.equal(sources[volume.get(6, 1, 4)!.source], "land")
+  assert.equal(sources[volume.get(-8, 6, 0)!.source], "cross")
+  assert.equal(sources[volume.get(0, 6, 0)!.source], "bridge")
+  assert.equal(volume.get(0, 4, 0), undefined)
+  assert.equal(materials[volume.get(0, -1, 0)!.material], "water")
+  assert.equal(sources[volume.get(0, -1, 0)!.source], "land")
 })

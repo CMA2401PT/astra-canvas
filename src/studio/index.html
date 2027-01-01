@@ -40,6 +40,258 @@
       </div>
       <div id="properties"></div>
     </aside>
+    <div id="render-bar" class="panel" role="toolbar" aria-label="渲染控制">
+      <div class="render-tiers" data-active="shading" role="radiogroup" aria-label="渲染档位">
+        <span class="render-tier-pill" aria-hidden="true"></span>
+        <button class="render-tier" role="radio" aria-checked="false" data-tier="voxel" title="纯色体素预览（关闭贴图、阴影与反射）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+          <span>体素</span>
+        </button>
+        <button class="render-tier" role="radio" aria-checked="false" data-tier="basic" title="基础渲染（关闭光追阴影、雾与水反）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z" fill="currentColor" fill-opacity="0.14"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/><path d="M12 12l8-4.5v9L12 21z" fill="currentColor" fill-opacity="0.22"/></svg>
+          <span>基础</span>
+        </button>
+        <button class="render-tier" role="radio" aria-checked="true" data-tier="shading" title="光影渲染（硬阴影、远景雾与水面反射）">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M4.8 4.8l1.6 1.6M17.6 17.6l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.8 19.2l1.6-1.6M17.6 6.4l1.6-1.6"/></svg>
+          <span>光影</span>
+        </button>
+      </div>
+      <div class="render-quick">
+        <button id="render-ortho" aria-pressed="false" title="切换正交 / 透视投影" aria-label="切换正交投影">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16M12 5v14" stroke-dasharray="2.5 2"/></svg>
+        </button>
+        <button id="render-accumulate" aria-pressed="false" title="静止累积（软阴影与全局漫反射反弹）" aria-label="静止累积">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
+        </button>
+        <button id="render-photo" aria-pressed="false" title="累积多采样拍照（再点保存，Esc 取消）" aria-label="累积拍照">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.5h6.8L17 8h3a1.5 1.5 0 0 1 1.5 1.5v8.5A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9.5A1.5 1.5 0 0 1 4 8z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+        </button>
+        <button id="render-export" title="按输出倍率与超采样导出 PNG" aria-label="导出高清画面">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="1.8"/><circle cx="8.8" cy="9.5" r="1.4"/><path d="M20.5 15.5l-4.6-4.6-5.2 5.2-2.6-2.6-4.6 4.6"/></svg>
+        </button>
+        <button id="render-open-settings" aria-expanded="false" aria-controls="render-settings" title="太阳、光照、大气与相机设置" aria-label="渲染设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h4M12 12h8M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
+        </button>
+      </div>
+      <div class="render-sun-strip">
+        <button id="render-time-flow" aria-pressed="false" title="昼夜时间流逝" aria-label="时间流逝">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>
+        </button>
+        <input id="render-time" type="range" min="0" max="24" step="0.05" value="10.2" aria-label="太阳时刻" />
+        <output id="render-time-value">固定</output>
+      </div>
+      <div id="render-status" role="status" hidden></div>
+    </div>
+    <div id="render-settings" class="panel" popover="manual" role="dialog" aria-label="渲染与镜头设置">
+      <div class="render-sheet-top">
+        <span>渲染与镜头</span>
+        <button id="render-close-settings" title="关闭渲染设置" aria-label="关闭渲染设置">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <div id="render-mode-hint" class="render-model-hint" hidden>当前为几何草模；切到底部「体素」或「Java」视图可启用光追、累积与大气调节。</div>
+      <div class="render-tabs" role="tablist" aria-label="渲染设置分组">
+        <button class="render-tab" role="tab" aria-selected="true" data-render-tab="camera">相机</button>
+        <button class="render-tab" role="tab" aria-selected="false" data-render-tab="light">光照</button>
+        <button class="render-tab" role="tab" aria-selected="false" data-render-tab="atmosphere">大气</button>
+        <button class="render-tab" role="tab" aria-selected="false" data-render-tab="output">输出</button>
+      </div>
+      <div class="render-tab-body" id="render-panel-camera" role="tabpanel">
+        <div class="render-seg" role="group" aria-label="投影方式">
+          <button id="render-proj-persp" aria-pressed="true">透视</button>
+          <button id="render-proj-ortho" aria-pressed="false">正交</button>
+        </div>
+        <label class="render-field" id="render-fov-row">
+          <span class="render-field-head"><span>垂直视场角</span><output id="render-fov-value">45°</output></span>
+          <input id="render-fov" type="range" min="15" max="115" step="1" value="45" />
+        </label>
+        <label class="render-field" id="render-ortho-row" hidden>
+          <span class="render-field-head"><span>正交视高</span><output id="render-ortho-value">100</output></span>
+          <input id="render-ortho-span" type="range" min="4" max="3200" step="1" value="100" />
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>镜头朝向</span><output id="render-yaw-value">南 180°</output></span>
+          <input id="render-yaw" type="range" min="0" max="359" step="1" value="180" />
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>俯仰角</span><output id="render-pitch-value">-20°</output></span>
+          <input id="render-pitch" type="range" min="-89" max="89" step="1" value="-20" />
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>漫游飞行速度</span></span>
+          <select id="render-speed">
+            <option value="auto">随视距自适应</option>
+            <option value="16">16 格 / 秒（微距）</option>
+            <option value="32">32 格 / 秒（慢）</option>
+            <option value="64">64 格 / 秒（中）</option>
+            <option value="128">128 格 / 秒（快）</option>
+            <option value="256">256 格 / 秒（极快）</option>
+          </select>
+        </label>
+        <div class="render-group">
+          <label class="render-field">
+            <span class="render-field-head"><span>曝光补偿</span><output id="render-exposure-value">0.00 EV</output></span>
+            <input id="render-exposure" type="range" min="-3" max="3" step="0.05" value="0" />
+          </label>
+          <label class="render-switch">
+            <span>夜间自动提亮</span>
+            <input id="render-auto-exposure" type="checkbox" />
+          </label>
+        </div>
+      </div>
+      <div class="render-tab-body" id="render-panel-light" role="tabpanel" hidden>
+        <label class="render-field">
+          <span class="render-field-head"><span>布光预设</span></span>
+          <select id="render-preset">
+            <option value="scene">跟随作品默认</option>
+            <option value="coast">晴昼海岸</option>
+            <option value="studio">清朗展台</option>
+            <option value="ink">水墨深色</option>
+            <option value="sunset">暖金斜阳</option>
+            <option value="dawn">清晨柔光</option>
+            <option value="custom" disabled>自定义</option>
+          </select>
+        </label>
+        <label class="render-switch">
+          <span>手动放置太阳</span>
+          <input id="render-manual-sun" type="checkbox" checked />
+        </label>
+        <div class="render-group" id="render-sun-angles">
+          <label class="render-field">
+            <span class="render-field-head"><span>太阳方位</span><output id="render-azimuth-value">西南 218°</output></span>
+            <input id="render-azimuth" type="range" min="0" max="359" step="1" value="218" />
+          </label>
+          <label class="render-field">
+            <span class="render-field-head"><span>太阳高度</span><output id="render-elevation-value">47°</output></span>
+            <input id="render-elevation" type="range" min="-30" max="90" step="1" value="47" />
+          </label>
+        </div>
+        <div class="render-group">
+          <label class="render-color-row">
+            <span>太阳光色</span>
+            <input id="render-direct-color" type="color" value="#fff9f0" />
+          </label>
+          <label class="render-switch">
+            <span>随高度自动变色</span>
+            <input id="render-auto-sun-color" type="checkbox" />
+          </label>
+          <label class="render-field">
+            <span class="render-field-head"><span>直射光强度</span><output id="render-direct-strength-value">1.18×</output></span>
+            <input id="render-direct-strength" type="range" min="0" max="3" step="0.05" value="1.18" />
+          </label>
+          <label class="render-color-row">
+            <span>天空补光色调</span>
+            <input id="render-sky-color" type="color" value="#e2efff" />
+          </label>
+          <label class="render-field">
+            <span class="render-field-head"><span>天空补光强度</span><output id="render-sky-strength-value">1.05×</output></span>
+            <input id="render-sky-strength" type="range" min="0" max="3" step="0.05" value="1.05" />
+          </label>
+        </div>
+        <div class="render-group">
+          <label class="render-field">
+            <span class="render-field-head"><span>背景底色</span></span>
+            <select id="render-backdrop-mode">
+              <option value="scene">跟随作品环境</option>
+              <option value="sky">物理天空</option>
+              <option value="ink">水墨深色 (#020d10)</option>
+              <option value="paper">浅灰画纸 (#e4e9ed)</option>
+              <option value="custom">自定义颜色</option>
+            </select>
+          </label>
+          <label class="render-color-row" id="render-backdrop-color-row" hidden>
+            <span>自定义底色</span>
+            <input id="render-backdrop-color" type="color" value="#020d10" />
+          </label>
+          <button id="render-reset-light" class="render-btn">恢复作品默认光照</button>
+        </div>
+      </div>
+      <div class="render-tab-body" id="render-panel-atmosphere" role="tabpanel" hidden>
+        <label class="render-field">
+          <span class="render-field-head"><span>渲染采样分辨率</span><output id="render-sample-size">—</output></span>
+          <select id="render-resolution">
+            <option value="0.5">0.5×（流畅）</option>
+            <option value="0.75">0.75×（均衡）</option>
+            <option value="1">1×（原生）</option>
+            <option value="1.5">1.5×（锐利）</option>
+            <option value="2">2×（超采）</option>
+          </select>
+        </label>
+        <label class="render-switch">
+          <span>远景雾</span>
+          <input id="render-fog-enabled" type="checkbox" checked />
+        </label>
+        <label class="render-field" id="render-fog-scale-row">
+          <span class="render-field-head"><span>雾距倍率</span><output id="render-fog-scale-value">1.0×</output></span>
+          <input id="render-fog-scale" type="range" min="0.5" max="4" step="0.1" value="1" />
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>静止累积上限</span></span>
+          <select id="render-max-samples">
+            <option value="32">32 样本（快）</option>
+            <option value="64">64 样本（均衡）</option>
+            <option value="128">128 样本（细腻）</option>
+            <option value="256">256 样本（高质）</option>
+            <option value="0">不限（持续收敛）</option>
+          </select>
+        </label>
+        <div class="render-group">
+          <span class="render-group-label">累积渲染专属</span>
+          <label class="render-switch">
+            <span>太阳辉光散射</span>
+            <input id="render-solar-haze" type="checkbox" />
+          </label>
+          <label class="render-switch">
+            <span>高空云影遮光</span>
+            <input id="render-cloud-shadows" type="checkbox" />
+          </label>
+          <label class="render-field">
+            <span class="render-field-head"><span>近地薄雾衰减</span><output id="render-air-opacity-value">0%</output></span>
+            <input id="render-air-opacity" type="range" min="0" max="60" step="1" value="0" />
+          </label>
+        </div>
+        <p class="render-note">打开「静止累积」或点击相机按钮拍照时，太阳辉光、云影与薄雾会即时生效。</p>
+      </div>
+      <div class="render-tab-body" id="render-panel-output" role="tabpanel" hidden>
+        <label class="render-field">
+          <span class="render-field-head"><span>导出画幅倍率</span></span>
+          <select id="render-export-scale">
+            <option value="1">1×（视口尺寸）</option>
+            <option value="2">2×（推荐高清）</option>
+            <option value="3">3×（超清）</option>
+            <option value="4">4×（印刷级）</option>
+          </select>
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>导出超采样网格</span></span>
+          <select id="render-export-ss">
+            <option value="1">1×1（最快）</option>
+            <option value="2">2×2（抗锯齿）</option>
+            <option value="4">4×4（极细）</option>
+          </select>
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>累积拍照倍率</span></span>
+          <select id="render-photo-scale">
+            <option value="1">1×（视口尺寸）</option>
+            <option value="2">2×（高清拍照）</option>
+          </select>
+        </label>
+        <div class="render-group">
+          <span class="render-group-label">本机参数组</span>
+          <div class="render-inline">
+            <input id="render-preset-name" type="text" placeholder="新参数组名称" maxlength="32" />
+            <button id="render-preset-save" class="render-btn">保存</button>
+          </div>
+          <div id="render-preset-list" class="render-preset-list"></div>
+          <div class="render-inline">
+            <button id="render-config-export" class="render-btn">导出 JSON</button>
+            <button id="render-config-import" class="render-btn">导入 JSON</button>
+          </div>
+          <input id="render-config-file" type="file" accept="application/json,.json" hidden />
+        </div>
+      </div>
+    </div>
     <nav id="dock" class="panel" aria-label="画布工具">
       <strong class="brand">AstraCanvas</strong>
       <span class="divider"></span>

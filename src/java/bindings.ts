@@ -1,7 +1,7 @@
 import type { JavaItem } from "./catalog.ts"
 import type { Composition, Layer } from "../scene/document.ts"
 import { sourceFile, type Units } from "../workspace/sources.ts"
-import type { Tile } from "../voxel/chunks.ts"
+import { SECTION_MASK, SECTION_SHIFT, SECTION_VOL, type SectionTile } from "../voxel/section.ts"
 import { namespace } from "../scene/assets.ts"
 import type { Matrix } from "../geometry/math.ts"
 
@@ -112,6 +112,22 @@ function orient(state: string, basis?: Matrix) {
   return id + "[" + output.sort().join(",") + "]"
 }
 
+export interface TileBinding {
+  tile: SectionTile
+  /** 整块 4096 格共享同一个行号时直接记录，零数组分配。 */
+  uniformRow?: number
+  /** 单来源混合块：按 tile.mats[p] 索引到行号（-1 为空气）。 */
+  matRows?: Int32Array
+  /** 多来源或含手修标记的块：按 XZY 格下标直接给出行号（-1 为空气）。 */
+  cellRows?: Int32Array
+}
+
+export function tileRowAt(binding: TileBinding, p: number): number {
+  if (binding.uniformRow !== undefined) return binding.uniformRow
+  if (binding.matRows) return binding.matRows[binding.tile.mats![p]]
+  return binding.cellRows![p]
+}
+
 // Resolve ownership after compositing. A named private swatch travels with its
 // definition. A shared visual swatch is interpreted by the building that used it.
 export function projectMaterials(
@@ -120,8 +136,8 @@ export function projectMaterials(
   layer: Layer,
   bindings: Bindings,
   materials: string[],
-  tiles: Iterable<Tile>,
-  map?: (tile: Tile, indices: Uint32Array) => void,
+  tiles: Iterable<SectionTile>,
+  map?: (binding: TileBinding) => void,
 ) {
   const definitions = new Map([...units].map(([def, path]) => [path, def]))
   const privateFiles = new Map([...units].map(([def, path]) => [namespace(def), path]))
@@ -176,20 +192,50 @@ export function projectMaterials(
     cache.set(material, index)
     return index
   }
+  const hasMarks = doc.marks.size > 0
   for (const tile of tiles) {
-    const { cells, sources } = tile
-    const indices = map ? new Uint32Array(cells.length / 5) : undefined
-    for (let i = 0; i < cells.length; i += 5) {
-      let id = sources[cells[i + 4]]
-      if (!id && doc.marks.size) {
-        const mark = doc.marks.get(cells[i] + "," + cells[i + 1] + "," + cells[i + 2])
+    const { matPalette, mats, srcPalette, srcs, sources: tileSources } = tile
+    const mayHaveMark = hasMarks && tileSources.includes("")
+    if (!mayHaveMark && !mats && !srcs) {
+      const m = matPalette[0]
+      if (m >= 0) {
+        const row = lookup(tileSources[srcPalette[0]] ?? "", m)
+        rows[row].count += SECTION_VOL
+        if (map) map({ tile, uniformRow: row })
+      }
+      continue
+    }
+    if (!mayHaveMark && !srcs && mats) {
+      const src = tileSources[srcPalette[0]] ?? ""
+      const matRows = new Int32Array(matPalette.length).fill(-1)
+      const counts = new Uint32Array(matPalette.length)
+      for (let i = 0; i < matPalette.length; i++) {
+        if (matPalette[i] >= 0) matRows[i] = lookup(src, matPalette[i])
+      }
+      for (let p = 0; p < SECTION_VOL; p++) counts[mats[p]]++
+      for (let i = 0; i < matPalette.length; i++) {
+        if (matRows[i] >= 0 && counts[i] > 0) rows[matRows[i]].count += counts[i]
+      }
+      if (map) map({ tile, matRows })
+      continue
+    }
+    const bx = tile.sx << SECTION_SHIFT,
+      by = tile.sy << SECTION_SHIFT,
+      bz = tile.sz << SECTION_SHIFT
+    const cellRows = map ? new Int32Array(SECTION_VOL).fill(-1) : undefined
+    for (let p = 0; p < SECTION_VOL; p++) {
+      const m = mats ? matPalette[mats[p]] : matPalette[0]
+      if (m < 0) continue
+      let id = tileSources[srcs ? srcPalette[srcs[p]] : srcPalette[0]] ?? ""
+      if (!id && hasMarks) {
+        const mark = doc.marks.get((bx + (p >> 8)) + "," + (by + (p & SECTION_MASK)) + "," + (bz + ((p >> 4) & SECTION_MASK)))
         if (mark !== undefined) id = layer.marks?.[mark].owner ?? ""
       }
-      const row = lookup(id, cells[i + 3])
+      const row = lookup(id, m)
       rows[row].count++
-      if (indices) indices[i / 5] = row
+      if (cellRows) cellRows[p] = row
     }
-    if (map && indices) map(tile, indices)
+    if (map && cellRows) map({ tile, cellRows })
   }
   return rows
 }
@@ -235,4 +281,13 @@ export function connectedModel(
 ) {
   const key = connectedState(a, at, headers)
   return key === a.state ? a.model : a.item.states[key]
+}
+
+export function connectedHash(
+  a: Assignment,
+  at: (dx: number, dy: number, dz: number) => Assignment | undefined,
+  headers: Uint32Array,
+): number {
+  const key = connectedState(a, at, headers)
+  return a.item.hashes?.[key] ?? a.item.hashes?.[a.state] ?? 0
 }

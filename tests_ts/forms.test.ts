@@ -12,8 +12,8 @@ import {
   type MeshForm,
 } from "../src/geometry/forms.ts"
 import { fills, palette } from "../src/scene/builtins.ts"
-import { rasterize } from "../src/voxel/raster.ts"
-import { buildModel, buildVoxels } from "../src/studio/viewport/graphics.ts"
+import { rasterize, rasterizeVolume } from "../src/voxel/raster.ts"
+import { buildModel } from "../src/studio/viewport/graphics.ts"
 import type { Point, Project, Sampling, Shape } from "../src/scene/types.ts"
 
 function project(form: MeshForm, sampling: Sampling = "center"): Project {
@@ -154,12 +154,14 @@ test("模型与体素使用相同的布尔切孔和封闭实体，越过孔洞�
   const p = project(form)
   const voxels = rasterize(p)
   assert.equal(voxels.cells.length / 5, 16 * 12 * 6 - 52 * 6)
-  for (const view of [buildModel(p), buildVoxels(p, voxels)]) {
-    const hit = (x: number) => view.pick(new Raycaster(new Vector3(x, 6.5, 10), new Vector3(0, 0, -1)))
-    assert(!hit(0.5))
-    assert.equal(hit(7.5)?.id, "form")
-    view.dispose()
-  }
+  const model = buildModel(p)
+  const hit = (x: number) => model.pick(new Raycaster(new Vector3(x, 6.5, 10), new Vector3(0, 0, -1)))
+  assert(!hit(0.5))
+  assert.equal(hit(7.5)?.id, "form")
+  model.dispose()
+  const { volume, sources } = rasterizeVolume(p)
+  assert.equal(volume.get(0, 6, 0), undefined)
+  assert.equal(sources[volume.get(7, 6, 0)!.source], "form")
 })
 
 test("非法轮廓、曲面和布尔输入可诊断", () => {

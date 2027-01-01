@@ -7,7 +7,6 @@ export const west = -192,
   width = 318,
   depth = 479,
   BASE_Y = -12,
-  PLINTH_H = 3,
   TILE_STRIDE = 24
 const cells = width * depth
 export const index = (x: number, z: number) => (z - north) * width + x - west
@@ -278,14 +277,7 @@ export function survey() {
       const lowest4 = Math.min(a, b, c, d, level[i])
       slope[i] = Math.max(level[i] - lowest4, Math.max(a, b, c, d) - level[i])
 
-      const j = x - west,
-        k = z - north
-      const bulkhead =
-        j % TILE_STRIDE === 0 ||
-        j % TILE_STRIDE === TILE_STRIDE - 1 ||
-        k % TILE_STRIDE === 0 ||
-        k % TILE_STRIDE === TILE_STRIDE - 1
-      // 果园麦田低地 (level <= 20)、分块隔墙与近海岩岸 100% 全实心直达水下基岩 BASE_Y (-12)
+      // 果园麦田低地 (level <= 20) 与近海岩岸全层精细采样直达水下基岩 BASE_Y (-12)，山体深部由 solidColumnSpans 填满实心岩芯
       let lowSolid = use[i] === 2 ? level[i] - 3 : level[i] - 1
       let touchesSea = false
       for (let dz = -1; dz <= 1; dz++)
@@ -299,9 +291,7 @@ export function survey() {
             if (ns < lowSolid) lowSolid = ns
           }
         }
-      const cand = Math.max(BASE_Y, lowSolid - 12)
-      bottom[i] =
-        touchesSea || bulkhead || level[i] <= 20 || cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
+      bottom[i] = touchesSea || level[i] <= 20 ? BASE_Y : Math.max(BASE_Y, lowSolid - 12)
       if (use[i] === 4 && slope[i] > 4) use[i] = 3
     }
   for (const [x, z] of blossomSites)

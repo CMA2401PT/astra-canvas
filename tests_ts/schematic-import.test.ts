@@ -11,6 +11,7 @@ import { loadDocument } from "../src/workspace/load.ts"
 import { exportSchematic } from "../src/java/schematic.ts"
 import { projectMaterials } from "../src/java/bindings.ts"
 import { ChunkRaster } from "../src/voxel/chunks.ts"
+import { SECTION_MASK, SECTION_SHIFT, SECTION_VOL } from "../src/voxel/section.ts"
 import { pack } from "../src/workspace/package.ts"
 
 const step = "minecraft:oak_stairs[facing=north,half=top,shape=straight,waterlogged=true]"
@@ -73,9 +74,19 @@ function states(source: Parameters<typeof rasterize>[0]) {
   const { project } = composeProject(source)
   const patch = new ChunkRaster().update(project)
   const result = new Map<string, string>()
-  for (const { cells } of patch.changed)
-    for (let i = 0; i < cells.length; i += 5)
-      result.set(cells.subarray(i, i + 3).join(","), project.palette[patch.materials[cells[i + 3]]].java!)
+  for (const tile of patch.changed) {
+    const bx = tile.sx << SECTION_SHIFT,
+      by = tile.sy << SECTION_SHIFT,
+      bz = tile.sz << SECTION_SHIFT
+    for (let p = 0; p < SECTION_VOL; p++) {
+      const m = tile.mats ? tile.matPalette[tile.mats[p]] : tile.matPalette[0]
+      if (m < 0) continue
+      result.set(
+        (bx + (p >> 8)) + "," + (by + (p & SECTION_MASK)) + "," + (bz + ((p >> 4) & SECTION_MASK)),
+        project.palette[patch.materials[m]].java!,
+      )
+    }
+  }
   return result
 }
 

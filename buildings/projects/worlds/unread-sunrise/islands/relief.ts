@@ -1,4 +1,4 @@
-import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
+import { solidColumnSpans } from "@/shared/lib/relief.ts"
 import { clamp, noise } from "../atelier.ts"
 
 // Island masks, with semi-axes and a centre elevation. All sites use the same
@@ -22,7 +22,6 @@ const peaks = [
 ]
 
 export const BASE_Y = -16
-export const PLINTH_H = 3
 export const TILE_STRIDE = 32
 const stride = 1282
 const elevation = new Int16Array(stride * 962)
@@ -31,19 +30,8 @@ const rock = new Uint8Array(elevation.length)
 const field = new Uint8Array(elevation.length)
 const offset = (x: number, z: number) => (Math.floor(z) + 481) * stride + Math.floor(x) + 641
 
-export function isSunriseBulkhead(x: number, z: number): boolean {
-  const j = x + 640,
-    k = z + 480
-  return (
-    x <= -638 ||
-    x >= 637 ||
-    z <= -478 ||
-    z >= 477 ||
-    j % TILE_STRIDE === 0 ||
-    j % TILE_STRIDE === TILE_STRIDE - 1 ||
-    k % TILE_STRIDE === 0 ||
-    k % TILE_STRIDE === TILE_STRIDE - 1
-  )
+export function isSunriseBorder(x: number, z: number): boolean {
+  return x <= -638 || x >= 637 || z <= -478 || z >= 477
 }
 
 function formLand() {
@@ -80,7 +68,7 @@ function formLand() {
       const i = offset(x, z)
       const y = elevation[i]
       if (!y) continue
-      const bulkhead = isSunriseBulkhead(x, z)
+      const border = isSunriseBorder(x, z)
       let low = y - 1
       let touchesSea = false
       for (let dz = -1; dz <= 1; dz++) {
@@ -95,8 +83,7 @@ function formLand() {
           }
         }
       }
-      const cand = Math.max(BASE_Y, low - 12)
-      bottom[i] = bulkhead || touchesSea || y <= 14 || cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
+      bottom[i] = border || touchesSea || y <= 14 ? BASE_Y : Math.max(BASE_Y, low - 12)
       field[i] = Math.floor(noise(x / 24, z / 24, 612) * 6.1 + noise(x / 7, z / 8) * 2.3)
     }
   }
@@ -114,7 +101,7 @@ export function islandColumnSpans(x: number, z: number) {
   const i = offset(x, z)
   const top = elevation[i]
   if (!top) return
-  return dioramaColumnSpans(bottom[i], top - 1, BASE_Y, PLINTH_H)
+  return solidColumnSpans(bottom[i], top - 1, BASE_Y, "granite")
 }
 
 const alpine = ["granite", "granite", "shadow", "slate", "rock", "silver", "ice", "porcelain", "ivory"]
@@ -128,8 +115,7 @@ export function ground(x: number, y: number, z: number) {
   const i = offset(ix, iz)
   const top = elevation[i]
   if (!top || iy >= top) return
-  if (isDioramaFloor(iy, BASE_Y, PLINTH_H)) return iy <= BASE_Y + 1 ? "soot" : "brass"
-  if (iy < bottom[i]) return
+  if (iy < bottom[i]) return "granite"
   if (iy < 0) {
     return (Math.floor(iy * 0.5 + ix * 0.04 + iz * 0.04) & 1) === 0 ? "granite" : "midnight"
   }

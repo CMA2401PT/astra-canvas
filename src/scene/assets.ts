@@ -63,6 +63,21 @@ export class Assets {
         ...fn,
         ...(fn.schematic && { schematic: { ...fn.schematic, keys: fn.schematic.keys.map(lookup) } }),
         preview: lookup(fn.preview),
+        ...(fn.columnSpans && {
+          columnSpans(x, z, params) {
+            const spans = fn.columnSpans!(x, z, params)
+            if (!spans) return spans
+            let mapped: [number, number, string?][] | undefined
+            for (let i = 0; i < spans.length; i++) {
+              const s = spans[i]
+              if (s[2] !== undefined) {
+                mapped ??= spans.slice() as [number, number, string?][]
+                mapped[i] = [s[0], s[1], lookup(s[2])]
+              }
+            }
+            return mapped ?? spans
+          },
+        }),
         apply(sample) {
           const output = fn.apply(sample)
           return output === undefined ? undefined : lookup(output)

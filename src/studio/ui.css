@@ -3,6 +3,7 @@
 @import "./styles/scene.css";
 @import "./styles/viewports.css";
 @import "./styles/inspector.css";
+@import "./styles/render-controls.css";
 @import "./styles/dialogs.css";
 @import "./styles/responsive.css";
 @import "./panels/project-picker.css";

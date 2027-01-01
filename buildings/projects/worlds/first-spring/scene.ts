@@ -1,6 +1,5 @@
 import { defineBuilding } from "astra-canvas"
 import basin from "./basin/scene.ts"
-import clouds from "./clouds/scene.ts"
 import wilds from "./wilds/scene.ts"
 import glacier from "./glacier/scene.ts"
 
@@ -24,12 +23,11 @@ export default defineBuilding({
   namespace: "first-spring",
   seed: 317,
   environment: "coast",
-  params: { forest: 1, bloom: 1, orchard: 1, clouds: 1 },
+  params: { forest: 1, bloom: 1, orchard: 1 },
   build(ctx) {
     const { place, params, seedFor } = ctx
     return [
       place("basin", basin, { params: { bloom: params.bloom } }),
-      ...(params.clouds > 0 ? [place("clouds", clouds)] : []),
       place("wilds", wilds, { seed: seedFor("wilds"), params: { forest: params.forest, orchard: params.orchard } }),
       place("glacier", glacier),
       place("links", bridges),

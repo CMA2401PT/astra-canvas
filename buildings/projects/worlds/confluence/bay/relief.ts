@@ -3,7 +3,6 @@ export const SX = 560,
   SZ = 432,
   Z1 = -116,
   BASE_Y = -18,
-  PLINTH_H = 3,
   TILE_STRIDE = 64,
   width = SX * 2
 const clips = [
@@ -31,19 +30,8 @@ export const peak = new Int16Array(N),
   foot = new Int16Array(N),
   hue = new Uint8Array(N)
 
-export function isBayBulkhead(x: number, z: number): boolean {
-  const j = x + SX,
-    k = z + SZ
-  return (
-    x < -SX + 2 ||
-    x >= SX - 2 ||
-    z < -SZ + 2 ||
-    z >= SZ - 2 ||
-    j % TILE_STRIDE === 0 ||
-    j % TILE_STRIDE === TILE_STRIDE - 1 ||
-    k % TILE_STRIDE === 0 ||
-    k % TILE_STRIDE === TILE_STRIDE - 1
-  )
+export function isBayBorder(x: number, z: number): boolean {
+  return x < -SX + 2 || x >= SX - 2 || z < -SZ + 2 || z >= SZ - 2
 }
 
 for (let z = -SZ; z < Z1; z++)
@@ -71,7 +59,7 @@ for (let z = -SZ; z < Z1; z++)
     const i = idx(x, z)
     const h = peak[i]
     if (h <= 0) continue
-    if (isBayBulkhead(x, z) || h <= 14) {
+    if (isBayBorder(x, z) || h <= 14) {
       foot[i] = BASE_Y
       continue
     }
@@ -84,8 +72,7 @@ for (let z = -SZ; z < Z1; z++)
         const nh = peak[idx(nx, nz)]
         low = Math.min(low, nh > 0 ? nh : -8)
       }
-    const cand = Math.max(BASE_Y, low - 12)
-    foot[i] = cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
+    foot[i] = Math.max(BASE_Y, low - 12)
   }
 
 export function distanceToShore(x: number, z: number) {

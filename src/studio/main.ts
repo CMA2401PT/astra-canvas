@@ -23,6 +23,7 @@ import { showFiles } from "./panels/files.ts"
 import { brushPanel, cameraPanel, features, insertPart, kinds, partPanel, type Tool } from "./panels/inspector.ts"
 import { bindProjectPicker } from "./panels/project-picker.ts"
 import { bindCreationMenu, isBrush, renderStats, renderTools, renderViews } from "./panels/toolbar.ts"
+import { bindRenderControls } from "./panels/render-controls.ts"
 import { renderTree } from "./panels/tree.ts"
 import { bindWorkbench, clearSpace, inspectSelection } from "./panels/workbench.ts"
 import { icon, symbols, type SymbolName } from "./symbols.ts"
@@ -30,6 +31,8 @@ import { SyncClient } from "./sync.ts"
 import { frameCamera, localHandle, round, tileCameras, wholeHandle } from "./viewport/camera.ts"
 import { buildModel, type Pick, type ViewScene } from "./viewport/graphics.ts"
 import { VoxelPreview, type Frame } from "./viewport/preview.ts"
+import type { R2RenderSettings } from "./viewport/r2-lighting.ts"
+import { R2Viewport } from "./viewport/r2-stage.ts"
 import { Stage, type ViewLayout } from "./viewport/stage.ts"
 import { level, type Sketch } from "./viewport/sketch.ts"
 
@@ -80,13 +83,15 @@ class StudioApp {
   private readonly localViews = new Map<string, LocalView>()
   private fullLayout?: ViewLayout
   private readonly java = new JavaStudio()
-  private readonly preview = new VoxelPreview()
+  private readonly r2 = new R2Viewport()
+  private readonly preview = new VoxelPreview(this.r2)
   // 单独显示单个部件时使用独立缓存，避免冲掉整座城市的网格。
-  private readonly soloPreview = new VoxelPreview()
+  private readonly soloPreview = new VoxelPreview(this.r2)
   private readonly sync: SyncClient
 
   private stage!: Stage
   private showProjects!: ReturnType<typeof bindProjectPicker>
+  private renderControls?: ReturnType<typeof bindRenderControls>
   private source?: Source
   private units!: Units
   private doc!: Composition
@@ -120,6 +125,42 @@ class StudioApp {
   constructor() {
     const initialMode = this.params.get("mode")
     this.mode = initialMode === "java" ? "java" : initialMode === "model" ? "model" : "voxel"
+    if (this.rendering) {
+      const tierParam = this.params.get("tier")
+      const samplesParam = this.params.get("samples")
+      const overrides: Partial<R2RenderSettings> = {}
+      if (this.params.has("exposure")) overrides.exposureEV = Number(this.params.get("exposure"))
+      if (this.params.has("direct")) overrides.directStrength = Number(this.params.get("direct"))
+      if (this.params.has("sky")) overrides.skyStrength = Number(this.params.get("sky"))
+      if (this.params.has("haze")) overrides.solarHaze = this.params.get("haze") === "1"
+      if (this.params.has("air")) overrides.airOpacity = Number(this.params.get("air"))
+      if (this.params.has("fog")) overrides.fogEnabled = this.params.get("fog") !== "0"
+      if (this.params.has("autoSunColor")) overrides.autoSunColor = this.params.get("autoSunColor") === "1"
+      if (this.params.has("sun")) {
+        const [az, el] = this.params.get("sun")!.split(",").map(Number)
+        if (Number.isFinite(az) && Number.isFinite(el)) {
+          overrides.manualSun = true
+          overrides.azimuth = az
+          overrides.elevation = el
+        }
+      }
+      if (this.params.has("backdrop")) {
+        const b = this.params.get("backdrop")!
+        if (b === "scene" || b === "sky" || b === "ink" || b === "paper") overrides.backdropMode = b
+        else if (/^#[0-9a-fA-F]{6}$/.test(b)) {
+          overrides.backdropMode = "custom"
+          overrides.backdropColor = b
+        }
+      }
+      const validTier =
+        tierParam === "voxel" || tierParam === "basic" || tierParam === "shading" || tierParam === "accumulation"
+          ? tierParam
+          : undefined
+      const samples = samplesParam ? Math.max(1, Math.min(256, Math.round(Number(samplesParam)))) : undefined
+      if (validTier || samples || Object.keys(overrides).length > 0) {
+        this.r2.setHeadlessOptions({ tier: validTier, samples, overrides })
+      }
+    }
     this.sync = new SyncClient({
       onStatus: () => this.renderSaveStatus(),
       onError: (message, backupLayer) => {
@@ -140,11 +181,16 @@ class StudioApp {
   async start() {
     window.addEventListener("pagehide", (event) => {
       if (!event.persisted) {
+        this.renderControls?.dispose()
         this.preview.dispose()
         this.soloPreview.dispose()
         this.java.dispose()
+        this.r2.dispose()
       }
     })
+    this.r2.onRepaintNeeded = () => {
+      if (this.stage) this.stage.draw()
+    }
     if (this.rendering) document.body.classList.add("render")
     else this.bindEvents()
 
@@ -153,6 +199,7 @@ class StudioApp {
       {
         clearSpace: (el, camera) =>
           !this.rendering && (this.solo || camera.avoidPanels) ? clearSpace(el) : undefined,
+        onViewMove: () => this.renderControls?.syncCamera(),
         contentSize: () => this.rendered.bounds.size,
         reframe: () => this.focus("content"),
         pick: (hit) => this.onHit(hit),
@@ -327,15 +374,17 @@ class StudioApp {
     }
   }
 
-  private display(scene: ViewScene) {
+  private async display(scene: ViewScene, ticket = this.request) {
     this.stage.scene = scene
-    this.stage.paint()
+    await this.stage.paint()
+    if (ticket !== this.request) return
     byId("loading").hidden = true
     const warnings = this.rendered.warnings.concat(this.mode !== "model" ? this.lastWarnings : [])
     document.body.dataset.warnings = warnings.join("\n")
     if (this.rendering && this.params.has("pick")) {
       const [u, v] = this.params.get("pick")!.split(",").map(Number)
       const hit = this.stage.sample(u, v)
+      if (ticket !== this.request) return
       if (hit) {
         const i = hit.cell && this.rendered.marks.get(hit.cell.join(","))
         const id = hit.id || (i != null ? this.layer.marks?.[i].owner : undefined)
@@ -350,25 +399,27 @@ class StudioApp {
         })
       }
     }
-    document.body.dataset.result = "ok"
-    if (this.rendering) return
-    if (!this.sync.paused && !warnings.length && this.notice.dataset.buildError) {
-      delete this.notice.dataset.buildError
-      this.warn("")
-    }
-    if (warnings.length && !this.sync.paused) this.warn(warnings.slice(0, 4).join("\n"))
-    this.renderStatsPanel()
-    if (!this.coverSaved && !this.trial && !this.solo) {
-      this.coverSaved = true
-      const dataUrl = this.stage.captureCover(640, 480)
-      if (dataUrl) {
-        void fetch("cover", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ dataUrl }),
-        }).catch(() => {})
+    if (!this.rendering) {
+      if (!this.sync.paused && !warnings.length && this.notice.dataset.buildError) {
+        delete this.notice.dataset.buildError
+        this.warn("")
+      }
+      if (warnings.length && !this.sync.paused) this.warn(warnings.slice(0, 4).join("\n"))
+      this.renderStatsPanel()
+      if (!this.coverSaved && !this.trial && !this.solo) {
+        this.coverSaved = true
+        const dataUrl = await this.stage.captureCover(640, 480)
+        if (dataUrl) {
+          void fetch("cover", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ dataUrl }),
+          }).catch(() => {})
+        }
       }
     }
+    if (ticket !== this.request) return
+    document.body.dataset.result = "ok"
   }
 
   private rebuild(invalidate = true) {
@@ -384,9 +435,9 @@ class StudioApp {
       this.model = this.blocks = this.stage.scene = undefined
     }
     try {
-      if (this.mode === "model") return this.display((this.model ??= buildModel(this.rendered.project)))
+      if (this.mode === "model") return void this.display((this.model ??= buildModel(this.rendered.project)), ticket).catch((e) => this.fail(e))
       if (this.mode === "java") this.blocks = undefined
-      if (this.blocks) return this.display(this.blocks)
+      if (this.blocks) return void this.display(this.blocks, ticket).catch((e) => this.fail(e))
       byId("loading").hidden = false
       this.computing = true
       const cached = this.solo ? this.localFrame : this.fullFrame
@@ -396,7 +447,7 @@ class StudioApp {
         this.lastWarnings = cached.warnings
         this.computing = false
         document.body.dataset.stats = JSON.stringify({ ...cached.stats, recomputed: 0, changed: 0, meshed: 0 })
-        return this.display(this.blocks)
+        return void this.display(this.blocks, ticket).catch((e) => this.fail(e))
       }
       const cache = this.solo ? this.soloPreview : this.preview
       if (this.solo) this.localFrame = undefined
@@ -433,17 +484,19 @@ class StudioApp {
               ]
             }
             if (!this.sync.paused && !this.rendering) this.warn("")
-            this.display(frame.scene)
-            if (this.bindingRequested) {
-              this.bindingRequested = false
-              void this.pickJava().catch((e) => this.warn(errorMessage(e)))
-            }
+            return this.display(frame.scene, ticket).then(() => {
+              if (ticket !== this.request) return
+              if (this.bindingRequested) {
+                this.bindingRequested = false
+                void this.pickJava().catch((e) => this.warn(errorMessage(e)))
+              }
+            })
           } else {
             const cached = { ...frame, project: this.doc.project, solo: this.solo }
             if (!this.solo) this.fullFrame = cached
             else if (frame.count <= LOCAL_FRAME_LIMIT) this.localFrame = cached
             this.blocks = frame.scene
-            this.display(this.blocks)
+            return this.display(this.blocks, ticket)
           }
         })
         .catch((e) => {
@@ -781,6 +834,11 @@ class StudioApp {
     this.renderStatsPanel()
     this.renderSaveStatus()
     this.java.progress(this.mode === "java")
+    this.renderToolsPanel()
+  }
+
+  private renderToolsPanel() {
+    this.renderControls?.sync()
     renderTools({
       stage: this.stage,
       mode: this.mode,
@@ -1279,9 +1337,10 @@ class StudioApp {
         )
       case "export": {
         if (this.computing || !this.stage.scene) return this.warn("请等待构建完成")
-        const png = this.stage.capture()
-        if (png)
-          downloadUrl(png, this.doc.project.scene.title + "-" + this.stage.active + "-" + this.mode + ".png")
+        void this.stage.capture().then((png) => {
+          if (png)
+            downloadUrl(png, this.doc.project.scene.title + "-" + this.stage.active + "-" + this.mode + ".png")
+        })
         return
       }
     }
@@ -1335,6 +1394,10 @@ class StudioApp {
       this.undo(e.shiftKey)
     }
     if (e.key === "Escape") {
+      if (this.r2.isCapturing) {
+        this.r2.cancelPhotoCapture()
+        return
+      }
       if (this.solo && this.tool === "select" && !this.stage.parcel) this.showOnly()
       else this.selectTool("select")
     }
@@ -1361,16 +1424,49 @@ class StudioApp {
         throw Error("已取消，当前试验仍保留。")
     }, () => !this.trial && !!this.source && isBuilding(this.source), (path) => this.placeShared(path))
     byId("open-project").onclick = () => this.openPicker()
+    this.renderControls = bindRenderControls({
+      viewport: this.r2,
+      getMode: () => this.mode,
+      getEnvironment: () => this.rendered?.project.scene.environment,
+      getTitle: () => this.rendered?.project.scene.title ?? "astra",
+      getActiveCamera: () => (this.stage?.frames.length ? this.stage.current()?.camera : undefined),
+      getViewportSize: () => ({
+        width: this.stage?.current()?.el.clientWidth || this.host.clientWidth,
+        height: this.stage?.current()?.el.clientHeight || this.host.clientHeight,
+      }),
+      onCameraChange: (next, commit) => {
+        if (!this.stage?.frames.length) return
+        const list = this.stage.cameras().map((c) => (c.id === next.id ? next : c))
+        if (commit) {
+          this.changeCameras(list, true)
+        } else {
+          const frame = this.stage.current()
+          if (frame && frame.camera.id === next.id) {
+            frame.camera = next
+            this.stage.draw()
+          }
+        }
+      },
+      onSpeedChange: (speed) => {
+        if (this.stage) this.stage.flySpeed = speed
+      },
+      onSettingsChanged: () => {
+        if (this.stage) this.stage.draw()
+      },
+    })
     bindWorkbench(() => {
       if (!this.source) return
-      this.renderTreePanel()
-      this.revealSelected()
+      if (!byId("left").hidden) {
+        this.renderTreePanel()
+        this.revealSelected()
+      }
+      if (this.solo || this.rendered?.project.scene.cameras.some((c) => c.avoidPanels)) void this.stage.paint()
     })
     document.querySelectorAll<HTMLElement>("[data-symbol]").forEach((el) => {
       el.innerHTML = icon(symbols[el.dataset.symbol as SymbolName])
     })
     const layoutObserver = new ResizeObserver(() => {
-      if (this.solo || this.rendered?.project.scene.cameras.some((c) => c.avoidPanels)) this.stage.draw()
+      if (this.solo || this.rendered?.project.scene.cameras.some((c) => c.avoidPanels)) void this.stage.paint()
     })
     for (const id of ["left", "right", "dock"]) layoutObserver.observe(byId(id))
     byId("solo-bar").onclick = () => this.showOnly()

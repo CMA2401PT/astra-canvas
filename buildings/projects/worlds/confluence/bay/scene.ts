@@ -1,7 +1,6 @@
 import { defineBuilding, type Node } from "astra-canvas"
 import {
-  dioramaColumnSpans,
-  isDioramaFloor,
+  solidColumnSpans,
   sampleGeologicalStrata,
   type GeologicalCutPalette,
 } from "@/shared/lib/relief.ts"
@@ -11,9 +10,8 @@ import {
   SZ,
   Z1,
   BASE_Y,
-  PLINTH_H,
   TILE_STRIDE,
-  isBayBulkhead,
+  isBayBorder,
   peak,
   foot,
   idx,
@@ -26,8 +24,6 @@ const tones = ["mint", "shore", "green", "pool", "teal", "azure", "blue", "ocean
 const bands = ["ink", "crag", "clay", "ash", "trail", "spire"]
 const bottom = ["marl", "marl", "reef", "reef", "floor", "floor", "deep", "deep"]
 const cutPalette: GeologicalCutPalette = {
-  plinth: "plinth",
-  trim: "trim",
   bedrock: ["ink", "crag", "clay", "ash", "bluff"],
   subsoil: ["floor", "reef", "marl"],
 }
@@ -46,7 +42,7 @@ function bayBedY(a: number): number {
 }
 
 function seaBottomY(x: number, z: number, a: number): number {
-  if (isBayBulkhead(x, z)) return BASE_Y
+  if (isBayBorder(x, z)) return BASE_Y
   return Math.max(BASE_Y, bayBedY(a) - 3)
 }
 
@@ -64,17 +60,16 @@ export default defineBuilding({
       columnSpans(x, z) {
         if (x < -SX || x >= SX || z < -SZ || z >= SZ) return
         const a = chart[idx(x, z)]
-        return dioramaColumnSpans(seaBottomY(x, z, a), -1, BASE_Y, PLINTH_H)
+        return solidColumnSpans(seaBottomY(x, z, a), -1, BASE_Y, "ink")
       },
       apply({ local: [u, y, w], random }) {
         const x = Math.floor(u),
           z = Math.floor(w),
           iy = Math.floor(y)
         if (x < -SX || x >= SX || z < -SZ || z >= SZ || iy > -1 || iy < BASE_Y) return
-        if (isDioramaFloor(iy, BASE_Y, PLINTH_H)) return iy <= BASE_Y + 1 ? "plinth" : "trim"
         const a = chart[idx(x, z)]
         const bot = seaBottomY(x, z, a)
-        if (iy < bot) return
+        if (iy < bot) return "ink"
         const bedY = bayBedY(a)
         if (iy > bedY) {
           if (x === -SX || x === SX - 1 || z === -SZ || z === SZ - 1) return "seam"
@@ -93,7 +88,7 @@ export default defineBuilding({
         const i = idx(x, z),
           h = peak[i]
         if (!h) return
-        return dioramaColumnSpans(foot[i], h, BASE_Y, PLINTH_H)
+        return solidColumnSpans(foot[i], h, BASE_Y, "ink")
       },
       apply({ local: [u, y, w], random }) {
         const x = Math.floor(u),
@@ -103,8 +98,7 @@ export default defineBuilding({
         const i = idx(x, z),
           h = peak[i]
         if (!h || iy > h) return
-        if (isDioramaFloor(iy, BASE_Y, PLINTH_H)) return iy <= BASE_Y + 1 ? "plinth" : "trim"
-        if (iy < foot[i]) return
+        if (iy < foot[i]) return "ink"
         const field = hue[i] / 255
         const slope =
           x > -SX && x < SX - 1 && z > -SZ && z < Z1 - 1

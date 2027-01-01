@@ -214,6 +214,6 @@ body:has(aside:not([hidden])) .grip {
   text-decoration: underline;
   color: var(--blue);
 }
-.render :is(#dock, aside, #activity, #notice, .frame > *) {
+.render :is(#dock, aside, #activity, #notice, #render-bar, #render-settings, .frame > *) {
   display: none;
 }

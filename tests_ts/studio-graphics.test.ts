@@ -1,8 +1,9 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as T from "three"
-import { buildModel, buildVoxels, type ViewScene } from "../src/studio/viewport/graphics.ts"
-import { rasterize } from "../src/voxel/raster.ts"
+import { buildModel, type ViewScene } from "../src/studio/viewport/graphics.ts"
+import { voxelGeometry } from "../src/studio/viewport/voxel-geometry.ts"
+import { rasterize, rasterizeVolume } from "../src/voxel/raster.ts"
 import { fills, palette } from "../src/scene/builtins.ts"
 import type { Camera, Part, Project } from "../src/scene/types.ts"
 import { frameView, zoomCamera, zoomLimit } from "../src/studio/viewport/camera.ts"
@@ -15,15 +16,15 @@ function front(view: ViewScene, x: number, y: number) {
   return view.pick(new T.Raycaster(new T.Vector3(x, y, 10), new T.Vector3(0, 0, -1)))
 }
 
-function faces(view: ViewScene) {
+function meshFaces(root: T.Object3D) {
   let count = 0
-  view.scene.traverse((obj) => {
+  root.traverse((obj) => {
     if (obj instanceof T.Mesh && obj.userData.owners) count += obj.geometry.index.count / 6
   })
   return count
 }
 
-test("镜像和旋转的子部件在模型与体素视图指向同一个面，继承组的填充", () => {
+test("镜像和旋转的子部件在模型与体素求值指向同一位置，继承组的填充", () => {
   const p = project({
     kind: "group",
     id: "parent",
@@ -34,68 +35,38 @@ test("镜像和旋转的子部件在模型与体素视图指向同一个面，�
       { id: "other", kind: "point", center: [100, 100, 100], hidden: true },
     ],
   })
-  for (const view of [buildModel(p), buildVoxels(p, rasterize(p))]) {
-    const hit = front(view, 10.5, 0.5)
-    assert.equal(hit?.id, "wall")
-    assert.equal(hit.material, "porcelain")
-    assert.deepEqual(hit.point.toArray(), [10.5, 0.5, 7])
-    assert.equal(hit.normal.z, 1)
-    assert.deepEqual(view.bounds.max.toArray(), [11, 1, 7])
-    assert(!front(view, 8, 0.5))
-    view.dispose()
-  }
+  const view = buildModel(p)
+  const hit = front(view, 10.5, 0.5)
+  assert.equal(hit?.id, "wall")
+  assert.equal(hit.material, "porcelain")
+  assert.deepEqual(hit.point.toArray(), [10.5, 0.5, 7])
+  assert.equal(hit.normal.z, 1)
+  assert.deepEqual(view.bounds.max.toArray(), [11, 1, 7])
+  assert(!front(view, 8, 0.5))
+  view.dispose()
+  const { volume, materials, sources } = rasterizeVolume(p)
+  const cell = volume.get(10, 0, 6)
+  assert(cell)
+  assert.equal(sources[cell.source], "wall")
+  assert.equal(materials[cell.material], "porcelain")
 })
 
-test("相邻实心格剔除内表面，透明格保留身后不透明的面，手修来源独立", () => {
+test("模型预览中的导入体素网格剔除相邻实心内表面，保留透明界面", () => {
   const p = project({ id: "wall", kind: "box", center: [0, 0.5, 0.5], size: [2, 1, 1], fill: "marble" })
-  const a = buildVoxels(p, rasterize(p))
-  assert.equal(faces(a), 10)
-  assert.deepEqual(front(a, -0.1, 0.5)?.cell, [-1, 0, 0])
-  a.dispose()
+  const a = voxelGeometry(p.palette, rasterize(p))
+  assert.equal(meshFaces(a), 10)
   p.scene.edits = { "0,0,0": "glass" }
-  const b = buildVoxels(p, rasterize(p))
-  assert.equal(faces(b), 11)
-  assert.equal(front(b, 0.1, 0.5)?.id, "")
-  assert.equal(front(b, 0.1, 0.5)?.material, "glass")
-  b.dispose()
+  const b = voxelGeometry(p.palette, rasterize(p))
+  assert.equal(meshFaces(b), 11)
 })
 
-test("半砖上方和独立栅栏的空隙能穿透拾取，花朵保留原格坐标", () => {
-  const p = project({ id: "back", kind: "box", center: [1, 0.5, -0.5], size: [2, 1, 1], fill: "marble" })
-  p.scene.edits = { "0,0,0": "step", "1,0,0": "rail", "2,0,0": "daisy" }
-  const view = buildVoxels(p, rasterize(p))
-  assert.equal(front(view, 0.5, 0.25)?.material, "step")
-  assert.equal(front(view, 0.5, 0.75)?.id, "back")
-  assert.equal(front(view, 1.5, 0.52)?.material, "rail")
-  assert.equal(front(view, 1.1, 0.52)?.id, "back")
-  const ray = new T.Raycaster(new T.Vector3(2.5, 4, 0.5), new T.Vector3(0, -1, 0))
-  assert.deepEqual(view.pick(ray)?.cell, [2, 0, 0])
-  view.dispose()
-})
-
-test("多个网格批次中的方块仍可回溯到原部件", () => {
-  const p = project(
-    { id: "long", kind: "box", center: [1100, 0.5, 0.5], size: [2200, 1, 1], fill: "marble" },
-    { id: "end", kind: "point", center: [2200, 0.5, 0.5], fill: "copper" },
-  )
-  const view = buildVoxels(p, rasterize(p))
-  assert.equal(faces(view), 2201 * 4 + 2)
-  const end = front(view, 2200.5, 0.5)
-  assert.equal(end?.id, "end")
-  assert.deepEqual(end.cell, [2200, 0, 0])
-  view.dispose()
-})
-
-test("间隔很远的两个部件保留独立外表面和拾取来源", () => {
+test("大跨度稀疏坐标在无 JS Map 回退下依然生成完整外表面", () => {
   const p = project(
     { id: "near", kind: "point", center: [0, 0, 0], fill: "marble" },
     { id: "far", kind: "point", center: [700000, 700000, -700000], fill: "silver" },
   )
-  const view = buildVoxels(p, rasterize(p))
-  assert.equal(faces(view), 12)
-  assert.equal(front(view, 0.5, 0.5)?.id, "near")
-  assert.equal(front(view, 700000.5, 700000.5)?.id, "far")
-  view.dispose()
+  const root = voxelGeometry(p.palette, rasterize(p))
+  assert.equal(meshFaces(root), 12)
 })
 
 test("只显示时为宽窄视口分别取景，长街区的八个角都在视野内，焦点不被海雾吞没", async () => {
@@ -185,17 +156,16 @@ test("侧栏偏心取景时，透视和正交缩放都把光标下的点留在�
   }
 })
 
-test("深色展台在两种预览中保留深色背景，普通工作室颜色不变", () => {
+test("深色展台在模型视图中保留深色背景，普通工作室颜色不变", () => {
   const p = project({ id: "sample", kind: "box", size: [3, 1, 2], center: [0, 0, 0], fill: "marble" })
   for (const mode of ["ink", "studio"] as const) {
     p.scene.environment = mode
-    for (const view of [buildModel(p), buildVoxels(p, rasterize(p))]) {
-      assert(view.scene.background instanceof T.Color)
-      assert.equal(view.scene.background.getHex(), mode === "ink" ? 0x020d10 : 0xe4e9ed)
-      const hits = view.pick(new T.Raycaster(new T.Vector3(0, 10, 0), new T.Vector3(0, -1, 0)))
-      assert.equal(hits?.id, "sample")
-      view.dispose()
-    }
+    const view = buildModel(p)
+    assert(view.scene.background instanceof T.Color)
+    assert.equal(view.scene.background.getHex(), mode === "ink" ? 0x020d10 : 0xe4e9ed)
+    const hits = view.pick(new T.Raycaster(new T.Vector3(0, 10, 0), new T.Vector3(0, -1, 0)))
+    assert.equal(hits?.id, "sample")
+    view.dispose()
   }
 })
 test("按当前投影限制滚轮退远，允许从手工指定的极远视角逐步推近", () => {

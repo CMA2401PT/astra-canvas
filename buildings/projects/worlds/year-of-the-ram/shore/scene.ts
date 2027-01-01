@@ -1,11 +1,10 @@
 import { defineBuilding, type Sample } from "astra-canvas"
-import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
+import { solidColumnSpans } from "@/shared/lib/relief.ts"
 import { camera, clamp, Workshop } from "../joinery.ts"
 import { enamels } from "../lacquer.ts"
 import {
   R,
   FLOOR,
-  PLINTH_H,
   TILE_STRIDE,
   base,
   idx,
@@ -32,7 +31,7 @@ function columnSpans(x: number, z: number) {
   prepare()
   if (!inMap(x, z)) return
   const i = idx(x, z)
-  return dioramaColumnSpans(base[i], height[i], FLOOR, PLINTH_H)
+  return solidColumnSpans(base[i], height[i], FLOOR, "coal")
 }
 
 function stratum({ local: [X, Y, Z], random }: Sample) {
@@ -45,11 +44,7 @@ function stratum({ local: [X, Y, Z], random }: Sample) {
     c = terrain[i],
     rock = rockField[i] / 255
   if (y > h) return
-
-  if (isDioramaFloor(y, FLOOR, PLINTH_H)) {
-    return y <= FLOOR + 1 ? "coal" : "light"
-  }
-  if (y < base[i]) return
+  if (y < base[i]) return "coal"
 
   if (y <= 60) {
     if (h > 60) {

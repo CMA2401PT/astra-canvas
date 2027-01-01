@@ -1,7 +1,6 @@
 import type { Fill, Material, Palette, Part } from "astra-canvas"
 import {
-  dioramaColumnSpans,
-  isDioramaFloor,
+  solidColumnSpans,
   sampleGeologicalStrata,
   type GeologicalCutPalette,
 } from "@/shared/lib/relief.ts"
@@ -10,27 +9,11 @@ import { clamp, hash, landscape, noise } from "./topography.ts"
 import { lagoon } from "./lagoon.ts"
 
 export const BASE_Y = -20
-const PLINTH_H = 3
 const TILE_STRIDE = 64
 const BORDER_W = 2
 const SHALLOW_LIMIT = 48
 
-export const palette: Palette = {
-  plinth: {
-    name: "沙盘深板岩底座",
-    color: "#22262e",
-    pattern: "tile",
-    texture: 0.14,
-    java: "minecraft:deepslate_tiles",
-  },
-  trim: {
-    name: "测绘铜嵌线",
-    color: "#a87e4b",
-    pattern: "metal",
-    texture: 0.12,
-    java: "minecraft:copper_block",
-  },
-}
+export const palette: Palette = {}
 
 const ramp = (
   key: string,
@@ -112,8 +95,6 @@ const lawn = ramp("lawn", "城区绿地", ["344634", "414f3d", "4d6044", "596c48
 const reef = ramp("reef", "礁石", ["554735", "635f43", "708540", "a49260"])
 
 const cutPalette: GeologicalCutPalette = {
-  plinth: "plinth",
-  trim: "trim",
   bedrock: ["stone0", "stone1", "stone2", "stone3", "stone4", "stone5"],
   subsoil: ["sand0", "sand1", "reef0", "reef1"],
 }
@@ -124,17 +105,8 @@ const waterOf = (x: number, z: number, d: number, isLake: boolean, tide: number,
   return isLake ? pick(lake, depthVal / 14) : pick(sea, depthVal / 28)
 }
 
-function isBulkhead(x: number, z: number) {
-  return (
-    x < BORDER_W ||
-    z < BORDER_W ||
-    x >= width - BORDER_W ||
-    z >= depth - BORDER_W ||
-    x % TILE_STRIDE === 0 ||
-    x % TILE_STRIDE === TILE_STRIDE - 1 ||
-    z % TILE_STRIDE === 0 ||
-    z % TILE_STRIDE === TILE_STRIDE - 1
-  )
+function isBorder(x: number, z: number) {
+  return x < BORDER_W || z < BORDER_W || x >= width - BORDER_W || z >= depth - BORDER_W
 }
 
 function waterFloorAt(shoalDist: number, isLake: boolean): number {
@@ -178,7 +150,7 @@ function columnBottomAt(x: number, z: number, relief: number): number {
   const { region, hills, shoals } = landscape()
   const i = z * width + x
   const r = region[i]
-  if (isBulkhead(x, z)) return BASE_Y
+  if (isBorder(x, z)) return BASE_Y
   if (!dry(r)) {
     const wf = waterFloorAt(shoals[i], r === Region.Lake)
     return Math.max(BASE_Y, wf - 3)
@@ -198,8 +170,7 @@ function columnBottomAt(x: number, z: number, relief: number): number {
       if (nh < low) low = nh
     }
   }
-  const cand = Math.max(BASE_Y, low - 10)
-  return cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
+  return Math.max(BASE_Y, low - 10)
 }
 
 function columnSpans(x: number, z: number, params: Record<string, number>) {
@@ -207,35 +178,32 @@ function columnSpans(x: number, z: number, params: Record<string, number>) {
   const { region, hills } = landscape()
   const i = z * width + x
   const r = region[i]
-  if (r === Region.Gardens) return [[BASE_Y, BASE_Y + PLINTH_H - 1]] as const
+  if (r === Region.Gardens) return []
   const relief = params.relief ?? 1
   const top = dry(r) ? Math.round(hills[i] * relief) : -1
   const bot = columnBottomAt(x, z, relief)
-  return dioramaColumnSpans(bot, top, BASE_Y, PLINTH_H)
+  return solidColumnSpans(bot, top, BASE_Y, "stone0")
 }
 
-// 厚实沙盘地质体：全图 100% 封底深板岩基座 + 64×64 六面封闭岩芯分块 + 平原全实心直贯基底
+// 100% 实心自然地质体：外沿与浅滩全层精细采样，山体与深海底床以下由 stone0 实心基岩贯通 BASE_Y
 const sample: Fill["apply"] = ({ local, params }) => {
   const x = Math.floor(local[0]),
     y = Math.floor(local[1]),
     z = Math.floor(local[2])
   if (x < 0 || z < 0 || x >= width || z >= depth || y < BASE_Y) return
-  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) {
-    return y <= BASE_Y + 1 ? "plinth" : "trim"
-  }
   const i = z * width + x
   const { region, hills, shoals } = landscape()
   const r = region[i]
   if (r === Region.Gardens) return
 
-  const bulkhead = isBulkhead(x, z)
+  const border = isBorder(x, z)
   if (!dry(r)) {
     if (y > -1) return
     const isLake = r === Region.Lake
     const n = hash(x, z, 2)
     const wf = waterFloorAt(shoals[i], isLake)
-    const bot = bulkhead ? BASE_Y : Math.max(BASE_Y, wf - 3)
-    if (y < bot) return
+    const bot = border ? BASE_Y : Math.max(BASE_Y, wf - 3)
+    if (y < bot) return "stone0"
     if (y > wf) return waterOf(x, z, shoals[i] + (-1 - y) * 6, isLake, params.tide, n)
     if (y === wf) return shoals[i] < 18 ? pick(sand, 0.35 + 0.55 * n) : pick(reef, 0.25 + 0.65 * n)
     return sampleGeologicalStrata(x, y, z, wf, BASE_Y, cutPalette, 623)
@@ -246,7 +214,7 @@ const sample: Fill["apply"] = ({ local, params }) => {
   if (y === top) return groundAt(i, x, z, top, params.tide)
 
   const low = columnBottomAt(x, z, params.relief)
-  if (y < low) return
+  if (y < low) return "stone0"
   return sampleGeologicalStrata(x, y, z, top, BASE_Y, cutPalette, 623)
 }
 
@@ -254,8 +222,6 @@ const island: Fill["apply"] = ({ local: [u, y, v], terrain: c, params }) => {
   if (!c) return
   const x = Math.floor(u),
     z = Math.floor(v)
-  if (y <= BASE_Y + 1) return "plinth"
-  if (y === BASE_Y + 2) return "trim"
   if (c.water !== undefined) {
     if (y > c.ground) return waterOf(x, z, 12 * (c.water - c.ground), false, params.tide, hash(x, z, 2))
     if (y > c.ground - 1) return pick(sand, hash(x, z, 7))

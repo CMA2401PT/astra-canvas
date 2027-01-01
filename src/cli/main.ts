@@ -29,6 +29,8 @@ const usage = `AstraCanvas · 统一工作台（只打开可信的 TS 作品）
   ./astra-canvas evaluate [作品目录] [--cell x,y,z] [--part ID] [--tree] [--structure] [--out scene.json] [--force]
   ./astra-canvas render [作品目录] [--mode model|voxel|java] [--camera ID|all] [--out view.png | --cover]
                          [--pick u,v] [--width 1200] [--height 1200] [--force]
+                         [--tier voxel|basic|shading|accumulation] [--samples N]
+                         [--exposure EV] [--direct N] [--sky N] [--sun az,el] [--haze] [--air 0-60] [--no-fog] [--auto-sun-color] [--backdrop 预设|#rrggbb]
   evaluate / render / export 还支持 [--solo 实例路径] [--subtree 路径] [--param 名=值] [--seed 整数] [--defaults]，可直接传 .ts。
 未指定作品时打开 @/projects/worlds/first-spring（初春号），未指定相机时输出第一台相机。可用 ASTRA_CHROME 指定 Chromium 路径。`
 
@@ -72,6 +74,18 @@ const argsConfig = {
     defaults: { type: "boolean" },
     tree: { type: "boolean" },
     structure: { type: "boolean" },
+    // render 渲染档位与光照覆盖参数
+    tier: { type: "string" },
+    samples: { type: "string" },
+    exposure: { type: "string" },
+    direct: { type: "string" },
+    sky: { type: "string" },
+    sun: { type: "string" },
+    haze: { type: "boolean" },
+    air: { type: "string" },
+    "no-fog": { type: "boolean" },
+    "auto-sun-color": { type: "boolean" },
+    backdrop: { type: "string" },
     // plate 子命令专用参数
     text: { type: "string" },
     math: { type: "string" },
@@ -289,13 +303,27 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
     try {
       const browser = await launchBrowser()
       try {
+        const tier = v.tier as "voxel" | "basic" | "shading" | "accumulation" | undefined
+        if (tier && !["voxel", "basic", "shading", "accumulation"].includes(tier))
+          throw Error("--tier 需要 voxel、basic、shading 或 accumulation")
         const { image, ...report } = await capture(browser, service, {
-          cover: v.cover,
+          cover: v.cover || /\.jpe?g$/i.test(out),
           width,
           height,
           camera: v.camera,
           mode,
           pick: v.pick,
+          tier,
+          samples: v.samples !== undefined ? Number(v.samples) : undefined,
+          exposure: v.exposure !== undefined ? Number(v.exposure) : undefined,
+          direct: v.direct !== undefined ? Number(v.direct) : undefined,
+          sky: v.sky !== undefined ? Number(v.sky) : undefined,
+          sun: v.sun,
+          haze: v.haze,
+          air: v.air !== undefined ? Number(v.air) : undefined,
+          fog: v["no-fog"] ? false : undefined,
+          autoSunColor: v["auto-sun-color"],
+          backdrop: v.backdrop,
         })
         await writeOutput(out, image, v.force)
         printJson({ out, ...report }, false)

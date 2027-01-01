@@ -131,22 +131,25 @@ function indexBlocks(models: JavaModels, states: Uint8Array, names: Uint8Array, 
   const data = new DataView(states.buffer, states.byteOffset, states.byteLength)
   const byHash = new Map<number, number>()
   for (let i = 0; i < states.length; i += 8) byHash.set(data.getUint32(i, true), data.getUint32(i + 4, true))
-  const entries = new Map<string, Record<string, number>>()
+  const entries = new Map<string, { states: Record<string, number>; hashes: Record<string, number> }>()
   javaNames(names, (hash, id, props) => {
     const model = byHash.get(hash) ?? 0
     if (model * 4 >= models.headers.length) throw Error("方块模型编号越界 " + id)
-    if (!entries.has(id)) entries.set(id, {})
-    entries.get(id)![stateKey(props)] = model
+    let entry = entries.get(id)
+    if (!entry) entries.set(id, (entry = { states: {}, hashes: {} }))
+    const key = stateKey(props)
+    entry.states[key] = model
+    entry.hashes[key] = hash
   })
   const blocks: JavaBlock[] = []
-  for (const [id, states] of entries) {
+  for (const [id, { states, hashes }] of entries) {
     const key = stateKey(defaults[id] ?? "[]")
     const model = states[key]
     if (!model) continue
     if (id === "minecraft:cherry_leaves" || id === "minecraft:pale_oak_leaves")
       for (const m of new Set(Object.values(states))) intrinsicLeaves(models, m)
     const props = Object.fromEntries(key ? key.split(",").map((pair) => pair.split("=")) : [])
-    blocks.push({ id, states, defaults: props, model, color: swatch(models, model) })
+    blocks.push({ id, states, hashes, defaults: props, model, color: swatch(models, model) })
   }
   if (!blocks.length) throw Error("Java 方块名和材质表不匹配")
   return blocks.sort((a, b) => a.id.localeCompare(b.id))
@@ -171,12 +174,21 @@ async function load(folder: string) {
   )
   const packName = "browser-materials/default-materials.zip"
   const material = unzipSync(render, { filter: (f) => f.name === packName })[packName]
-  const keep = new Set([...modelFiles, "states.bin", "catalog.json"].map((name) => "assets/" + name))
+  const keep = new Set(
+    [
+      ...modelFiles,
+      "atlas-normals.bin",
+      "atlas-specular.bin",
+      "surface-normals.bin",
+      "surface-specular.bin",
+      "states.bin",
+      "catalog.json",
+    ].map((name) => "assets/" + name),
+  )
   const files = unzipSync(material, { filter: (f) => keep.has(f.name) })
   const { models: catalog } = JSON.parse(strFromU8(files["assets/catalog.json"]))
   const fragments: JavaModels["fragments"] = {}
   for (let i = 0; i < catalog.length; i++) if (catalog[i].fragments) fragments[i] = catalog[i].fragments
-  delete files["assets/catalog.json"]
   files["fragments.json"] = strToU8(JSON.stringify(fragments))
   const models = decodeModels(files)
   const java = unzipSync(tables, {
@@ -188,7 +200,9 @@ async function load(folder: string) {
     java["java_hash_to_block.bin"],
     JSON.parse(strFromU8(java["java_default_properties.json"])),
   )
-  delete files["assets/states.bin"]
+  const fastCopy = new Uint8Array(models.fast.byteLength)
+  fastCopy.set(new Uint8Array(models.fast.buffer, models.fast.byteOffset, models.fast.byteLength))
+  files["assets/fast.bin"] = fastCopy
   let bytes: Uint8Array | undefined
   return {
     pack: { models, blocks },

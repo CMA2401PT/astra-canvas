@@ -1,5 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
-import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
+import { solidColumnSpans } from "@/shared/lib/relief.ts"
 import { clamp, grain, mix, wave } from "@/shared/lib/joinery.ts"
 import { lighthouse, streets, terraces } from "./quarter.ts"
 import { headwater, crown, gallery, groundPath, highPath, wind } from "./site.ts"
@@ -8,7 +8,6 @@ const width = 415
 const depth = 465
 const length = width * depth
 export const BASE_Y = -16
-const PLINTH_H = 3
 const TILE_STRIDE = 24
 export const index = (x: number, z: number): number => (z + 225) * width + x + 207
 
@@ -208,19 +207,12 @@ function compute(): Hillside {
       height[i] = Math.max(-1, h)
       flow[i] = d
     }
-  // 西岛全岛封底至 BASE_Y (-16)，码头低地全实心贯通，山体配 12 格连续岩层与 24×24 六面封闭隔墙
+  // 西岛全岛 100% 实心至 BASE_Y (-16)，近海与低地全层精细采样，山体表层 12 格以下由实心岩芯贯通基底
   for (let z = -224; z < 239; z++)
     for (let x = -206; x < 207; x++) {
       const i = index(x, z),
         h = height[i]
       if (h < 0) continue
-      const j = x + 207,
-        k = z + 225
-      const bulkhead =
-        j % TILE_STRIDE === 0 ||
-        j % TILE_STRIDE === TILE_STRIDE - 1 ||
-        k % TILE_STRIDE === 0 ||
-        k % TILE_STRIDE === TILE_STRIDE - 1
       let lowSolid = h - waterDepthAt(flow[i]) - 1
       let touchesSea = false
       for (let dz = -1; dz <= 1; dz++)
@@ -235,8 +227,7 @@ function compute(): Hillside {
             if (ns < lowSolid) lowSolid = ns
           }
         }
-      const cand = Math.max(BASE_Y, lowSolid - 12)
-      bottom[i] = touchesSea || bulkhead || h <= 16 || cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
+      bottom[i] = touchesSea || h <= 16 ? BASE_Y : Math.max(BASE_Y, lowSolid - 12)
       grade[i] = Math.hypot(height[i + 1] - height[i - 1], height[i + width] - height[i - width]) * 0.5
     }
   return { height, bottom, distance, flow, grade, frost, kerb, street }
@@ -251,8 +242,7 @@ export function hillside(): Hillside {
 function ground(x: number, y: number, z: number, i: number, hill: Hillside): string | undefined {
   const h = hill.height[i]
   if (h < 0 || y < BASE_Y || y > h + 1) return
-  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) return y <= BASE_Y + 1 ? "rock0" : "rock2"
-  if (y < hill.bottom[i]) return
+  if (y < hill.bottom[i]) return "rock0"
   const slope = hill.grade[i],
     flow = hill.flow[i],
     snow = hill.frost[i]
@@ -306,7 +296,7 @@ export const cliff: Fill = {
     const i = index(x, z)
     const h = hill.height[i]
     if (h < 0) return
-    return dioramaColumnSpans(hill.bottom[i], h + 1, BASE_Y, PLINTH_H)
+    return solidColumnSpans(hill.bottom[i], h + 1, BASE_Y, "rock0")
   },
   apply({ local: [x, y, z] }) {
     const ix = Math.floor(x),

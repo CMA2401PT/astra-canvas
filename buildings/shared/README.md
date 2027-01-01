@@ -6,9 +6,9 @@
 
 | 模块 | 核心导出 | 适用场景 |
 | --- | --- | --- |
-| [`lib/relief.ts`](lib/relief.ts) | `computeDeepBottom`, `sampleGeologicalStrata`, `chamferDistance`, `erodeD8` | 大型世界密封沙盘地质剖面（穿透透明水体封实水下河岸）、欧氏近似距离场与 D8 汇流侵蚀山脊 |
+| [`lib/relief.ts`](lib/relief.ts) | `computeDeepBottom`, `solidColumnSpans`, `sampleGeologicalStrata`, `chamferDistance`, `erodeD8` | 大型世界全实心地质体（自地表穿透透明水体直抵基岩底面，配合 16³ 均匀分块快写）、欧氏近似距离场与 D8 汇流侵蚀山脊 |
 | [`lib/clouds.ts`](lib/clouds.ts) | `formBank`, `makeCloudPalette`, `alpineCloudDyes`, `twilightCloudDyes`, `dawnCloudDyes`, `sightlineCorridor` | 3D 热对流体积积云生成、太阳步进自阴影着色与主镜头视线净空走廊切割 |
-| [`lib/sparse-grid.ts`](lib/sparse-grid.ts) | `Shell`, `mist` | 稀疏体素网格容器（`SchematicGrid`）与 128³ 无缝三维平铺薄雾噪声 |
+| [`lib/sparse-grid.ts`](lib/sparse-grid.ts) | `Shell`, `mist` | 局部云团构建用的 `SchematicGrid` 坐标壳层辅助器与 128³ 无缝三维平铺薄雾噪声（非核心体素存储） |
 | [`lib/joinery.ts`](lib/joinery.ts) | `Joinery` (`span`, `stairFlight`, `arcadeRow`), `swatch`, `autoJavaBlock`, `paints`, `beacon`, `lens`, `translated` | 闭合整数格木作/石作/台阶/拱券装配 DSL、色彩自动推断 Java 1.21 方块与机位平移辅助 |
 | [`lib/loft.ts`](lib/loft.ts) | `circleProfile`, `roundedRectProfile`, `taperedTube` | 配合核心 SDK `sweep()` 构建三维渐缩管线、飞扶壁、盘龙脊躯与拱肋 |
 | [`lib/scatter.ts`](lib/scatter.ts) | `scatterGrid`, `sprig` | 坡度与净空感知的确定性网格抖动散点器、6 连通针叶树枝簇生成器 |

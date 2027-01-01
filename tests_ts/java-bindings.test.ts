@@ -4,12 +4,14 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promis
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { ChunkRaster } from "../src/voxel/chunks.ts"
-import { connectedModel, projectMaterials, resolveBlock } from "../src/java/bindings.ts"
+import { connectedModel, projectMaterials, resolveBlock, tileRowAt } from "../src/java/bindings.ts"
 import { catalog } from "../src/java/catalog.ts"
 import { readBindings } from "../src/java/files.ts"
-import type { JavaPack } from "../src/java/models.ts"
+import type { JavaBundle } from "../src/java/models.ts"
 import { javaResources } from "../src/java/resources.ts"
 import { JavaView } from "../src/studio/java/view.ts"
+import { compilePaletteTextureSet } from "../src/studio/viewport/r2-palette.ts"
+import { SECTION_MASK, SECTION_SHIFT, sectionCell } from "../src/voxel/section.ts"
 import { pack } from "../src/workspace/package.ts"
 import { loadDocument } from "../src/workspace/load.ts"
 import { serve } from "../src/server/server.ts"
@@ -123,7 +125,7 @@ test("Java 留空不改变体素，跨建筑和分块的栅栏根据邻居连接
   const patch = raster.update(doc.project)
   assert.equal(patch.count, 5)
   // No material archive is needed to test projection and state selection.
-  const pack: JavaPack = {
+  const pack: JavaBundle = {
     models: {
       headers: Uint32Array.of(0, 0, 0, 0, 2, 0, 6, 0, 2, 0, 16, 0, 2, 0, 16, 0),
       fast: new Float32Array(),
@@ -144,23 +146,28 @@ test("Java 留空不改变体素，跨建筑和分块的栅栏根据邻居连接
         "east=false,north=false,south=false,west=true": 3,
       },
     })),
+    assets: {},
   }
   const items = catalog(pack)
-  const view = new JavaView({ pack, items })
+  const textureSet = compilePaletteTextureSet({}, []).textureSet
+  const view = new JavaView({ pack, items, textureSet })
   t.after(() => view.dispose())
-  const transform = () =>
-    view.use(doc, doc.units, doc.snapshot.layer, bindings).transform(patch.changed, raster.update(doc.project))
+  const project = () =>
+    view.use(doc, doc.units, doc.snapshot.layer, bindings).project(patch.changed, raster.update(doc.project))
   bindings[westFile] = { gold: westBlocks.gold }
   const request = view.use(doc, doc.units, doc.snapshot.layer, bindings)
   // A new request may arrive while the worker is still generating this patch.
   const later = view.use(doc, doc.units, doc.snapshot.layer, {})
   assert.equal(request.cache, later.cache)
-  const first = request.transform(patch.changed, patch)
+  const first = request.project(patch.changed, patch)
   assert.equal(first.count, 2)
   assert.deepEqual(first.warnings, [])
   const at = (x: number) => {
-    const tile = first.changed.find((t) => t.cells[0] === x)
-    return tile && resolveBlock(items, first.materials[tile.cells[3]])
+    const b = first.java.bindings.get((x >> SECTION_SHIFT) + ",0,0")
+    if (!b) return undefined
+    const r = tileRowAt(b, sectionCell(x & SECTION_MASK, 0, 0))
+    const s = r >= 0 ? first.java.rowModels[r] : -1
+    return s >= 0 ? first.java.slots[s] : undefined
   }
   assert.equal(at(31)?.id, westBlocks.gold)
   assert.equal(at(32)?.id, eastBlocks.gold)
@@ -179,12 +186,12 @@ test("Java 留空不改变体素，跨建筑和分块的栅栏根据邻居连接
   )
   assert.throws(() => resolveBlock(items, "oak_fence[up=true]"), /无效/)
   bindings[eastFile] = {}
-  const next = transform()
+  const next = project()
   assert.equal(next.count, 1)
-  assert.deepEqual(next.removed, ["1,0,0"])
+  assert.equal(next.stats.chunks, 1)
   assert.equal(next.stats.recomputed, 0)
   bindings[westFile] = {}
-  assert.equal(transform().count, 0)
+  assert.equal(project().count, 0)
   assert.equal(raster.update(doc.project).count, 5)
 })
 

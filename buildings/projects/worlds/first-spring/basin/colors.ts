@@ -1,7 +1,7 @@
 import type { Material, Palette } from "astra-canvas"
-import { isDioramaFloor, sampleGeologicalStrata } from "@/shared/lib/relief.ts"
+import { sampleGeologicalStrata } from "@/shared/lib/relief.ts"
 import { noise, hash, smooth, sat, index } from "../survey.ts"
-import { BASE_Y, PLINTH_H, land, iceEdge, snow } from "./land.ts"
+import { BASE_Y, land, iceEdge, snow } from "./land.ts"
 
 export const palette: Palette = {}
 export const blocks: Record<string, string> = {}
@@ -28,8 +28,6 @@ const slate = ramp(
   "deepslate polished_basalt tuff andesite stone light_gray_wool diorite",
   { texture: 0.53 },
 )
-const plinth = ramp("plinth", "深板岩底座", "222634", "deepslate_tiles", { pattern: "tile", texture: 0.22 })
-const vein = ramp("vein", "矿脉嵌线", "b87e49", "raw_copper_block", { pattern: "metal", texture: 0.26 })
 const ice = ramp(
   "ice",
   "河冰",
@@ -102,14 +100,10 @@ const reeds = ramp(
 const moss = ramp("moss", "泥炭", "3b4336 665c48 937d5f", "mud rooted_dirt dirt")
 
 const warmGeology = {
-  plinth: plinth[0],
-  trim: vein[0],
   bedrock: slate,
   subsoil: [moss[0], moss[1], bank[1], bank[0]],
 }
 const coldGeology = {
-  plinth: plinth[0],
-  trim: vein[0],
   bedrock: slate,
   subsoil: [slate[2], slate[3], bank[0], bank[2]],
 }
@@ -169,11 +163,7 @@ export function sample(x: number, y: number, z: number, density: number) {
     w = water[i],
     t = heat[i]
   if (y > h + 1 || y < BASE_Y) return
-  // 全图 100% 封底沙盘底座：无论从世界正下方仰视还是 Solo 任意分块，底面均完整封闭绝不透空。
-  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) {
-    return y <= BASE_Y + 1 ? plinth[0] : vein[0]
-  }
-  if (y < bottom[i]) return
+  if (y < bottom[i]) return slate[0]
 
   const n = hash(x, z, 135),
     cold = snow(x, z, t)

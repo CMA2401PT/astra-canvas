@@ -1,7 +1,7 @@
 import { defineBuilding, type Part } from "astra-canvas"
-import { dioramaColumnSpans } from "@/shared/lib/relief.ts"
+import { solidColumnSpans } from "@/shared/lib/relief.ts"
 import { W, D, X, Z, index, sat } from "../survey.ts"
-import { BASE_Y, PLINTH_H, TILE_STRIDE, land } from "./land.ts"
+import { BASE_Y, TILE_STRIDE, land } from "./land.ts"
 import { palette, sample } from "./colors.ts"
 
 function sheets(bloom: number) {
@@ -37,7 +37,7 @@ function sheets(bloom: number) {
 function columnSpans(x: number, z: number) {
   const i = index(x, z)
   const { level, bottom } = land()
-  return dioramaColumnSpans(bottom[i], level[i], BASE_Y, PLINTH_H)
+  return solidColumnSpans(bottom[i], level[i], BASE_Y, "slate0")
 }
 
 export default defineBuilding({

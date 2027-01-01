@@ -14,7 +14,8 @@ import {
 } from "./scene/document.ts"
 import type { Environment, Project, Scene, SchematicGrid, Voxels } from "./scene/types.ts"
 import { ChunkRaster } from "./voxel/chunks.ts"
-import { rasterize as evaluateProject } from "./voxel/raster.ts"
+import { rasterize as evaluateProject, rasterizeVolume } from "./voxel/raster.ts"
+import { SectionVolume, type SectionTile } from "./voxel/section.ts"
 
 export {
   assemble,
@@ -26,8 +27,10 @@ export {
   isolate,
   makeMark,
   measure,
+  rasterizeVolume,
   resolveMark,
   ROOT,
+  SectionVolume,
   subtree,
 }
 
@@ -40,6 +43,7 @@ export type {
   Project,
   Scene,
   SchematicGrid,
+  SectionTile,
   Source,
   Voxels,
 }

@@ -22,12 +22,14 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/three": "^0.188.0",
+    "@webgpu/types": "^0.1.74",
     "typescript": "~5.9.3"
   },
   "dependencies": {
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "lucide": "^1.96.0",
+    "neomega-r2-core": "file:../neomega-r2/r2-core",
     "playwright-core": "^1.66.1",
     "three": "^0.188.0",
     "three-bvh-csg": "^0.0.19",

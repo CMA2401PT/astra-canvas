@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { ChunkRaster } from "../src/voxel/chunks.ts"
+import { tileMaterialAt } from "../src/voxel/section.ts"
 import { threeModule } from "../src/workspace/bundle.ts"
 import { loadDocument, stamps, type LoadedDocument } from "../src/workspace/load.ts"
 
@@ -84,7 +85,7 @@ test("只改上层或单个等长依赖时局部失效，重导出保留原定�
   const patch = draw(c)
   assert.equal(patch.stats.recomputed, 1)
   assert.equal(patch.changed.length, 1)
-  assert.equal(patch.materials[patch.changed[0].cells[3]], "copper")
+  assert.equal(patch.materials[tileMaterialAt(patch.changed[0], 0, 0, 0)], "copper")
   assert.notEqual(version(c), version(b))
   assert.notEqual(version(c, "w"), version(b, "w"))
   assert.equal(version(c, "e"), version(b, "e"))

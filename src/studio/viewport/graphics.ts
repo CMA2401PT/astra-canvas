@@ -7,7 +7,9 @@ import { poseElements } from "../../geometry/math.ts"
 import * as T from "three"
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js"
 import { indexParts } from "../../scene/document.ts"
-import type { Leaf, Material, Point, Project, Shape, SchematicGrid, Voxels } from "../../scene/types.ts"
+import type { Camera, Leaf, Material, Point, Project, Shape, SchematicGrid } from "../../scene/types.ts"
+import type { ClearSpace } from "./camera.ts"
+import type { R2ViewRect } from "./r2-stage.ts"
 import { voxelGeometry } from "./voxel-geometry.ts"
 
 export interface Pick {
@@ -18,9 +20,25 @@ export interface Pick {
   normal: T.Vector3
 }
 
+export interface R2ViewHandle {
+  readonly id: number
+  readonly settingsVersion: number
+  readonly canvas: HTMLCanvasElement
+  render(w: number, h: number, dpr: number, views: R2ViewRect[]): Promise<void>
+  pick(camera: Camera, w: number, h: number, x: number, y: number, space?: ClearSpace): Pick | undefined
+  capture(
+    camera: Camera,
+    w: number,
+    h: number,
+    mime: "image/png" | "image/jpeg",
+    quality?: number,
+  ): Promise<string | undefined>
+}
+
 export interface ViewScene {
   scene: T.Scene
   bounds: T.Box3
+  r2?: R2ViewHandle
   pick(raycaster: T.Raycaster): Pick | undefined
   preview?(leaf: Leaf): void
   dispose(): void
@@ -203,15 +221,6 @@ export function buildModel(project: Project): ViewScene {
   return result
 }
 
-export function buildVoxels(project: Project, voxels: Voxels): ViewScene {
-  return studio(voxelGeometry(project.palette, voxels), voxels, project.scene.environment)
-}
-
-/** The chunk renderer owns the voxel meshes; the view owns lights and guides. */
-export function buildVoxelView(project: Project, objects: T.Group): ViewScene {
-  return studio(objects, "chunks", project.scene.environment)
-}
-
 /** 格网只在近处可见。根据投影后的像素宽度淡出，避免低角度视口出现摩尔纹。 */
 function grid(span: number) {
   const step = 10 ** Math.floor(Math.log10(span / 8))
@@ -249,14 +258,14 @@ function grid(span: number) {
 
 function studio(
   objects: T.Group,
-  voxels?: Voxels | "chunks",
+  _unused?: undefined,
   environment?: Project["scene"]["environment"],
 ): ViewScene {
   const scene = new T.Scene()
   const ink = environment === "ink"
   scene.background = new T.Color(ink ? 0x020d10 : 0xe4e9ed)
   scene.add(objects)
-  const bounds = new T.Box3().setFromObject(objects, !voxels)
+  const bounds = new T.Box3().setFromObject(objects, true)
   if (bounds.isEmpty()) bounds.set(new T.Vector3(-5, 0, -5), new T.Vector3(5, 10, 5))
   const center = bounds.getCenter(new T.Vector3())
   const span = Math.max(4, bounds.getSize(new T.Vector3()).length())
@@ -315,23 +324,12 @@ function studio(
       const { id, material, owners, grid } = hit.object.userData
       if (grid)
         return { id, material: grid.keys[grid.ids[owners[hit.faceIndex >> 1] / 5]], point: hit.point, normal }
-      if (!voxels) return { id, material, point: hit.point, normal }
-      // 每两片三角形对应一个四边形，记录其来源，点击细栏杆也能准确回到所属格子。
-      const data: Voxels = voxels === "chunks" ? hit.object.userData.voxels : voxels
-      const i = owners[hit.faceIndex >> 1],
-        c = data.cells
-      return {
-        id: data.sources[c[i + 4]],
-        material: data.materials[c[i + 3]],
-        cell: [c[i], c[i + 1], c[i + 2]],
-        point: hit.point,
-        normal,
-      }
+      return { id, material, point: hit.point, normal }
     },
     dispose() {
       const materials = new Set<T.Material>()
       const textures = new Set<T.Texture>()
-      for (const obj of voxels === "chunks" ? [ground, guides] : [objects, ground, guides])
+      for (const obj of [objects, ground, guides])
         obj.traverse((mesh) => {
           if (!(mesh instanceof T.Mesh)) return
           mesh.geometry.dispose()

@@ -17,12 +17,19 @@ export interface JavaBlock {
   color: string
   /** Keys are full, alphabetically ordered state strings. The empty key means no properties. */
   states: Record<string, number>
+  /** Exact u32 hashes matching assets/states.bin for each state key. */
+  hashes?: Record<string, number>
   defaults: Record<string, string>
 }
 
 export interface JavaPack {
   models: JavaModels
   blocks: JavaBlock[]
+}
+
+export interface JavaBundle extends JavaPack {
+  /** 原始 assets/* 文件集合，供渲染引擎直接装载完整材质与状态映射。 */
+  assets: Record<string, Uint8Array>
 }
 
 export const modelFiles = [
@@ -77,4 +84,13 @@ export function decodeModels(files: Unzipped): JavaModels {
 export function decodePack(bytes: Uint8Array): JavaPack {
   const files = unzipSync(bytes)
   return { models: decodeModels(files), blocks: JSON.parse(strFromU8(files["blocks.json"])) }
+}
+
+export function decodeBundle(bytes: Uint8Array): JavaBundle {
+  const files = unzipSync(bytes)
+  const assets: Record<string, Uint8Array> = {}
+  for (const [name, data] of Object.entries(files)) {
+    if (name.startsWith("assets/")) assets[name.slice(7)] = data
+  }
+  return { models: decodeModels(files), blocks: JSON.parse(strFromU8(files["blocks.json"])), assets }
 }

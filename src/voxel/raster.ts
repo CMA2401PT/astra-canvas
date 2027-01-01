@@ -16,11 +16,12 @@ import {
 } from "../geometry/math.ts"
 import { terrainField } from "../geometry/terrain.ts"
 import { primitives, type Primitive } from "./primitives.ts"
+import { SectionVolume } from "./section.ts"
 import type { Matrix, Point, Pose } from "../geometry/math.ts"
 import type { Leaf, Part, Project, Sampling, SchematicGrid, Voxels } from "../scene/types.ts"
 
-// 不构造整个场景的稠密网格。另限候选数量，避免很大的留空规则耗尽工作线程。
-export const MAX_CELLS = 64_000_000,
+// 采用 16³ 调色板分块体素卷，支持数亿级实心大地形；仍限制逐格采样预算，防止恶意或失控留空规则卡死线程。
+export const MAX_CELLS = 500_000_000,
   MAX_TESTS = 400_000_000,
   MAX_LEAF_TESTS = 40_000_000
 
@@ -203,8 +204,19 @@ export interface Report {
   touched: boolean
 }
 
-type Write = (cell: Point, material: number) => void // -1 = erase
-type Consume = (plan: RasterPlan, render: (put: Write) => Report) => Report
+export type Write = (cell: Point, material: number) => void // -1 = erase
+export interface WriteTarget {
+  cell: Write
+  span?: (x: number, y0: number, y1: number, z: number, material: number) => void
+  box?: (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: number) => void
+}
+type Consume = (plan: RasterPlan, render: (put: Write | WriteTarget) => Report) => Report
+
+interface MaterialSink {
+  cell(cell: Point, material: string): void
+  span(x: number, y0: number, y1: number, z: number, material: string): void
+  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: string): void
+}
 
 // 与 mulMatrix(inv, sub(world, origin)) 保持相同的浮点运算顺序，每个候选少建一个数组。
 function localPoint(world: Point, origin: Point, inv: Matrix): Point {
@@ -264,12 +276,12 @@ function placeGrid(
   return { tests: positions.length, touched: positions.length > 0 }
 }
 
-// 轴对齐 box 中心采样快速通道：跳过多边形逐层裁剪与逆矩阵变换，支持 columnSpans 柱状直达有效高度层。
+// 轴对齐 box 中心采样快速通道：跳过多边形逐层裁剪与逆矩阵变换，支持 columnSpans 柱状直达与实心核快写。
 function sampleAlignedBox(
   plan: RasterPlan,
   fn: Project["fills"][string] | undefined,
   remaining: number,
-  put: (cell: Point, material: string) => void,
+  put: MaterialSink,
 ): Report {
   const { part, pose, fill, params, seed, seeded } = plan
   if (part.kind !== "box") throw Error("内部错误：非 box 形体")
@@ -284,7 +296,7 @@ function sampleAlignedBox(
   const [ylo, yhi] = span([wc], 1, hy)
   const [zlo, zhi] = span([wc], 2, hz)
   const boxVolume = (xhi - xlo + 1) * (yhi - ylo + 1) * (zhi - zlo + 1)
-  if (!fn?.columnSpans && boxVolume > remaining) overBudget()
+  if (fn && !fn.columnSpans && boxVolume > remaining) overBudget()
 
   let ix0 = xlo,
     ix1 = xhi
@@ -302,10 +314,10 @@ function sampleAlignedBox(
   if (ix0 > ix1 || iy0 > iy1 || iz0 > iz1) return { tests: fn?.columnSpans ? 0 : boxVolume, touched: false }
 
   if (!fn) {
-    for (let y = iy0; y <= iy1; y++)
-      for (let z = iz0; z <= iz1; z++)
-        for (let x = ix0; x <= ix1; x++) put([x, y, z], fill)
-    return { tests: boxVolume, touched: true }
+    const colArea = (ix1 - ix0 + 1) * (iz1 - iz0 + 1)
+    if (colArea > remaining) overBudget()
+    put.box(ix0, ix1, iy0, iy1, iz0, iz1, fill)
+    return { tests: colArea, touched: true }
   }
 
   const salt = leafSalt(seed, part.id, seeded)
@@ -343,10 +355,15 @@ function sampleAlignedBox(
         const kx = seeded ? Math.floor(lx + 1e-9) : x
         const hkx = mixHash(salt ^ kx)
         for (let s = 0; s < spans.length; s++) {
-          const [localMinY, localMaxY] = spans[s]
+          const [localMinY, localMaxY, solidFill] = spans[s]
           const sy0 = Math.max(iy0, Math.floor(localMinY + oy))
           const sy1 = Math.min(iy1, Math.ceil(localMaxY + oy))
           if (sy0 > sy1) continue
+          if (solidFill !== undefined) {
+            if (++tests > remaining) overBudget()
+            put.span(x, sy0, sy1, z, solidFill)
+            continue
+          }
           tests += sy1 - sy0 + 1
           if (tests > remaining) overBudget()
           for (let y = sy0; y <= sy1; y++) {
@@ -372,7 +389,7 @@ function sampleAlignedBox(
               world: [wx, wy, wz],
               random: (r = 0) => mixHash(base ^ r) / 4294967296,
             })
-            if (material !== undefined) put(cell, material)
+            if (material !== undefined) put.cell(cell, material)
           }
         }
       }
@@ -417,7 +434,7 @@ function sampleAlignedBox(
           world: [wx, wy, wz],
           random: (s = 0) => mixHash(base ^ s) / 4294967296,
         })
-        if (material !== undefined) put(cell, material)
+        if (material !== undefined) put.cell(cell, material)
       }
     }
   }
@@ -429,7 +446,7 @@ function sampleAlignedTerrain(
   plan: RasterPlan,
   fn: Project["fills"][string] | undefined,
   remaining: number,
-  put: (cell: Point, material: string) => void,
+  put: MaterialSink,
 ): Report {
   const { part, pose, fill, params, seed, seeded } = plan
   if (part.kind !== "terrain") throw Error("内部错误：非 terrain 形体")
@@ -477,13 +494,15 @@ function sampleAlignedTerrain(
         if (++tests > remaining) overBudget()
         continue
       }
+      if (!fn) {
+        if (++tests > remaining) overBudget()
+        touched = true
+        put.span(x, iy0, iy1, z, fill)
+        continue
+      }
       tests += iy1 - iy0 + 1
       if (tests > remaining) overBudget()
       touched = true
-      if (!fn) {
-        for (let y = iy0; y <= iy1; y++) put([x, y, z], fill)
-        continue
-      }
       const col = column(lx, lz)
       const u = spanX === 0 ? 0.5 : clamp01((lx - lo[0]) / spanX)
       const kx = seeded ? Math.floor(lx + 1e-9) : x
@@ -511,7 +530,7 @@ function sampleAlignedTerrain(
           world: [wx, wy, wz],
           random: (s = 0) => mixHash(base ^ s) / 4294967296,
         })
-        if (material !== undefined) put(cell, material)
+        if (material !== undefined) put.cell(cell, material)
       }
     }
   }
@@ -523,11 +542,11 @@ function sampleLeaf(
   plan: RasterPlan,
   fn: Project["fills"][string] | undefined,
   remaining: number,
-  put: (cell: Point, material: string) => void,
+  put: MaterialSink,
 ): Report {
   const { part, pose, sampling, fill, params, seed, seeded } = plan
   if (fn?.schematic) {
-    const report = placeGrid(fn.schematic, plan, remaining, put)
+    const report = placeGrid(fn.schematic, plan, remaining, put.cell)
     if (report) return report
   }
   if (sampling === "center" && isIdentityBasis(pose.basis)) {
@@ -556,7 +575,7 @@ function sampleLeaf(
     if (budget < 0) overBudget()
     if (plainThin) {
       touched = true
-      return put(cell, fill)
+      return put.cell(cell, fill)
     }
     const world: Point = [cell[0] + 0.5, cell[1] + 0.5, cell[2] + 0.5]
     const local = localPoint(world, pose.origin, inv)
@@ -581,7 +600,7 @@ function sampleLeaf(
     const ratio = coverage(mask)
     if (typeof sampling === "number" && ratio < sampling) return
     touched = true
-    if (!fn) return put(cell, fill)
+    if (!fn) return put.cell(cell, fill)
     const uvw = map3((i) => (high[i] === low[i] ? 0.5 : clamp01((local[i] - low[i]) / (high[i] - low[i]))))
     // 显式指定种子的建筑按局部格坐标取值，平移或复制时保留纹样。
     const xyz = seeded ? map3((i) => Math.floor(local[i] + 1e-9)) : cell
@@ -601,7 +620,7 @@ function sampleLeaf(
       world,
       random: (s = 0) => mixHash(base ^ s) / 4294967296,
     })
-    if (material !== undefined) put(cell, material)
+    if (material !== undefined) put.cell(cell, material)
   })
   return { tests: remaining - budget, touched }
 }
@@ -656,11 +675,28 @@ export function visitRaster(
         for (const k of Object.keys(params)) finite(params[k], k)
         const seed = finite(style.seed ?? globalSeed, "seed")
         const plan = { part, pose, sampling, fill, params, seed, seeded: style.seed !== undefined }
-        const report = consume(plan, (write) =>
-          sampleLeaf(plan, fn, Math.min(MAX_LEAF_TESTS, budget), (cell, material) =>
-            write(cell, id(material)),
-          ),
-        )
+        const report = consume(plan, (write) => {
+          const target: WriteTarget = typeof write === "function" ? { cell: write } : write
+          const sink: MaterialSink = {
+            cell: (cell, material) => target.cell(cell, id(material)),
+            span: (x, y0, y1, z, material) => {
+              const m = id(material)
+              if (target.span) target.span(x, y0, y1, z, m)
+              else for (let y = y0; y <= y1; y++) target.cell([x, y, z], m)
+            },
+            box: (x0, x1, y0, y1, z0, z1, material) => {
+              const m = id(material)
+              if (target.box) target.box(x0, x1, y0, y1, z0, z1, m)
+              else if (target.span) {
+                for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) target.span(x, y0, y1, z, m)
+              } else {
+                for (let y = y0; y <= y1; y++)
+                  for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) target.cell([x, y, z], m)
+              }
+            },
+          }
+          return sampleLeaf(plan, fn, Math.min(MAX_LEAF_TESTS, budget), sink)
+        })
         budget -= report.tests
         if (budget < 0) overBudget()
         if (!report.touched) warnings.push(part.id + " 未命中格子，可尝试接触采样或加厚")
@@ -679,78 +715,27 @@ export function visitRaster(
   return { materials, warnings }
 }
 
-const PAGE_SHIFT = 4
-const PAGE_MASK = (1 << PAGE_SHIFT) - 1
-const PAGE_VOL = 1 << (3 * PAGE_SHIFT)
-
-export function rasterize(project: Project): Voxels {
+export function rasterizeVolume(project: Project) {
   const sources: string[] = []
-  // 按 16×16×16 稀疏分页记录偏移，彻底绕开 V8 Map 1677 万键上限并消除逐格字符串/浮点哈希装箱。
-  const pages = new Map<string | number, Int32Array>()
-  let lastPageKey: string | number = NaN
-  let lastPage: Int32Array | undefined
-  let allocated = 0
-  let cells = new Int32Array(4096 * 5)
-
-  function pageFor(px: number, py: number, pz: number): Int32Array {
-    const k =
-      px >= -32768 && px < 32768 && py >= -32768 && py < 32768 && pz >= -32768 && pz < 32768
-        ? ((px + 32768) * 65536 + py + 32768) * 65536 + pz + 32768
-        : px + "," + py + "," + pz
-    if (k === lastPageKey && lastPage) return lastPage
-    let page = pages.get(k)
-    if (!page) {
-      page = new Int32Array(PAGE_VOL).fill(-1)
-      pages.set(k, page)
-    }
-    lastPageKey = k
-    lastPage = page
-    return page
-  }
-
-  function write(cell: Point, id: number, source: number) {
-    const x = cell[0],
-      y = cell[1],
-      z = cell[2]
-    const page = pageFor(x >> PAGE_SHIFT, y >> PAGE_SHIFT, z >> PAGE_SHIFT)
-    const slot = (x & PAGE_MASK) | ((z & PAGE_MASK) << PAGE_SHIFT) | ((y & PAGE_MASK) << (2 * PAGE_SHIFT))
-    let at = page[slot]
-    if (id < 0) {
-      if (at >= 0) cells[at + 3] = -1
-      return
-    }
-    if (at < 0) {
-      if (allocated >= MAX_CELLS) throw new Error("写入格数超过 " + MAX_CELLS)
-      at = allocated * 5
-      allocated++
-      page[slot] = at
-      if (at === cells.length) {
-        const next = new Int32Array(Math.min(cells.length * 2, MAX_CELLS * 5))
-        next.set(cells)
-        cells = next
-      }
-      cells[at] = x
-      cells[at + 1] = y
-      cells[at + 2] = z
-    }
-    cells[at + 3] = id
-    cells[at + 4] = source
-  }
+  const volume = new SectionVolume(MAX_CELLS)
 
   const { materials, warnings } = visitRaster(
     project,
     ({ part }, render) => {
       const source = sources.push(part.id) - 1
-      return render((cell, id) => write(cell, id, source))
+      return render({
+        cell: (cell, id) => volume.write(cell[0], cell[1], cell[2], id, source),
+        span: (x, y0, y1, z, id) => volume.writeSpan(x, y0, y1, z, id, source),
+        box: (x0, x1, y0, y1, z0, z1, id) => volume.writeBox(x0, x1, y0, y1, z0, z1, id, source),
+      })
     },
-    (cell, id) => write(cell, id, sources.length),
+    (cell, id) => volume.write(cell[0], cell[1], cell[2], id, sources.length),
   )
   if (project.scene.edits) sources.push("")
-  let used = 0
-  for (let i = 0; i < allocated * 5; i += 5) {
-    if (cells[i + 3] < 0) continue
-    if (i !== used) cells.copyWithin(used, i, i + 5)
-    used += 5
-  }
-  return { cells: cells.slice(0, used), materials, sources, warnings }
+  return { volume, materials, sources, warnings }
+}
+
+export function rasterize(project: Project): Voxels {
+  const { volume, materials, sources, warnings } = rasterizeVolume(project)
+  return volume.toVoxels(materials, sources, warnings)
 }

@@ -27,6 +27,7 @@ interface Events {
   contentSize(): Point
   reframe(): void
   clearSpace?(frame: HTMLElement, camera: Camera): ClearSpace | undefined
+  onViewMove?(): void
   pick(hit?: Pick): void
   camera(id: string, show: boolean): void
   save(cameras: Camera[]): void
@@ -67,6 +68,7 @@ export class Stage {
   rendering: boolean
   pointTool = false
   dragging = false
+  flySpeed: "auto" | number = "auto"
   sketch?: Sketch
   private ports: RoadPort[] = []
   private target?: RoadPort
@@ -77,8 +79,18 @@ export class Stage {
   private request = 0
   private painted?: string
   private moved = false
+  private canvas: HTMLCanvasElement
+  private paintInFlight?: Promise<void>
+  private repaintQueued = false
+  private rmbFrame?: Frame
+  private rmbLook = false
+  private flyKeys = new Set<string>()
+  private flyShift = false
+  private flyRaf = 0
+  private flyLast = 0
+  private flyMoved = false
   get pending() {
-    return this.moved || this.dragging
+    return this.moved || this.dragging || this.flyRaf !== 0
   }
   constructor(host: HTMLElement, events: Events, rendering: boolean) {
     this.host = host
@@ -93,8 +105,14 @@ export class Stage {
       this.painted = undefined
       this.draw()
     })
-    host.prepend(this.renderer.domElement)
+    this.canvas = this.renderer.domElement
+    host.prepend(this.canvas)
     new ResizeObserver(() => this.draw()).observe(host)
+    if (!rendering) {
+      window.addEventListener("keydown", this.onFlyKeyDown, true)
+      window.addEventListener("keyup", this.onFlyKeyUp, true)
+      window.addEventListener("blur", this.stopFly)
+    }
   }
   get parcel() {
     return this.action
@@ -223,27 +241,32 @@ export class Stage {
     this.draw()
   }
   draw() {
-    if (!this.request) this.request = requestAnimationFrame(() => this.paint())
+    if (!this.request) this.request = requestAnimationFrame(() => void this.paint())
+  }
+  private ensureCanvas() {
+    const wanted = this.scene?.r2 ? this.scene.r2.canvas : this.renderer.domElement
+    if (wanted !== this.canvas) {
+      this.canvas.replaceWith(wanted)
+      this.canvas = wanted
+      this.painted = undefined
+    }
   }
   private projection(f: Frame) {
     return frameView(f.camera, f.el.clientWidth, f.el.clientHeight, this.events.clearSpace?.(f.el, f.camera))
   }
-  paint() {
+  async paint(): Promise<void> {
     cancelAnimationFrame(this.request)
     this.request = 0
     const { renderer: r, scene, host } = this
     if (!scene) return
+    this.ensureCanvas()
     const W = host.clientWidth,
       H = host.clientHeight
     if (!W || !H) return
-    const size = r.getSize(new T.Vector2())
-    if (W !== size.x || H !== size.y) {
-      r.setSize(W, H, false)
-      this.painted = undefined
-    }
     const views = this.frames.flatMap((f) => {
       const { el } = f
       if (el.hidden || !el.clientWidth || !el.clientHeight) return []
+      const space = this.events.clearSpace?.(el, f.camera)
       return [
         {
           f,
@@ -251,13 +274,115 @@ export class Stage {
           h: el.clientHeight,
           x: el.offsetLeft,
           y: H - el.offsetTop - el.clientHeight,
-          cam: this.projection(f),
+          top: el.offsetTop,
+          space,
+          cam: frameView(f.camera, el.clientWidth, el.clientHeight, space),
         },
       ]
     })
-    // The drawing buffer is preserved. Selection and handles are DOM overlays.
-    // Voxel views get a new scene for every mesh/light change, while the model
-    // preview edits its geometry in place and must always be rendered.
+
+    // 先同步更新 DOM 覆盖层（控制点、找回作品按钮、绘制引导），保证交互状态零延迟。
+    if (!this.rendering) {
+      for (const { f, w, h, cam } of views) {
+        const clip = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+        const visible = new T.Frustum().setFromProjectionMatrix(clip).intersectsBox(scene.bounds)
+        const span = f.camera.ortho ?? cam.userData.focusDistance
+        f.reframe.hidden =
+          !!this.action || (visible && span <= 8 * zoomLimit(f.camera, cam, this.events.contentSize()))
+        const dots = this.sketch ? [] : this.dots.map((p) => pos(p).project(cam))
+        if (this.draft) this.paintParcel(f, cam)
+        const p = this.entry?.part
+        const guide = this.sketch
+          ? preview(this.sketch, this.target)
+          : this.entry && guides(this.entry, this.dots, this.feature, this.dragging)
+        const tip =
+          p?.kind === "terrain"
+            ? " · 拖动调整轮廓"
+            : p?.kind === "road" || p?.kind === "junction"
+              ? " · 拖动平移，滚轮调高度"
+              : " · 拖动平移，滚轮调深度"
+        const markup =
+          (this.sketch && !this.sketch.road
+            ? ""
+            : portMarkup(this.ports, cam, !this.sketch && p?.kind === "junction" ? p.id : undefined, this.target)) +
+          (guide ? guideMarkup(guide, cam, w, h, this.sketch?.points) : "") +
+          dots
+            .map((p, i) =>
+              Math.abs(p.z) > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1
+                ? ""
+                : '<i class="dot ' +
+                  (i === this.selected ? "chosen" : "") +
+                  '" data-dot="' +
+                  i +
+                  '" title="控制点 ' +
+                  (i + 1) +
+                  tip +
+                  '" style="left:' +
+                  (p.x + 1) * 50 +
+                  "%;top:" +
+                  (1 - p.y) * 50 +
+                  '%"></i>',
+            )
+            .join("")
+        if (f.markup !== markup) {
+          f.overlay.innerHTML = markup
+          f.markup = markup
+        }
+      }
+    }
+
+    if (scene.r2) {
+      const dpr = this.rendering ? 1 : Math.min(devicePixelRatio, 2)
+      const key = JSON.stringify([
+        "r2",
+        scene.r2.id,
+        scene.r2.settingsVersion,
+        W,
+        H,
+        dpr,
+        views.map(({ w, h, x, top, cam }) => [w, h, x, top, cam.matrixWorld.elements, cam.projectionMatrix.elements]),
+      ])
+      if (key === this.painted) {
+        if (this.paintInFlight) await this.paintInFlight
+        return
+      }
+      if (this.paintInFlight) {
+        this.repaintQueued = true
+        await this.paintInFlight
+        return
+      }
+      this.painted = key
+      const r2Views = views.map(({ f, w, h, x, top, space }) => ({
+        camera: f.camera,
+        space,
+        x,
+        y: top,
+        w,
+        h,
+      }))
+      const job = scene.r2
+        .render(W, H, dpr, r2Views)
+        .catch((e) => {
+          this.painted = undefined
+          throw e
+        })
+        .finally(() => {
+          if (this.paintInFlight === job) this.paintInFlight = undefined
+          if (this.repaintQueued) {
+            this.repaintQueued = false
+            this.draw()
+          }
+        })
+      this.paintInFlight = job
+      await job
+      return
+    }
+
+    const size = r.getSize(new T.Vector2())
+    if (W !== size.x || H !== size.y) {
+      r.setSize(W, H, false)
+      this.painted = undefined
+    }
     const key = scene.preview
       ? undefined
       : JSON.stringify([
@@ -273,63 +398,14 @@ export class Stage {
       r.setViewport(0, 0, W, H)
       r.clear()
       r.setScissorTest(true)
-    }
-    for (const { f, w, h, x, y, cam } of views) {
-      if (redraw) {
+      for (const { w, h, x, y, cam } of views) {
         r.setViewport(x, y, w, h)
         r.setScissor(x, y, w, h)
         r.render(scene.scene, cam)
       }
-      if (this.rendering) continue
-      // Old edits can open on a nearly invisible or off-screen scene. Offer a
-      // way back without changing the saved camera on load.
-      const clip = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-      const visible = new T.Frustum().setFromProjectionMatrix(clip).intersectsBox(scene.bounds)
-      const span = f.camera.ortho ?? cam.userData.focusDistance
-      f.reframe.hidden =
-        !!this.action || (visible && span <= 8 * zoomLimit(f.camera, cam, this.events.contentSize()))
-      const dots = this.sketch ? [] : this.dots.map((p) => pos(p).project(cam))
-      if (this.draft) this.paintParcel(f, cam)
-      const p = this.entry?.part
-      const guide = this.sketch
-        ? preview(this.sketch, this.target)
-        : this.entry && guides(this.entry, this.dots, this.feature, this.dragging)
-      const tip =
-        p?.kind === "terrain"
-          ? " · 拖动调整轮廓"
-          : p?.kind === "road" || p?.kind === "junction"
-            ? " · 拖动平移，滚轮调高度"
-            : " · 拖动平移，滚轮调深度"
-      const markup =
-        (this.sketch && !this.sketch.road
-          ? ""
-          : portMarkup(this.ports, cam, !this.sketch && p?.kind === "junction" ? p.id : undefined, this.target)) +
-        (guide ? guideMarkup(guide, cam, w, h, this.sketch?.points) : "") +
-        dots
-          .map((p, i) =>
-            Math.abs(p.z) > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1
-              ? ""
-              : '<i class="dot ' +
-                (i === this.selected ? "chosen" : "") +
-                '" data-dot="' +
-                i +
-                '" title="控制点 ' +
-                (i + 1) +
-                tip +
-                '" style="left:' +
-                (p.x + 1) * 50 +
-                "%;top:" +
-                (1 - p.y) * 50 +
-                '%"></i>',
-          )
-          .join("")
-      if (f.markup !== markup) {
-        f.overlay.innerHTML = markup
-        f.markup = markup
-      }
+      r.setScissorTest(false)
+      this.painted = key
     }
-    if (redraw) r.setScissorTest(false)
-    this.painted = key
   }
   sample(u: number, v: number) {
     const clientX = u * this.host.clientWidth,
@@ -344,34 +420,40 @@ export class Stage {
     }
     return null
   }
-  capture() {
+  async capture() {
     // Render the active view alone, even if another floating view covers part of it.
     const frame = this.current(),
       w = frame.el.clientWidth,
       h = frame.el.clientHeight
-    const renderer = this.renderer
     if (!this.scene || !w || !h) return
+    if (this.scene.r2) {
+      return this.scene.r2.capture(frame.camera, w, h, "image/png")
+    }
     this.painted = undefined
+    const renderer = this.renderer
     renderer.setSize(w, h, false)
     renderer.setScissorTest(false)
     renderer.render(this.scene.scene, view(frame.camera, w / h))
     const png = renderer.domElement.toDataURL("image/png")
-    this.paint()
+    await this.paint()
     return png
   }
-  captureCover(width = 640, height = 480) {
+  async captureCover(width = 640, height = 480) {
     const frame = this.frames[0] ?? this.current()
-    const renderer = this.renderer
     if (!this.scene || !frame) return
-    const prevRatio = renderer.getPixelRatio()
+    if (this.scene.r2) {
+      return this.scene.r2.capture(frame.camera, width, height, "image/jpeg", 0.88)
+    }
     this.painted = undefined
+    const renderer = this.renderer
+    const prevRatio = renderer.getPixelRatio()
     renderer.setPixelRatio(1)
     renderer.setSize(width, height, false)
     renderer.setScissorTest(false)
     renderer.render(this.scene.scene, view(frame.camera, width / height))
     const jpeg = renderer.domElement.toDataURL("image/jpeg", 0.88)
     renderer.setPixelRatio(prevRatio)
-    this.paint()
+    await this.paint()
     return jpeg
   }
   private rayAt(f: Frame, e: { clientX: number; clientY: number }) {
@@ -385,6 +467,17 @@ export class Stage {
     return ray
   }
   private hit(f: Frame, e: { clientX: number; clientY: number }) {
+    if (this.scene?.r2) {
+      const box = f.el.getBoundingClientRect()
+      return this.scene.r2.pick(
+        f.camera,
+        box.width,
+        box.height,
+        e.clientX - box.left,
+        e.clientY - box.top,
+        this.events.clearSpace?.(f.el, f.camera),
+      )
+    }
     return this.scene?.pick(this.rayAt(f, e))
   }
   private sketchAt(f: Frame, e: PointerEvent, sketch: Sketch) {
@@ -540,12 +633,23 @@ export class Stage {
     const depth = c.ortho ? 1 : -anchor.clone().applyMatrix4(cam.matrixWorldInverse).z
     const units = (2 * depth) / (cam.projectionMatrix.elements[5] * f.el.clientHeight)
     this.dragging = true
+    const rmbGesture = !tag && !resize && idx < 0 && e.button === 2
+    if (rmbGesture) {
+      this.rmbFrame = f
+      this.rmbLook = false
+    }
     f.el.setPointerCapture(e.pointerId)
     let moved = false
+    let prevX = e.clientX
+    let prevY = e.clientY
     f.el.onpointermove = (ev) => {
       if (ev.pointerId !== e.pointerId) return
       const dx = ev.clientX - e.clientX,
         dy = ev.clientY - e.clientY
+      const stepDx = ev.clientX - prevX,
+        stepDy = ev.clientY - prevY
+      prevX = ev.clientX
+      prevY = ev.clientY
       if (!moved && Math.hypot(dx, dy) < 2) return
       moved = true
       if (tag || resize) {
@@ -557,6 +661,20 @@ export class Stage {
           ? [x, y, limited(W + u, Math.min(0.14, 1 - x), 1 - x), limited(H + v, Math.min(0.14, 1 - y), 1 - y)]
           : [limited(x + u, 0, 1 - W), limited(y + v, 0, 1 - H), W, H]
         this.layout()
+      } else if (rmbGesture && this.rmbLook) {
+        // 第一人称漫游视角：绕眼睛原地转向（保持观察距离不变）。
+        const curEye = pos(c.eye)
+        const dir = pos(c.target).sub(curEye)
+        const dist = Math.max(0.5, dir.length())
+        dir.divideScalar(dist)
+        const yaw = Math.atan2(dir.x, -dir.z) - stepDx * 0.0045
+        const pitch = limited(Math.asin(limited(dir.y, -1, 1)) - stepDy * 0.0045, -1.52, 1.52)
+        const nextDir = new T.Vector3(
+          Math.sin(yaw) * Math.cos(pitch),
+          Math.sin(pitch),
+          -Math.cos(yaw) * Math.cos(pitch),
+        )
+        c.target = tuple(curEye.addScaledVector(nextDir, dist))
       } else if (idx >= 0 || e.button !== 0 || e.shiftKey) {
         const delta = new T.Vector3(dx, -dy, 0).multiplyScalar(units).applyQuaternion(cam.quaternion)
         if (idx >= 0) {
@@ -579,6 +697,7 @@ export class Stage {
         sph.makeSafe()
         c.eye = tuple(new T.Vector3().setFromSpherical(sph).add(target))
       }
+      this.events.onViewMove?.()
       this.draw()
     }
     f.el.onpointerup =
@@ -588,16 +707,114 @@ export class Stage {
           if (ev.pointerId !== e.pointerId) return
           f.el.onpointermove = f.el.onpointerup = f.el.onpointercancel = f.el.onlostpointercapture = null
           this.dragging = false
-          if (!moved && ev.type !== "pointerup") return
+          const wasFly = this.rmbLook
+          if (rmbGesture) {
+            this.rmbFrame = undefined
+            this.rmbLook = false
+            for (const k of ["w", "a", "s", "d", "q", "e"]) this.flyKeys.delete(k)
+          }
+          if (!moved && !wasFly && ev.type !== "pointerup") return
           if (idx >= 0) {
             this.selected = idx
             this.events.handle(idx, this.dots[idx], true, !moved, this.target)
             this.target = undefined
-          } else if (moved) {
+          } else if (moved || wasFly) {
             this.moved = true
             this.flush()
           } else if (!tag && !resize && e.button === 0) this.events.pick(this.hit(f, ev))
         }
+  }
+  private onFlyKeyDown = (e: KeyboardEvent) => {
+    if (this.rendering || !this.frames.length) return
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const target = e.target as Element | null
+    if (target?.matches("input,select,textarea")) return
+    if (document.querySelector("dialog[open],:popover-open")) return
+    if (this.sketch || this.action) return
+    const key = e.key.toLowerCase()
+    const isWasd = key === "w" || key === "a" || key === "s" || key === "d" || key === "q" || key === "e"
+    const isArrow =
+      key === "arrowup" ||
+      key === "arrowdown" ||
+      key === "arrowleft" ||
+      key === "arrowright" ||
+      key === "pageup" ||
+      key === "pagedown"
+    if (isWasd) {
+      if (!this.rmbFrame) return
+      this.rmbLook = true
+    } else if (!isArrow) {
+      if (e.key === "Shift") this.flyShift = true
+      return
+    }
+    e.preventDefault()
+    e.stopPropagation()
+    this.flyShift = e.shiftKey
+    this.flyKeys.add(key)
+    this.startFly()
+  }
+  private onFlyKeyUp = (e: KeyboardEvent) => {
+    if (e.key === "Shift") this.flyShift = false
+    const key = e.key.toLowerCase()
+    if (!this.flyKeys.delete(key)) return
+    if (!this.flyKeys.size) this.stopFly()
+  }
+  private startFly() {
+    if (this.flyRaf) return
+    this.flyLast = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, Math.max(0.001, (now - this.flyLast) / 1000))
+      this.flyLast = now
+      const frame = this.rmbFrame ?? this.current()
+      if (!frame || !this.flyKeys.size) {
+        this.stopFly()
+        return
+      }
+      const c = frame.camera
+      const eye = pos(c.eye)
+      const target = pos(c.target)
+      const forward = target.clone().sub(eye)
+      const dist = Math.max(1, forward.length())
+      forward.divideScalar(dist)
+      const worldUp = new T.Vector3(0, 1, 0)
+      const right = new T.Vector3().crossVectors(forward, worldUp)
+      if (right.lengthSq() < 1e-6) right.set(1, 0, 0)
+      else right.normalize()
+      const move = new T.Vector3()
+      if (this.flyKeys.has("w") || this.flyKeys.has("arrowup")) move.add(forward)
+      if (this.flyKeys.has("s") || this.flyKeys.has("arrowdown")) move.sub(forward)
+      if (this.flyKeys.has("d") || this.flyKeys.has("arrowright")) move.add(right)
+      if (this.flyKeys.has("a") || this.flyKeys.has("arrowleft")) move.sub(right)
+      if (this.flyKeys.has("e") || this.flyKeys.has("pageup")) move.add(worldUp)
+      if (this.flyKeys.has("q") || this.flyKeys.has("pagedown")) move.sub(worldUp)
+      if (move.lengthSq() > 0) {
+        const base =
+          this.flySpeed === "auto" ? Math.max(12, Math.min(400, (c.ortho ?? dist) * 0.65)) : this.flySpeed
+        const speed = base * (this.flyShift ? 3 : 1)
+        move.normalize().multiplyScalar(speed * dt)
+        c.eye = tuple(eye.add(move))
+        c.target = tuple(target.add(move))
+        this.flyMoved = true
+        this.events.onViewMove?.()
+        this.draw()
+      }
+      this.flyRaf = requestAnimationFrame(tick)
+    }
+    this.flyRaf = requestAnimationFrame(tick)
+  }
+  private stopFly = () => {
+    if (this.flyRaf) {
+      cancelAnimationFrame(this.flyRaf)
+      this.flyRaf = 0
+    }
+    this.flyKeys.clear()
+    this.flyShift = false
+    if (this.flyMoved) {
+      this.flyMoved = false
+      this.moved = true
+      clearTimeout(this.timer)
+      this.timer = window.setTimeout(() => this.flush(), 250)
+    }
   }
   private wheel(f: Frame, e: WheelEvent) {
     e.preventDefault()

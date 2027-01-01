@@ -22,10 +22,10 @@ import { isolate } from "../src/scene/document.ts"
 import { loadDocument } from "../src/workspace/load.ts"
 import {
   computeDeepBottom,
-  dioramaColumnSpans,
-  isDioramaFloor,
+  solidColumnSpans,
   sampleGeologicalStrata,
 } from "../buildings/shared/lib/relief.ts"
+import { rasterizeVolume } from "../src/voxel/raster.ts"
 import { Joinery, autoJavaBlock } from "../buildings/shared/lib/joinery.ts"
 import { circleProfile } from "../buildings/shared/lib/loft.ts"
 import { plaqueParts } from "../buildings/shared/lib/typography.ts"
@@ -114,7 +114,29 @@ test("新地形原语 ridge / heightfield / strataFill 与三维扫掠 sweep 可
   assert(autoJavaBlock("#22aacc", 0, 0.75, "glass").includes("glass"))
 })
 
-test("密封沙盘地质包络与六面封闭岩芯：拒绝悬空薄壳，共享 cloud-bank 与 harbor-arcade 零警告构建", async () => {
+test("创作者 SDK、文档与作品目录严格隔离底层渲染后端实现细节（零泄露守卫）", () => {
+  const forbidden = /\b(neomega-r2|r2-core|TLP4|WorldSession)\b/
+  function walk(dir: string) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        if (entry.name === "node_modules" || entry.name === "images") continue
+        walk(full)
+      } else if (/\.(ts|md|json)$/.test(entry.name)) {
+        const text = readFileSync(full, "utf8")
+        assert(!forbidden.test(text), `创作者可见文件 ${full} 不得泄露底层渲染器概念`)
+      }
+    }
+  }
+  for (const file of ["src/index.ts", "AGENTS.md", "README.md"]) {
+    assert(!forbidden.test(readFileSync(file, "utf8")), `${file} 不得泄露底层渲染器概念`)
+  }
+  walk("src/plates")
+  walk("docs")
+  walk("buildings")
+})
+
+test("全实心地质体：拒绝薄壳与山腹空腔，共享 cloud-bank 与 harbor-arcade 零警告构建", async () => {
   const level = new Int16Array([
     4, 4, 4, 4, 4,
     4, 4, 2, 4, 4,
@@ -130,21 +152,18 @@ test("密封沙盘地质包络与六面封闭岩芯：拒绝悬空薄壳，共�
   })
   assert.equal(bottom[0], -10)
   assert.equal(bottom[6], -5)
-  assert.equal(isDioramaFloor(-10, -10, 3), true)
-  assert.equal(isDioramaFloor(-7, -10, 3), false)
-  assert.deepEqual(dioramaColumnSpans(-10, 5, -10, 3), [[-10, 5]])
-  assert.deepEqual(dioramaColumnSpans(12, 40, -10, 3), [
-    [-10, -8],
+  assert.deepEqual(solidColumnSpans(-10, 5, -10, "rock"), [[-10, 5]])
+  assert.deepEqual(solidColumnSpans(12, 40, -10, "rock"), [
+    [-10, 11, "rock"],
     [12, 40],
   ])
-  assert.equal(
-    sampleGeologicalStrata(0, -10, 0, 4, -10, {
-      plinth: "plinth",
-      trim: "trim",
-      bedrock: ["b0", "b1"],
-      subsoil: ["s0"],
-    }),
-    "plinth",
+  assert(
+    ["b0", "b1"].includes(
+      sampleGeologicalStrata(0, -10, 0, 4, -10, {
+        bedrock: ["b0", "b1"],
+        subsoil: ["s0"],
+      }),
+    ),
   )
 
   for (const asset of ["@/shared/nature/sky/cloud-bank", "@/shared/architecture/folk/harbor-arcade"]) {
@@ -155,12 +174,25 @@ test("密封沙盘地质包络与六面封闭岩芯：拒绝悬空薄壳，共�
     assert(vox.cells.length / 5 > 1000, asset)
   }
 
-  // 验证初春号中心盆地分块 Solo 时不再是 2 格薄片，而是从 y=-22 到地表的 100% 全实心六面封闭地质块！
+  // 验证初春号高山内陆分块（远离外边界）从 BASE_Y=-22 到山顶每一格 Y 均 100% 实心无空腔！
   const basin = await loadDocument("@/projects/worlds/first-spring/basin")
-  const centerTile = isolate(basin, {}, "relief-576-576-64")
-  const soloPatch = new ChunkRaster().update(centerTile.project)
-  assert.deepEqual(soloPatch.warnings, [])
-  assert(soloPatch.count > 64 * 64 * 22, `初春号中心 64×64 地形块应为全实心厚岩体，实际格数=${soloPatch.count}`)
+  const mountainTile = isolate(basin, {}, "relief-128-64-64")
+  const { volume, warnings } = rasterizeVolume(mountainTile.project)
+  assert.deepEqual(warnings, [])
+  // 在该分块中心取一列高位山体，逐层校验 [-22, topY] 连续实心
+  const x = -450,
+    z = -480
+  let topY = -22
+  for (let y = 260; y >= -22; y--) {
+    if (volume.get(x, y, z)) {
+      topY = y
+      break
+    }
+  }
+  assert(topY > 60, `期望取到高山内陆列，实际 topY=${topY}`)
+  for (let y = -22; y <= topY; y++) {
+    assert(volume.get(x, y, z), `初春号高山内陆 (${x}, ${y}, ${z}) 出现空腔！`)
+  }
 })
 
 test("全作品架构与深层实心地形回归：初春号、星海图志、交汇湾、还没读过的日出、羊年山居及城镇展陈零警告加载", async () => {

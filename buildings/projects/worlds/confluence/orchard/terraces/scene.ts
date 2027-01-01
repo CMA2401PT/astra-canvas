@@ -1,7 +1,7 @@
 import { defineBuilding, type Node, type Sample } from "astra-canvas"
-import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
+import { solidColumnSpans } from "@/shared/lib/relief.ts"
 import { box } from "../carpentry.ts"
-import { BASE_Y, PLINTH_H, TILE_STRIDE, survey, west, north, width, depth, index } from "./relief.ts"
+import { BASE_Y, TILE_STRIDE, survey, west, north, width, depth, index } from "./relief.ts"
 import { grain, noise } from "./noise.ts"
 
 function columnSpans(x: number, z: number) {
@@ -9,7 +9,7 @@ function columnSpans(x: number, z: number) {
   const i = index(x, z)
   const { level, bottom, use } = survey()
   if (!use[i]) return
-  return dioramaColumnSpans(bottom[i], level[i], BASE_Y, PLINTH_H)
+  return solidColumnSpans(bottom[i], level[i], BASE_Y, "shadow")
 }
 
 function paint({ local: [u, v, w] }: Sample) {
@@ -23,8 +23,7 @@ function paint({ local: [u, v, w] }: Sample) {
     role = use[i],
     d = h - y - 1
   if (!role || d < -1) return
-  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) return y <= BASE_Y + 1 ? "shadow" : "ochre"
-  if (y < bottom[i]) return
+  if (y < bottom[i]) return "shadow"
   const n = grain(x, z, 35)
   if (role === 2) {
     if (d < 0) return

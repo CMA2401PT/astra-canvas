@@ -10,6 +10,17 @@ export interface Shot {
   camera?: string
   mode: "model" | "voxel" | "java"
   pick?: string
+  tier?: "voxel" | "basic" | "shading" | "accumulation"
+  samples?: number
+  exposure?: number
+  direct?: number
+  sky?: number
+  sun?: string
+  haze?: boolean
+  air?: number
+  fog?: boolean
+  autoSunColor?: boolean
+  backdrop?: string
 }
 
 export function browserPath() {
@@ -39,7 +50,7 @@ export function browserPath() {
 export function launchBrowser() {
   return chromium.launch({
     executablePath: browserPath(),
-    args: ["--enable-unsafe-swiftshader", "--use-angle=swiftshader"],
+    args: ["--enable-unsafe-webgpu", "--enable-unsafe-swiftshader"],
   })
 }
 
@@ -55,6 +66,17 @@ export async function capture(browser: Browser, service: Awaited<ReturnType<type
     page.on("pageerror", (e) => console.error(e.message))
     const params = new URLSearchParams({ render: camera, mode })
     if (pick) params.set("pick", pick)
+    if (shot.tier) params.set("tier", shot.tier)
+    if (shot.samples !== undefined) params.set("samples", String(shot.samples))
+    if (shot.exposure !== undefined) params.set("exposure", String(shot.exposure))
+    if (shot.direct !== undefined) params.set("direct", String(shot.direct))
+    if (shot.sky !== undefined) params.set("sky", String(shot.sky))
+    if (shot.sun) params.set("sun", shot.sun)
+    if (shot.haze) params.set("haze", "1")
+    if (shot.air !== undefined) params.set("air", String(shot.air))
+    if (shot.fog === false) params.set("fog", "0")
+    if (shot.autoSunColor) params.set("autoSunColor", "1")
+    if (shot.backdrop) params.set("backdrop", shot.backdrop)
     await page.goto(service.url + "/?" + params)
     await page.waitForFunction(() => document.body.dataset.result, null, { timeout: 120000 })
     const data = await page.evaluate(() => ({ ...document.body.dataset }))

@@ -666,14 +666,19 @@ test("预设机位避开底栏，旋转后可用 Home 和菜单回到原构图",
   const { page, ready, errors, openScene } = await openStudio(t, dir)
   const card = async () => page.evaluate(() => {
     const canvas = document.querySelector<HTMLCanvasElement>("#stage canvas")!
-    const gl = canvas.getContext("webgl2")!
-    const pixels = new Uint8Array(canvas.width * canvas.height * 4)
-    gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+    const tmp = document.createElement("canvas")
+    tmp.width = canvas.width
+    tmp.height = canvas.height
+    const ctx = tmp.getContext("2d")!
+    ctx.drawImage(canvas, 0, 0)
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data
     let left = canvas.width, bottom = canvas.height
     for (let p = 0; p < pixels.length; p += 4) {
       if (pixels[p] < 120) continue
-      left = Math.min(left, p / 4 % canvas.width)
-      bottom = Math.min(bottom, Math.floor(p / 4 / canvas.width))
+      const idx = p / 4
+      left = Math.min(left, idx % canvas.width)
+      const row = Math.floor(idx / canvas.width)
+      bottom = Math.min(bottom, canvas.height - 1 - row)
     }
     return { left, bottom, margin: canvas.height - document.getElementById("dock")!.getBoundingClientRect().top }
   })
@@ -1127,4 +1132,125 @@ test("从素材库放置作品内共享设计，保留脚本、撤销和重做�
   assert.equal((await loadDocument(dir)).instances.get(id)?.params.cabins,20)
   assert.equal(await readFile(join(dir,"scene.ts"),"utf8"), original)
   assert.deepEqual(errors,[])
+})
+
+test("体素模式下支持透视自由飞行漫游并同步保存相机位置", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(join(dir, "scene.ts"), `
+    export default {
+      name: "漫游测试",
+      build: () => [{ id: "tower", kind: "box", center: [0, 8, 0], size: [8, 16, 8], fill: "marble" }],
+      cameras: [{ id: "fly", name: "漫游", eye: [0, 12, 40], target: [0, 8, 0], fov: 50, rect: [0, 0, 1, 1] }],
+    }
+  `)
+  const { page, errors, ready } = await openStudio(t, dir)
+  const before = (await loadDocument(dir)).project.scene.cameras[0]
+  assert.equal(before.ortho, undefined)
+  // 焦点放到舞台后按方向键向前飞行一段距离
+  await page.locator("#stage").click({ position: { x: 200, y: 200 } })
+  const saved = page.waitForResponse((r) => r.url().endsWith("/save") && r.ok())
+  await page.keyboard.down("ArrowUp")
+  await page.waitForTimeout(260)
+  await page.keyboard.up("ArrowUp")
+  await saved
+  await ready()
+  const after = (await loadDocument(dir)).project.scene.cameras[0]
+  assert(after.eye[2] < before.eye[2] - 1, `期望向前飞行减小 Z，before=${before.eye[2]} after=${after.eye[2]}`)
+  assert(after.target[2] < before.target[2] - 1, `期望 target 同步前移`)
+  assert.deepEqual(errors, [])
+})
+
+test("右上角渲染控制面板支持切换档位、正交投影、布光调节与静止累积", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(join(dir, "scene.ts"), `
+    export default {
+      name: "布光面板测试",
+      environment: "ink",
+      build: () => [
+        { id: "floor", kind: "box", center: [0, -1, 0], size: [24, 2, 24], fill: "slate" },
+        { id: "tower", kind: "box", center: [0, 6, 0], size: [8, 12, 8], fill: "porcelain" },
+      ],
+      cameras: [{ id: "main", name: "主镜", eye: [24, 18, 28], target: [0, 4, 0], fov: 45, rect: [0, 0, 1, 1] }],
+    }
+  `)
+  const { page, errors, ready, openScene } = await openStudio(t, dir)
+  const size = page.viewportSize()!
+  const bar = page.locator("#render-bar")
+  const barBox = await bar.boundingBox()
+  assert(barBox && barBox.x > size.width - 230 && barBox.y < 40, "渲染工具条应位于右上角")
+
+  // 打开属性面板时，渲染工具条自动左移避让
+  await openScene()
+  await page.locator('[data-part="tower"] .label').click()
+  await page.waitForTimeout(250)
+  const rightBox = await page.locator("#right").boundingBox()
+  const shiftedBox = await bar.boundingBox()
+  assert(rightBox && shiftedBox && shiftedBox.x + shiftedBox.width <= rightBox.x, "打开属性栏时应左移避让")
+  await page.locator("#close-right").click()
+  await page.locator("#close-left").click()
+
+  const snap = () => page.evaluate(() => document.querySelector<HTMLCanvasElement>("#stage canvas")!.toDataURL())
+  const waitCanvasChange = async (prev: string) => {
+    await page.waitForFunction(
+      (old) => document.querySelector<HTMLCanvasElement>("#stage canvas")!.toDataURL() !== old,
+      prev,
+      { timeout: 15000 },
+    )
+  }
+
+  const initialImg = await snap()
+  // 切换体素 / 基础 / 光影档位
+  await page.locator('#render-bar [data-tier="voxel"]').click()
+  await waitCanvasChange(initialImg)
+  assert.equal(await page.locator('#render-bar [data-tier="voxel"]').getAttribute("aria-checked"), "true")
+
+  const voxelImg = await snap()
+  await page.locator('#render-bar [data-tier="basic"]').click()
+  await waitCanvasChange(voxelImg)
+  assert.equal(await page.locator('#render-bar [data-tier="basic"]').getAttribute("aria-checked"), "true")
+
+  const basicImg = await snap()
+  await page.locator('#render-bar [data-tier="shading"]').click()
+  await waitCanvasChange(basicImg)
+  assert.equal(await page.locator('#render-bar [data-tier="shading"]').getAttribute("aria-checked"), "true")
+
+  // 切换正交 / 透视并核对工程相机
+  const orthoBtn = page.locator("#render-ortho")
+  assert.equal(await orthoBtn.getAttribute("aria-pressed"), "false")
+  const savedOrtho = page.waitForResponse((r) => r.url().endsWith("/save") && r.ok())
+  await orthoBtn.click()
+  await savedOrtho
+  await ready()
+  assert.equal(await orthoBtn.getAttribute("aria-pressed"), "true")
+  assert((await loadDocument(dir)).project.scene.cameras[0].ortho! > 0)
+
+  const savedPersp = page.waitForResponse((r) => r.url().endsWith("/save") && r.ok())
+  await orthoBtn.click()
+  await savedPersp
+  await ready()
+  assert.equal(await orthoBtn.getAttribute("aria-pressed"), "false")
+  assert.equal((await loadDocument(dir)).project.scene.cameras[0].ortho, undefined)
+
+  // 打开渲染设置调节曝光与底色，再恢复默认
+  await page.locator("#render-open-settings").click()
+  assert(await page.locator("#render-settings").isVisible())
+  await page.locator('[data-render-tab="light"]').click()
+  const beforeLight = await snap()
+  await page.locator("#render-backdrop-mode").selectOption("paper")
+  await waitCanvasChange(beforeLight)
+  const paperImg = await snap()
+  await page.locator("#render-reset-light").click()
+  await waitCanvasChange(paperImg)
+  await page.locator("#render-close-settings").click()
+
+  // 启用静止累积后样本数递增，关闭后清除
+  await page.locator("#render-accumulate").click()
+  await page.waitForFunction(
+    () => (document.getElementById("render-status")?.textContent ?? "").includes("样本"),
+    null,
+    { timeout: 25000 },
+  )
+  await page.locator("#render-accumulate").click()
+  assert.equal(await page.locator("#render-accumulate").getAttribute("aria-pressed"), "false")
+  assert.deepEqual(errors, [])
 })

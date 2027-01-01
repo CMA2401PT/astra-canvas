@@ -14,8 +14,8 @@
 
 1. **先检索后拼装**：创建建筑或街景前，优先运行 `./astra-canvas find <关键词>` 检索 `buildings/shared/`，并用 `./astra-canvas fit <路径> --size 宽,高,深` 验证体素包络与 `check: []` 连通性。
 2. **杜绝“1 格薄皮地形”与“纸片水面”**：
-   - 中小型场景与城镇优先采用 `terrain(..., { base: -10, fill })` + `strataFill({ plinth, strata, water, ... })`，直接获得带沙盘底座、金属嵌线、褶皱沉积岩层与多格半透明水深的厚实地形。
-   - 超大型网格世界（`>500×500`）统一采用 `@/shared/lib/relief.ts` 的 `computeDeepBottom`（**密封沙盘地质包络**）与 `sampleGeologicalStrata`：外沿 `borderWidth: 2` 垂直落至 `BASE_Y` 展现完整地质切面，内陆通过 `solidSurfaceAt` 自动穿透半透明水体直抵水床以下，确保水岸、冰隙与陡崖零透底空洞，同时将总实心体素控制在 `MAX_CELLS` 预算内。
+   - 中小型场景与城镇优先采用 `terrain(..., { base: -10, fill })` + `strataFill({ plinth, strata, water, ... })`，直接获得带褶皱沉积岩层与多格半透明水深的厚实地形。
+   - 超大型网格世界（`>500×500`）统一采用 `@/shared/lib/relief.ts` 的 `computeDeepBottom`、`solidColumnSpans` 与 `sampleGeologicalStrata`：表层与外沿按 `crustDepth` 与 `borderWidth: 2` 逐格绘制自然褶皱地层，其下直至 `BASE_Y` 由 `solidColumnSpans` 的实心基岩段（`[baseY, crustBottomY - 1, coreMaterial]`）直接走均匀分块快写 100% 填满，零内部空腔、零薄壳透底。
 3. **三维大气与体积云**：需要云海或远景积云时，复用 `@/shared/lib/clouds.ts`（`formBank`, `sightlineCorridor`）或直接放置 `@/shared/nature/sky/cloud-bank`，避免扁平单薄的纯椭球云片，并确保主相机视线走廊通畅。
 4. **零警告与 Java 绑定完备**：
    - 任何新构件或场景修改后必须通过 `npm run check` 与 `./astra-canvas evaluate <作品路径>`，确保 `"warnings": []`（消除未命中格子的悬空细杆或无效几何边界）。

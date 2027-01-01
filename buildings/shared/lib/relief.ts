@@ -1,52 +1,45 @@
 import { fbm2, noise2 } from "astra-canvas"
 
 export interface DeepBottomOptions {
-  /** 整个地质切块的底部基准标高（如 -22、-24） */
+  /** 整个地质块的底部基准标高（如 -22、-24） */
   baseY: number
-  /** 内陆连续实心岩土厚度（默认 12 格，彻底消除 1~2 格薄壳） */
+  /** 表层以下需要逐格采样地层纹理的岩土厚度（默认 12 格）；其下直至 baseY 由 solidColumnSpans 填满实心基岩 */
   crustDepth?: number
-  /** 外沿沙盘地质剖面垂直切壁宽度（默认 2 格） */
+  /** 外沿地质剖面完整逐格采样的宽度（默认 2 格），展现自然褶皱岩层剖面 */
   borderWidth?: number
-  /**
-   * 沙盘分块隔墙步长（如 64 或 32）。设置后每个分块四壁均完整直落 baseY，
-   * 确保在 Studio 中点选或「只显示」(Solo) 任意地形块时均为六面封闭的实心地质岩芯而非悬浮薄片。
-   */
-  bulkheadStride?: number
-  /** 底部全图封底底座厚度（默认 3 格）；当实心下沿与封底间距不超过 4 格时自动合并为全实心列 */
-  plinthHeight?: number
-  /** 低于该地表标高的低洼平原/河谷强制 100% 全实心直贯 baseY（绝无任何内部空腔） */
+  /** 低于该地表标高的低洼平原/河谷全程逐格采样地层纹理直至 baseY */
   fullSolidBelowY?: number
   /**
    * 返回某列真实的“不透明实心顶面”标高（例如透明水体列返回水下河床标高 bed[i]，陆地列返回 level[i] - 1）。
-   * 紧邻透明水体的河岸会自动向下砌筑完整的水下岸壁直至河床以下。
+   * 紧邻透明水体的河岸会自动向下延伸水下岸壁纹理直至河床以下。
    */
   solidSurfaceAt?: (index: number, x: number, z: number) => number
 }
 
-/** 判断当前高度是否处于全图封底沙盘基座层（确保从世界正下方仰视时底面 100% 封闭厚实，绝无空腔透底）。 */
-export function isDioramaFloor(y: number, baseY: number, plinthHeight = 3): boolean {
-  return y >= baseY && y < baseY + plinthHeight
-}
-
-/** 为 Fill.columnSpans 生成该列有效高度区间，跳过地表上方天空与高山内部盲腔。 */
-export function dioramaColumnSpans(
-  bottomY: number,
+/**
+ * 为 Fill.columnSpans 生成 100% 全实心高度区间：
+ * 1. [baseY, crustBottomY - 1] 使用统一的深层基岩材质 coreMaterial（命中体素引擎 O(1) 均匀段快写，零内部空腔）；
+ * 2. [crustBottomY, topY] 逐格调用 apply() 绘制地表、水体、表土与表层褶皱岩层。
+ */
+export function solidColumnSpans(
+  crustBottomY: number,
   topY: number,
   baseY: number,
-  plinthHeight = 3,
-): readonly [number, number][] {
-  if (bottomY <= baseY + plinthHeight) return [[baseY, topY]]
+  coreMaterial: string,
+): readonly [number, number, string?][] {
+  if (topY < baseY) return []
+  if (crustBottomY <= baseY) return [[baseY, topY]]
+  if (crustBottomY > topY) return [[baseY, topY, coreMaterial]]
   return [
-    [baseY, baseY + plinthHeight - 1],
-    [bottomY, topY],
+    [baseY, crustBottomY - 1, coreMaterial],
+    [crustBottomY, topY],
   ]
 }
 
 /**
- * 为大型网格高度场计算厚实沙盘地质包络（Solid Diorama Geological Envelope）：
- * 1. 外框 borderWidth 圈及可选分块隔墙 bulkheadStride 完整垂直落到 baseY，展现深邃饱满的沙盘地质剖面与独立六面封闭岩芯；
- * 2. 低洼河谷、平原与水体（<= fullSolidBelowY）100% 全实心直通 baseY，零内部空隙；
- * 3. 高山内部基于 8 邻域“真实不透明顶面”向下延伸厚实连续的 crustDepth 岩土层，配合全图封底基座彻底消除悬空薄壳。
+ * 为大型网格高度场计算表层精细采样深度（bottom）与坡度（slope）：
+ * 1. 外框 borderWidth 圈与低洼河谷/平原（<= fullSolidBelowY）将 bottom 设为 baseY，展现完整的折叠地层剖面；
+ * 2. 高山内部按 8 邻域真实不透明顶面向下保留 crustDepth 格精细地层，其下由 solidColumnSpans 填满实心基岩，100% 实心无空腔。
  */
 export function computeDeepBottom(
   level: Int16Array | Int32Array | Float32Array,
@@ -58,8 +51,6 @@ export function computeDeepBottom(
     baseY,
     crustDepth = 12,
     borderWidth = 2,
-    bulkheadStride = 0,
-    plinthHeight = 0,
     fullSolidBelowY = -Infinity,
     solidSurfaceAt,
   } = options
@@ -88,14 +79,8 @@ export function computeDeepBottom(
       slope[i] = Math.min(255, Math.max(y - low4, high4 - y))
 
       const isBorder = j < borderWidth || k < borderWidth || j >= width - borderWidth || k >= depth - borderWidth
-      const isBulkhead =
-        bulkheadStride > 0 &&
-        (j % bulkheadStride === 0 ||
-          j % bulkheadStride === bulkheadStride - 1 ||
-          k % bulkheadStride === 0 ||
-          k % bulkheadStride === bulkheadStride - 1)
 
-      if (isBorder || isBulkhead || y <= fullSolidBelowY) {
+      if (isBorder || y <= fullSolidBelowY) {
         bottom[i] = baseY
       } else {
         let lowSolid = solidTop[i]
@@ -105,8 +90,7 @@ export function computeDeepBottom(
             if (solidTop[ni] < lowSolid) lowSolid = solidTop[ni]
           }
         }
-        const candidate = Math.max(baseY, lowSolid - crustDepth)
-        bottom[i] = plinthHeight > 0 && candidate <= baseY + plinthHeight + 3 ? baseY : candidate
+        bottom[i] = Math.max(baseY, lowSolid - crustDepth)
       }
     }
   }
@@ -218,9 +202,9 @@ export function erodeD8(
 }
 
 export interface GeologicalCutPalette {
-  /** 最底部沙盘底座收边材质（2 格高） */
-  plinth: string
-  /** 底座上方装饰金属或矿脉细线（1 格高，可选） */
+  /** 最底部可选收边材质（2 格高，省略时使用自然基岩褶皱直达 baseY） */
+  plinth?: string
+  /** 底座上方可选装饰嵌线（1 格高） */
   trim?: string
   /** 由深到浅的褶皱岩层材质序列（建议 3~7 阶） */
   bedrock: readonly string[]
@@ -229,7 +213,7 @@ export interface GeologicalCutPalette {
 }
 
 /**
- * 为大世界地层剖面与深谷陡壁采样具有自然倾斜褶皱、沉积条带与沙盘底座嵌线的材质。
+ * 为大世界地层剖面与深谷陡壁采样具有自然倾斜褶皱、沉积条带的基岩与表土材质。
  */
 export function sampleGeologicalStrata(
   x: number,
@@ -240,7 +224,7 @@ export function sampleGeologicalStrata(
   materials: GeologicalCutPalette,
   seed = 101,
 ): string {
-  if (y <= baseY + 1) return materials.plinth
+  if (materials.plinth && y <= baseY + 1) return materials.plinth
   if (materials.trim && y === baseY + 2 && surfaceY > baseY + 4) return materials.trim
 
   const depth = surfaceY - y

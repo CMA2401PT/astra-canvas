@@ -2,7 +2,7 @@ import { locatePart } from "../workspace/sources.ts"
 import { writeOutput } from "./output.ts"
 import { changesAt } from "../scene/document.ts"
 import { junctionPort, sides } from "../scene/roads.ts"
-import { rasterize } from "../voxel/raster.ts"
+import { rasterizeVolume } from "../voxel/raster.ts"
 import type { LoadedDocument } from "../workspace/load.ts"
 
 interface Query {
@@ -51,18 +51,18 @@ export async function evaluate(doc: LoadedDocument, v: Query) {
     part,
   }
   if (v.structure) return { ...structure, warnings }
-  const { cells, materials, sources, warnings: notes } = rasterize(project)
+  const { volume, materials, sources, warnings: notes } = rasterizeVolume(project)
   const query = v.cell?.split(",").map(Number)
   if (query && (query.length !== 3 || !query.every(Number.isSafeInteger)))
     throw Error("--cell x,y,z 需要三个整数")
-  const summary: Record<string, number> = Object.create(null)
+  const summary = volume.summary(materials)
   let cell: unknown = query && { at: query, material: "air", mark: marks.get(query.join(",")) }
-  for (let i = 0; i < cells.length; i += 5) {
-    const key = materials[cells[i + 3]]
-    summary[key] = (summary[key] ?? 0) + 1
-    if (query && query.every((n, j) => cells[i + j] === n)) {
+  if (query) {
+    const hit = volume.get(query[0], query[1], query[2])
+    if (hit) {
+      const key = materials[hit.material]
       const mark = marks.get(query.join(","))
-      const id = sources[cells[i + 4]] || (mark != null && snapshot.layer.marks?.[mark].owner) || null
+      const id = sources[hit.source] || (mark != null && snapshot.layer.marks?.[mark].owner) || null
       cell = {
         at: query,
         material: key,
@@ -72,7 +72,8 @@ export async function evaluate(doc: LoadedDocument, v: Query) {
       }
     }
   }
-  if (v.out)
+  if (v.out) {
+    const { cells } = volume.toVoxels(materials, sources, notes)
     await writeOutput(
       v.out,
       JSON.stringify({
@@ -84,9 +85,10 @@ export async function evaluate(doc: LoadedDocument, v: Query) {
       }),
       v.force,
     )
+  }
   return {
     ...structure,
-    voxels: cells.length / 5,
+    voxels: volume.count(),
     summary,
     warnings: [...warnings, ...notes],
     cell,
