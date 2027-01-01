@@ -25,7 +25,9 @@ import { turbines } from "../terrain-plan.ts"
 import { waterways, heating } from "./deltas.ts"
 import { mountains, crag } from "./ridges.ts"
 
-export const BASE_Y = -18
+export const BASE_Y = -22
+export const TILE_STRIDE = 64
+export const PLINTH_H = 3
 
 export interface Landscape {
   level: Int16Array
@@ -130,11 +132,11 @@ export function land(): Landscape {
       }
       const rounded = Math.round(y)
       level[i] = rounded
-      const onPerimeter = x < -X + 4 || x >= X - 4 || z < -Z + 4 || z >= Z - 4
-      if (bank <= 0 && (warm > 0 || onPerimeter)) {
+      // 暖泉河网与北方冰河、冰隙全流域开挖 3~6 格深河床与冰下水体
+      if (bank <= 0) {
         const surface = rounded - 1
-        const channelDepth = Math.min(5, 2 + Math.floor(smooth(0, 14, -bank) * 3.4))
-        bed[i] = Math.max(BASE_Y + 4, surface - channelDepth)
+        const channelDepth = Math.min(6, 3 + Math.floor(smooth(0, 14, -bank) * 3.4))
+        bed[i] = Math.max(BASE_Y + 6, surface - channelDepth)
       } else {
         bed[i] = rounded - 1
       }
@@ -149,12 +151,17 @@ export function land(): Landscape {
         if (water[i] > 0) bed[i] = level[i] - 1
       }
   }
-  // 密封沙盘地质包络：外框双层完整落至 BASE_Y (-18)，水下河岸 8 邻域自动向下砌筑实心岸壁至河床以下！
+  // 厚实沙盘地质体：
+  // 1. 整个中央盆地、花洲、河床、聚变站与算力园区（level <= 12，占全图 60%+）100% 全实心直通 BASE_Y (-22)，零空腔；
+  // 2. 高山峰峦拥有 14 格厚实连续片麻岩层 + 每 64×64 分块六面封闭地质岩芯隔墙 + 全图 100% 封底深板岩基座！
   const { bottom, slope } = computeDeepBottom(level, W, D, {
     baseY: BASE_Y,
-    crustDepth: 1,
+    crustDepth: 14,
     borderWidth: 2,
-    solidSurfaceAt: (i) => (water[i] <= 0 && heat[i] > 0 ? bed[i] : level[i] - 1),
+    bulkheadStride: TILE_STRIDE,
+    plinthHeight: PLINTH_H,
+    fullSolidBelowY: 12,
+    solidSurfaceAt: (i) => (water[i] <= 0 ? bed[i] : level[i] - 1),
   })
   return (cached = { level, bed, bottom, slope, water, heat, roads, sites })
 }

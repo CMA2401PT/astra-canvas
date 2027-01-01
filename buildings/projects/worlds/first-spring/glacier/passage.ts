@@ -150,7 +150,7 @@ export class Grotto {
   }
 
   excavate() {
-    const { level, bottom } = land()
+    const { level } = land()
     const mask = this.cavity
     for (let z = z0; z <= z1; z++)
       for (let x = x0; x <= x1; x++) {
@@ -181,7 +181,7 @@ export class Grotto {
           const m = mask[i + y * plane]
           if (!m) continue
           if (m === 1) {
-            if (y >= bottom[g]) this.ice.set(x, y, z, "air")
+            this.ice.set(x, y, z, "air")
           } else if (y < top) {
             this.ice.set(x, y, z, enamel(x, y, z, this.bed[i], top, m === 2))
           }

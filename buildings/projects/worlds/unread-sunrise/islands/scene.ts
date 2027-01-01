@@ -1,7 +1,7 @@
 import { defineBuilding, type Node } from "astra-canvas"
 import tree from "@/shared/nature/trees/cloud-tree"
 import { box, clamp, enamel, paint } from "../atelier.ts"
-import { ground, height, tile } from "./relief.ts"
+import { TILE_STRIDE, ground, height, islandColumnSpans, tile } from "./relief.ts"
 
 export default defineBuilding({
   name: "一条晨昏线 · 两岸与山脊", namespace: "unread-sunrise-islands", environment: "ink", seed: 2727,
@@ -13,7 +13,12 @@ export default defineBuilding({
     autumn: paint("红杉", "cf4c2e"), rust: paint("橘黄", "ff9633"),
   },
   fills: {
-    slopes: { name: "山坡、草甸和裸岩", preview: "meadow", apply: ({ local: [x, y, z] }) => ground(x, y, z) },
+    slopes: {
+      name: "山坡、草甸和裸岩",
+      preview: "meadow",
+      columnSpans: islandColumnSpans,
+      apply: ({ local: [x, y, z] }) => ground(x, y, z),
+    },
     pine: {
       name: "杉林", preview: "forest",
       apply({ local: [x, y, z], params: { cx, cz, base, h, warm }, random }) {
@@ -30,7 +35,7 @@ export default defineBuilding({
   },
   build({ random, seedFor, place }) {
     const nodes: Node[] = []
-    const size = 32
+    const size = TILE_STRIDE
     for (let z = -480; z < 480; z += size) for (let x = -640; x < 640; x += size) {
       const { upper, lower } = tile(x, z, size)
       if (!upper) continue

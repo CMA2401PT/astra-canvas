@@ -1,6 +1,6 @@
 # 地形、地质剖面与三维大气指南
 
-AstraCanvas 提供两套互补的地形与自然环境方案：**声明式矢量特征地形（`terrain` + `strataFill`）** 适用于中小型山水城镇与展陈沙盘；**密封沙盘高度场（`@/shared/lib/relief.ts`）+ 3D 热对流体积云（`@/shared/lib/clouds.ts`）** 适用于百万级体素的大型世界。
+AstraCanvas 提供两套互补的地形与自然环境方案：**声明式矢量特征地形（`terrain` + `strataFill`）** 适用于中小型山水城镇与展陈沙盘；**厚实六面封闭沙盘高度场（`@/shared/lib/relief.ts` + `Fill.columnSpans`）+ 3D 热对流体积云（`@/shared/lib/clouds.ts`）** 适用于千万级体素的大型世界。
 
 ## 1. 声明式地形与 `strataFill`（中小城镇与展陈）
 
@@ -65,17 +65,18 @@ const geology = strataFill({
 
 完整实战示例见 [`buildings/projects/towns/tideway/terrain.ts`](../buildings/projects/towns/tideway/terrain.ts) 与 [`buildings/projects/towns/jinzhou/valley.ts`](../buildings/projects/towns/jinzhou/valley.ts)。
 
-## 2. 大世界密封沙盘地质包络 (`@/shared/lib/relief.ts`)
+## 2. 大世界厚实沙盘地质体 (`@/shared/lib/relief.ts` & `Fill.columnSpans`)
 
-在 `1000×1000` 级别的大型世界中，若将百万列内陆全部实心填满至 `BASE_Y = -18`，会产生上千万不可见的内部盲格；但若只填 1 格薄皮，外沿切面、陡崖和半透明河岸又会穿帮悬空。
+在 `1000×1000` 级别的大型世界中，绝对禁止只铺 1~2 格悬空薄皮或仅在四周挂一圈空心围裙（在工作台仰视底面、点选分块「只显示」Solo、擦除挖掘或导出 `.schem` 时都会立刻露馅）。
 
-`computeDeepBottom` 与 `sampleGeologicalStrata` 通过**密封沙盘地质包络（Sealed Diorama Geological Envelope）**彻底解决这一矛盾：
+`computeDeepBottom`、`isDioramaFloor`、`dioramaColumnSpans` 与 `sampleGeologicalStrata` 构建真正的**厚实六面封闭沙盘地质体**：
 
-1. **外沿沙盘切壁（`borderWidth: 2`）**：地图四周整圈完整垂直落至 `baseY`（如 `-18`），配合 `sampleGeologicalStrata` 呈现深板岩底座、金属矿脉细线、倾斜褶皱岩层与河口断面。
-2. **穿透透明水体的 8 邻域封底（`solidSurfaceAt`）**：对于半透明河流/浅海列，`solidSurfaceAt` 返回水下真实河床标高 `bed[i]` 而非水面标高。紧邻水体的河岸与海蚀柱由此自动向下砌筑完整的水下岸壁直达河床以下，透过清澈水面绝无悬空空洞。
-3. **辅助水文工具**：同模块还提供双遍 3/4 权重距离场 `chamferDistance`（用于海岸浅滩等深线）与 D8 汇流累积水力侵蚀器 `erodeD8`（用于刻蚀冰川沟壑）。
+1. **河谷低地 100% 全实心贯通（`fullSolidBelowY`）**：中央盆地、花洲、水系与聚落平地（如《初春号》`level <= 12` 区域）每一列从地表到 `baseY`（如 `-22`）100% 连续实心填充，零内部空腔。
+2. **全图封底基座（`isDioramaFloor`）与分块六面封闭岩芯（`bulkheadStride: 64`）**：全图所有 `(x, z)` 列底部均铺满深板岩基座与矿脉嵌线，仰视底面 100% 严密厚实；每个 `64×64` 地形分块包络盒与四壁隔墙完整直落 `baseY`，在 Studio 模型视图、选中框与 Solo「只显示」下均为完整的六面封闭地质岩芯。
+3. **高山深层岩壳与透明水体穿透（`crustDepth: 12..14`, `solidSurfaceAt`）**：千米高峰表层以下保留 12~14 格连续片麻岩层，配合 `Fill.columnSpans` 在轴对齐体素化器中直接跳过地表上方的整片天空与深山盲区；半透明河流与浅海按真实水下河床标高 `bed[i]` 砌筑水下岸壁。
+4. **辅助水文工具**：同模块还提供双遍 3/4 权重距离场 `chamferDistance`（用于海岸浅滩等深线）与 D8 汇流累积水力侵蚀器 `erodeD8`（用于刻蚀冰川沟壑）。
 
-实战范例见 [`buildings/projects/worlds/first-spring/basin/land.ts`](../buildings/projects/worlds/first-spring/basin/land.ts) 与 [`buildings/projects/worlds/atlas/terrain/surface.ts`](../buildings/projects/worlds/atlas/terrain/surface.ts)。
+实战范例见 [`buildings/projects/worlds/first-spring/basin/`](../buildings/projects/worlds/first-spring/basin/land.ts) 与 [`buildings/projects/worlds/atlas/terrain/surface.ts`](../buildings/projects/worlds/atlas/terrain/surface.ts)。
 
 ## 3. 三维热对流体积云 (`@/shared/lib/clouds.ts` & `cloud-bank`)
 

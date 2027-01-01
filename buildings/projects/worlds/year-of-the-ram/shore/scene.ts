@@ -1,7 +1,22 @@
 import { defineBuilding, type Sample } from "astra-canvas"
+import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
 import { camera, clamp, Workshop } from "../joinery.ts"
 import { enamels } from "../lacquer.ts"
-import { R, FLOOR, base, idx, kind, height, prepare, rockField, terrain, wet } from "./relief.ts"
+import {
+  R,
+  FLOOR,
+  PLINTH_H,
+  TILE_STRIDE,
+  base,
+  idx,
+  inMap,
+  kind,
+  height,
+  prepare,
+  rockField,
+  terrain,
+  wet,
+} from "./relief.ts"
 
 const shallows = ["river1", "river2", "river3", "river4", "river5", "river6"]
 const bed = ["reef", "reef", "deep", "deep", "indigo", "night"]
@@ -13,33 +28,37 @@ function rockStratum(x: number, y: number, z: number, h: number, rock: number, r
   return vein[Math.floor(m * 7.999)]
 }
 
+function columnSpans(x: number, z: number) {
+  prepare()
+  if (!inMap(x, z)) return
+  const i = idx(x, z)
+  return dioramaColumnSpans(base[i], height[i], FLOOR, PLINTH_H)
+}
+
 function stratum({ local: [X, Y, Z], random }: Sample) {
   const x = Math.floor(X),
     y = Math.floor(Y),
-    z = Math.floor(Z),
-    i = idx(x, z)
+    z = Math.floor(Z)
+  if (!inMap(x, z) || y < FLOOR) return
+  const i = idx(x, z)
   const h = height[i],
     c = terrain[i],
     rock = rockField[i] / 255
   if (y > h) return
 
-  const border = Math.abs(x) >= R - 1 || Math.abs(z) >= R - 1
-  if (border && y <= FLOOR + 2) {
-    if (y <= FLOOR + 1) return "coal"
-    return "light"
+  if (isDioramaFloor(y, FLOOR, PLINTH_H)) {
+    return y <= FLOOR + 1 ? "coal" : "light"
   }
+  if (y < base[i]) return
 
   if (y <= 60) {
     if (h > 60) {
-      if (!border && y < 55) return
       if (y === 60) return c === kind.flat ? "mortar" : "rock"
       return rockStratum(x, y, z, h, rock, random(4))
     }
-    // 湖水按水文湿润度开挖真实浅洲到深航道 3~6 格湖床（bedY = 54..57）
     const depth = Math.min(5, Math.floor(wet[i] * 0.0234))
-    const bedY = 57 - Math.floor(depth * 0.6)
+    const bedY = 56 - Math.floor(depth * 0.6)
     if (y < bedY) {
-      if (!border) return
       return rockStratum(x, y, z, bedY, rock, random(4))
     }
     if (y === bedY) return bed[depth]
@@ -48,7 +67,6 @@ function stratum({ local: [X, Y, Z], random }: Sample) {
     return shallows[Math.min(5, depth + Math.max(0, 60 - y - 1))]
   }
 
-  if (y < base[i]) return
   if (c === kind.flat) return y >= 64 ? "ash" : "mortar"
   if (c === kind.quay || c === kind.route) {
     if (y < 64) return y === 63 ? "tile" : y === 62 ? "flint" : "dusk"
@@ -56,9 +74,20 @@ function stratum({ local: [X, Y, Z], random }: Sample) {
     if (Math.abs(x) % 6 === 0 && Math.abs(z) % 6 === 0) return "pearl"
     return random() > 0.5 ? "ash" : "silver"
   }
-  if (y === h && h > 61 && h - base[i] < 9) {
-    const t = rock * 0.66 + random() * 0.34
-    return t < 0.36 ? "fern" : t < 0.53 ? "grass" : t < 0.8 ? "meadow" : "grass"
+  if (y === h && h > 61 && h - base[i] < 16) {
+    const localSlope =
+      Math.abs(x) < R && Math.abs(z) < R
+        ? Math.max(
+            Math.abs(h - height[idx(x - 1, z)]),
+            Math.abs(h - height[idx(x + 1, z)]),
+            Math.abs(h - height[idx(x, z - 1)]),
+            Math.abs(h - height[idx(x, z + 1)]),
+          )
+        : 0
+    if (localSlope <= 4) {
+      const t = rock * 0.66 + random() * 0.34
+      return t < 0.36 ? "fern" : t < 0.53 ? "grass" : t < 0.8 ? "meadow" : "grass"
+    }
   }
   return rockStratum(x, y, z, h, rock, random(4))
 }
@@ -84,19 +113,17 @@ export default defineBuilding({
     basalt: { name: "石髓", color: "#404753", pattern: "grain" },
     mist: { name: "白霜", color: "#acb7b3", pattern: "grain" },
   },
-  fills: { shore: { name: "山水叠色", preview: "river4", apply: stratum } },
+  fills: { shore: { name: "山水叠色", preview: "river4", columnSpans, apply: stratum } },
   build() {
     prepare()
     const s = new Workshop()
-    // 外框直落沙盘底座 FLOOR=50，内湖下探至深航道床 y=54。
-    for (let x = -R; x <= R; x += 28)
-      for (let z = -R; z <= R; z += 28) {
-        const a = Math.min(R, x + 27),
-          b = Math.min(R, z + 27)
+    for (let x = -R; x <= R; x += TILE_STRIDE)
+      for (let z = -R; z <= R; z += TILE_STRIDE) {
+        const a = Math.min(R, x + TILE_STRIDE - 1),
+          b = Math.min(R, z + TILE_STRIDE - 1)
         let y = 60
         for (let u = x; u <= a; u++) for (let v = z; v <= b; v++) y = Math.max(y, height[idx(u, v)])
-        const edge = x <= -R + 1 || a >= R - 1 || z <= -R + 1 || b >= R - 1
-        s.box("bank-" + x + "." + z, "shore", [x, edge ? FLOOR : 54, z], [a, y, b])
+        s.box("bank-" + x + "." + z, "shore", [x, FLOOR, z], [a, y, b])
       }
     return s.parts
   },

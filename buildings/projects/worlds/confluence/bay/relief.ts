@@ -2,7 +2,9 @@ import { clamp, grain, ripple, ramp } from "../craft.ts"
 export const SX = 560,
   SZ = 432,
   Z1 = -116,
-  BASE_Y = -10,
+  BASE_Y = -18,
+  PLINTH_H = 3,
+  TILE_STRIDE = 64,
   width = SX * 2
 const clips = [
   // irregular detached rock spires, with a notch where the little sun sets
@@ -29,6 +31,21 @@ export const peak = new Int16Array(N),
   foot = new Int16Array(N),
   hue = new Uint8Array(N)
 
+export function isBayBulkhead(x: number, z: number): boolean {
+  const j = x + SX,
+    k = z + SZ
+  return (
+    x < -SX + 2 ||
+    x >= SX - 2 ||
+    z < -SZ + 2 ||
+    z >= SZ - 2 ||
+    j % TILE_STRIDE === 0 ||
+    j % TILE_STRIDE === TILE_STRIDE - 1 ||
+    k % TILE_STRIDE === 0 ||
+    k % TILE_STRIDE === TILE_STRIDE - 1
+  )
+}
+
 for (let z = -SZ; z < Z1; z++)
   for (let x = -SX; x < SX; x++) {
     const i = idx(x, z)
@@ -54,8 +71,7 @@ for (let z = -SZ; z < Z1; z++)
     const i = idx(x, z)
     const h = peak[i]
     if (h <= 0) continue
-    const border = x < -SX + 2 || x >= SX - 2 || z < -SZ + 2
-    if (border) {
+    if (isBayBulkhead(x, z) || h <= 14) {
       foot[i] = BASE_Y
       continue
     }
@@ -66,10 +82,10 @@ for (let z = -SZ; z < Z1; z++)
           nz = z + dz
         if (nx < -SX || nx >= SX || nz < -SZ || nz >= Z1) continue
         const nh = peak[idx(nx, nz)]
-        // 紧邻半透明海湾的海蚀柱基座直接扎入海底岩床（-5），避免水下悬空
-        low = Math.min(low, nh > 0 ? nh : -5)
+        low = Math.min(low, nh > 0 ? nh : -8)
       }
-    foot[i] = Math.max(BASE_Y, low - 2)
+    const cand = Math.max(BASE_Y, low - 12)
+    foot[i] = cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
   }
 
 export function distanceToShore(x: number, z: number) {

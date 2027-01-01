@@ -1,7 +1,7 @@
 import type { Material, Palette } from "astra-canvas"
-import { sampleGeologicalStrata } from "@/shared/lib/relief.ts"
+import { isDioramaFloor, sampleGeologicalStrata } from "@/shared/lib/relief.ts"
 import { noise, hash, smooth, sat, index } from "../survey.ts"
-import { BASE_Y, land, iceEdge, snow } from "./land.ts"
+import { BASE_Y, PLINTH_H, land, iceEdge, snow } from "./land.ts"
 
 export const palette: Palette = {}
 export const blocks: Record<string, string> = {}
@@ -168,7 +168,12 @@ export function sample(x: number, y: number, z: number, density: number) {
     b = bed[i],
     w = water[i],
     t = heat[i]
-  if (y < bottom[i] || y > h + 1) return
+  if (y > h + 1 || y < BASE_Y) return
+  // 全图 100% 封底沙盘底座：无论从世界正下方仰视还是 Solo 任意分块，底面均完整封闭绝不透空。
+  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) {
+    return y <= BASE_Y + 1 ? plinth[0] : vein[0]
+  }
+  if (y < bottom[i]) return
 
   const n = hash(x, z, 135),
     cold = snow(x, z, t)
@@ -214,10 +219,6 @@ export function sample(x: number, y: number, z: number, density: number) {
 
   // 3. 陆地地下剖面与深谷岩壁 (y < h)
   if (y < h) {
-    // 沙盘底座与矿脉收口线在全周界保持连贯
-    if (y <= BASE_Y + 2) {
-      return sampleGeologicalStrata(x, y, z, h, BASE_Y, cold ? coldGeology : warmGeology, 4430)
-    }
     if (cold) {
       const shelf = noise(x, z, 23, 81)
       if (h - y < 2 + 2 * shelf && (h - y === 1 || slope[i] < 4 + shelf * 4) && shelf * 2 + n * 0.48 > 0.47)

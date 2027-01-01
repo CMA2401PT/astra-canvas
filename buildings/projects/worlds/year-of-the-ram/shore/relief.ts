@@ -3,7 +3,9 @@ import { clamp, cloud, ease, noise } from "../joinery.ts"
 export const R = 250,
   SEA = 60,
   BASE = 64,
-  FLOOR = 50
+  FLOOR = 42,
+  PLINTH_H = 3,
+  TILE_STRIDE = 28
 const N = 2 * R + 1
 export const idx = (x: number, z: number) => (z + R) * N + x + R
 export const inMap = (x: number, z: number) => Math.max(Math.abs(x), Math.abs(z)) <= R
@@ -209,8 +211,16 @@ export function prepare() {
     for (let x = -R; x <= R; x++) {
       const key = idx(x, z),
         h = height[key]
-      const border = Math.abs(x) >= R - 1 || Math.abs(z) >= R - 1
-      if (border) {
+      const j = x + R,
+        k = z + R
+      const bulkhead =
+        Math.abs(x) >= R - 1 ||
+        Math.abs(z) >= R - 1 ||
+        j % TILE_STRIDE === 0 ||
+        j % TILE_STRIDE === TILE_STRIDE - 1 ||
+        k % TILE_STRIDE === 0 ||
+        k % TILE_STRIDE === TILE_STRIDE - 1
+      if (bulkhead || h <= 72) {
         base[key] = FLOOR
         continue
       }
@@ -222,7 +232,8 @@ export function prepare() {
           if (!inMap(nx, nz)) continue
           foot = Math.min(foot, height[idx(nx, nz)])
         }
-      base[key] = h > 66 ? Math.max(61, Math.min(h - 4, foot - 3)) : 61
+      const cand = Math.max(FLOOR, foot - 14)
+      base[key] = cand <= FLOOR + PLINTH_H + 3 ? FLOOR : cand
     }
   built = true
 }

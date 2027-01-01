@@ -76,6 +76,15 @@ export interface Fill {
   name: string
   preview: string // palette key
   params?: Record<string, number> // defaults
+  /**
+   * 可选柱状高度区间提示（输入局部整数格坐标 floor(local.x), floor(local.z)，返回闭区间 [yMin, yMax] 数组）。
+   * 供大尺度地形盒跳过地表上方整片天空与被完全封闭的深山盲格，不改变填充语义。
+   */
+  columnSpans?: (
+    localX: number,
+    localZ: number,
+    params: Record<string, number>,
+  ) => readonly (readonly [number, number])[] | undefined
   apply(s: Sample): string | undefined // undefined = skip, "air" = erase
 }
 export type Fills = Record<string, Fill>

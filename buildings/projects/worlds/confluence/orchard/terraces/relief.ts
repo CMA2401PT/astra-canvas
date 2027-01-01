@@ -6,7 +6,9 @@ export const west = -192,
   north = -254,
   width = 318,
   depth = 479,
-  BASE_Y = -6
+  BASE_Y = -12,
+  PLINTH_H = 3,
+  TILE_STRIDE = 24
 const cells = width * depth
 export const index = (x: number, z: number) => (z - north) * width + x - west
 
@@ -276,7 +278,14 @@ export function survey() {
       const lowest4 = Math.min(a, b, c, d, level[i])
       slope[i] = Math.max(level[i] - lowest4, Math.max(a, b, c, d) - level[i])
 
-      // 8 邻域穿透溪床与海湾：近海及溪岸岛基扎入水下基岩 BASE_Y，梯田陡坎严密搭接
+      const j = x - west,
+        k = z - north
+      const bulkhead =
+        j % TILE_STRIDE === 0 ||
+        j % TILE_STRIDE === TILE_STRIDE - 1 ||
+        k % TILE_STRIDE === 0 ||
+        k % TILE_STRIDE === TILE_STRIDE - 1
+      // 果园麦田低地 (level <= 20)、分块隔墙与近海岩岸 100% 全实心直达水下基岩 BASE_Y (-12)
       let lowSolid = use[i] === 2 ? level[i] - 3 : level[i] - 1
       let touchesSea = false
       for (let dz = -1; dz <= 1; dz++)
@@ -284,13 +293,15 @@ export function survey() {
           const ni = index(x + dx, z + dz)
           if (!use[ni]) {
             touchesSea = true
-            lowSolid = Math.min(lowSolid, -4)
+            lowSolid = Math.min(lowSolid, BASE_Y)
           } else {
             const ns = use[ni] === 2 ? level[ni] - 3 : level[ni] - 1
             if (ns < lowSolid) lowSolid = ns
           }
         }
-      bottom[i] = touchesSea ? BASE_Y : Math.max(BASE_Y, lowSolid - 3)
+      const cand = Math.max(BASE_Y, lowSolid - 12)
+      bottom[i] =
+        touchesSea || bulkhead || level[i] <= 20 || cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
       if (use[i] === 4 && slope[i] > 4) use[i] = 3
     }
   for (const [x, z] of blossomSites)

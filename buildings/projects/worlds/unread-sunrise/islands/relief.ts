@@ -1,3 +1,4 @@
+import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
 import { clamp, noise } from "../atelier.ts"
 
 // Island masks, with semi-axes and a centre elevation. All sites use the same
@@ -20,13 +21,30 @@ const peaks = [
   [515, 380, 73, 123, 57], [338, -341, 101, 61, 59], [269, -354, 83, 54, 52],
 ]
 
-export const BASE_Y = -6
+export const BASE_Y = -16
+export const PLINTH_H = 3
+export const TILE_STRIDE = 32
 const stride = 1282
 const elevation = new Int16Array(stride * 962)
 const bottom = new Int16Array(elevation.length)
 const rock = new Uint8Array(elevation.length)
 const field = new Uint8Array(elevation.length)
 const offset = (x: number, z: number) => (Math.floor(z) + 481) * stride + Math.floor(x) + 641
+
+export function isSunriseBulkhead(x: number, z: number): boolean {
+  const j = x + 640,
+    k = z + 480
+  return (
+    x <= -638 ||
+    x >= 637 ||
+    z <= -478 ||
+    z >= 477 ||
+    j % TILE_STRIDE === 0 ||
+    j % TILE_STRIDE === TILE_STRIDE - 1 ||
+    k % TILE_STRIDE === 0 ||
+    k % TILE_STRIDE === TILE_STRIDE - 1
+  )
+}
 
 function formLand() {
   for (const [x, z, a, b, h] of sites) {
@@ -62,8 +80,8 @@ function formLand() {
       const i = offset(x, z)
       const y = elevation[i]
       if (!y) continue
-      const border = x <= -637 || x >= 636 || z <= -477 || z >= 476
-      let low = y - 2
+      const bulkhead = isSunriseBulkhead(x, z)
+      let low = y - 1
       let touchesSea = false
       for (let dz = -1; dz <= 1; dz++) {
         for (let dx = -1; dx <= 1; dx++) {
@@ -71,13 +89,14 @@ function formLand() {
           const ny = elevation[ni]
           if (!ny) {
             touchesSea = true
-            low = Math.min(low, -5)
+            low = Math.min(low, BASE_Y)
           } else {
             low = Math.min(low, ny - 1)
           }
         }
       }
-      bottom[i] = border || touchesSea ? BASE_Y : Math.max(BASE_Y, low - 2)
+      const cand = Math.max(BASE_Y, low - 12)
+      bottom[i] = bulkhead || touchesSea || y <= 14 || cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
       field[i] = Math.floor(noise(x / 24, z / 24, 612) * 6.1 + noise(x / 7, z / 8) * 2.3)
     }
   }
@@ -89,39 +108,50 @@ export function height(x: number, z: number) {
   if (x < -640 || x >= 640 || z < -480 || z >= 480) return 0
   return elevation[offset(x, z)]
 }
+
+export function islandColumnSpans(x: number, z: number) {
+  if (x < -640 || x >= 640 || z < -480 || z >= 480) return
+  const i = offset(x, z)
+  const top = elevation[i]
+  if (!top) return
+  return dioramaColumnSpans(bottom[i], top - 1, BASE_Y, PLINTH_H)
+}
+
 const alpine = ["granite", "granite", "shadow", "slate", "rock", "silver", "ice", "porcelain", "ivory"]
 const turf = ["forest", "forest", "meadow", "fern", "fern", "green", "green", "hay", "hay"]
 const terraces = ["indigo", "shadow", "slate", "rock", "shadow", "rock", "slate", "indigo"]
 export function ground(x: number, y: number, z: number) {
-  const i = offset(x, z)
+  const ix = Math.floor(x),
+    iy = Math.floor(y),
+    iz = Math.floor(z)
+  if (ix < -640 || ix >= 640 || iz < -480 || iz >= 480 || iy < BASE_Y) return
+  const i = offset(ix, iz)
   const top = elevation[i]
-  if (!top || y >= top || y < bottom[i]) return
-  if (y < 0) {
-    // 海岸水下火山玄武岩与靛蓝沉积层
-    if (y <= BASE_Y + 1) return "soot"
-    return (Math.floor(y * 0.5 + x * 0.04 + z * 0.04) & 1) === 0 ? "granite" : "midnight"
+  if (!top || iy >= top) return
+  if (isDioramaFloor(iy, BASE_Y, PLINTH_H)) return iy <= BASE_Y + 1 ? "soot" : "brass"
+  if (iy < bottom[i]) return
+  if (iy < 0) {
+    return (Math.floor(iy * 0.5 + ix * 0.04 + iz * 0.04) & 1) === 0 ? "granite" : "midnight"
   }
-  if (top <= 3 && y >= top - 2) return top <= 1 ? "lagoon" : "sand"
+  if (top <= 3 && iy >= top - 2) return top <= 1 ? "lagoon" : "sand"
   if (rock[i]) {
     const snow = clamp(Math.round((top - 71) / 9.7) + rock[i] - 3, 0, 8)
     return alpine[snow]
   }
-  if (y < top - 1 || top - bottom[i] > 3) {
-    const k = (Math.floor(y * 0.25 + x * 0.032 + 0.71 * Math.sin(z * 0.17)) + 32 + field[i]) % 8
+  if (iy < top - 1 || top - bottom[i] > 3) {
+    const k = (Math.floor(iy * 0.25 + ix * 0.032 + 0.71 * Math.sin(iz * 0.17)) + 32 + field[i]) % 8
     return terraces[k]
   }
   return turf[field[i]]
 }
 
 export function tile(x: number, z: number, size: number) {
-  let upper = 0,
-    lower = 512
+  let upper = 0
   for (let v = z; v < z + size; v++)
     for (let u = x; u < x + size; u++) {
       const i = offset(u, v)
       if (elevation[i] < 1) continue
       upper = Math.max(upper, elevation[i])
-      lower = Math.min(lower, bottom[i])
     }
-  return { upper, lower }
+  return { upper, lower: BASE_Y }
 }

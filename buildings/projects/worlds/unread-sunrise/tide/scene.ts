@@ -1,7 +1,8 @@
 import { defineBuilding, type Node, type Sample } from "astra-canvas"
+import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
 import { box, clamp, enamel, line, noise, paint, path } from "../atelier.ts"
 import { sunX, sunZ } from "../dawn/scene.ts"
-import { BASE_Y, height as landHeight } from "../islands/relief.ts"
+import { BASE_Y, PLINTH_H, height as landHeight, isSunriseBulkhead } from "../islands/relief.ts"
 
 const sky = ["trench", "deep", "twilight", "lapis", "cove", "shallows", "cyan", "lagoon", "aqua"]
 const light = ["twilight", "mauve", "rose", "salmon", "orange", "gilt", "lamp", "pearl"]
@@ -17,27 +18,34 @@ function shoreFactor(x: number, z: number) {
   )
 }
 
+function seaBottomAt(x: number, z: number, shore: number): number {
+  if (isSunriseBulkhead(x, z)) return BASE_Y
+  const bedY = shore >= 0.32 ? -2 - Math.min(3, Math.floor((1 - shore) * 5)) : -4
+  return Math.max(BASE_Y, bedY - 2)
+}
+
+function tideColumnSpans(x: number, z: number) {
+  if (x < -640 || x >= 640 || z < -480 || z >= 480) return
+  if (landHeight(x, z) > 0) return
+  return dioramaColumnSpans(seaBottomAt(x, z, shoreFactor(x, z)), -1, BASE_Y, PLINTH_H)
+}
+
 function tide({ local: [lx, ly, lz], random }: Sample) {
   const x = Math.floor(lx),
     y = Math.floor(ly),
     z = Math.floor(lz)
-  if (y > -1 || landHeight(x, z) > 0) return
+  if (y > -1 || y < BASE_Y || landHeight(x, z) > 0) return
+  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) return y <= BASE_Y + 1 ? "soot" : "brass"
 
-  const border = x <= -639 || x >= 638 || z <= -479 || z >= 478
   const shore = shoreFactor(x, z)
+  const bot = seaBottomAt(x, z, shore)
+  if (y < bot) return
 
   if (y < -1) {
-    if (border) {
-      if (y <= BASE_Y + 1) return "soot"
-      if (y === BASE_Y + 2) return "brass"
-      return y === -2 ? "twilight" : y === -3 ? "deep" : "trench"
-    }
-    // 近岸半透明浅海礁盘真实下探至 y = -4
-    if (shore < 0.36) return
-    const bedY = -2 - Math.min(2, Math.floor((1 - shore) * 4))
-    if (y < bedY) return
-    if (y === bedY) return shore > 0.72 ? "sand" : "midnight"
-    return y === -2 ? "cove" : "deep"
+    const bedY = shore >= 0.32 ? -2 - Math.min(3, Math.floor((1 - shore) * 5)) : -4
+    if (y > bedY) return y === -2 ? (shore > 0.35 ? "cove" : "twilight") : y === -3 ? "deep" : "trench"
+    if (y === bedY) return shore > 0.65 ? "sand" : "midnight"
+    return (Math.floor(y * 0.5 + x * 0.04 + z * 0.04) & 1) === 0 ? "soot" : "midnight"
   }
 
   const d = (z + 480) / 960
@@ -72,20 +80,14 @@ export default defineBuilding({
     rose: paint("微明", "ac4a61", 0, 0.1, "water"),
     salmon: paint("海面霞光", "f16c49", 0.18, 0.1, "water"),
   },
-  fills: { tide: { name: "碎金与漫反射", preview: "lapis", apply: tide } },
+  fills: { tide: { name: "碎金与漫反射", preview: "lapis", columnSpans: tideColumnSpans, apply: tide } },
   build({ random }) {
     const nodes: Node[] = []
-    for (let i = 0; i < 12; i++) {
-      const zCenter = -440 + 80 * i
-      const isEdge = i === 0 || i === 11
-      const depthH = isEdge ? -BASE_Y : 4
-      nodes.push(box("tide" + i, [0, -depthH / 2, zCenter], [1280, depthH, 80], "tide"))
+    for (let z = -480; z < 480; z += 64) {
+      for (let x = -640; x < 640; x += 64) {
+        nodes.push(box(`tide${x}_${z}`, [x + 32, BASE_Y / 2, z + 32], [64, -BASE_Y, 64], "tide"))
+      }
     }
-    // 东西两侧沙盘切边深水收口条
-    nodes.push(
-      box("tide-west-rim", [-639, BASE_Y / 2, 0], [2, -BASE_Y, 960], "tide"),
-      box("tide-east-rim", [639, BASE_Y / 2, 0], [2, -BASE_Y, 960], "tide"),
-    )
     for (let i = 0; i < 360; i++) {
       const x = Math.floor(1220 * random("x" + i)) - 610,
         z = Math.floor(940 * random("z" + i)) - 470

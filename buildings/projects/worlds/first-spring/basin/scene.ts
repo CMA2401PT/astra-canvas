@@ -1,50 +1,45 @@
 import { defineBuilding, type Part } from "astra-canvas"
+import { dioramaColumnSpans } from "@/shared/lib/relief.ts"
 import { W, D, X, Z, index, sat } from "../survey.ts"
-import { land } from "./land.ts"
+import { BASE_Y, PLINTH_H, TILE_STRIDE, land } from "./land.ts"
 import { palette, sample } from "./colors.ts"
 
 function sheets(bloom: number) {
   const parts: Part[] = []
-  const { level, bottom, water, heat } = land()
-  function split(x: number, z: number, w: number, d: number) {
-    let low = 999,
-      high = -999,
-      watery = 0,
-      grass = 0
-    for (let a = x; a < x + w; a++)
-      for (let b = z; b < z + d; b++) {
-        const i = index(a, b)
-        low = Math.min(low, bottom[i])
-        high = Math.max(high, level[i] + 1)
-        if (water[i] <= 0) watery++
-        else if (heat[i] > 0) grass++
-      }
-    if (
-      (w > 12 && d > 12 && high - low > 16) ||
-      (w > 8 && d > 8 && high - low > 48) ||
-      (w > 28 && d > 28 && Math.max(watery, grass) < 0.8 * w * d && watery + grass > 0)
-    ) {
-      const u = w >> 1,
-        v = d >> 1
-      split(x, z, u, v)
-      split(x + u, z, w - u, v)
-      split(x, z + v, u, d - v)
-      split(x + u, z + v, w - u, d - v)
-    } else {
+  const { level, water, heat } = land()
+  for (let z = -Z; z < Z; z += TILE_STRIDE) {
+    const d = Math.min(TILE_STRIDE, Z - z)
+    for (let x = -X; x < X; x += TILE_STRIDE) {
+      const w = Math.min(W, x + X + TILE_STRIDE) - (x + X)
+      let high = BASE_Y + 4,
+        watery = 0,
+        grass = 0
+      for (let a = x; a < x + w; a++)
+        for (let b = z; b < z + d; b++) {
+          const i = index(a, b)
+          high = Math.max(high, level[i] + 1)
+          if (water[i] <= 0) watery++
+          else if (heat[i] > 0) grass++
+        }
       parts.push({
         id: "relief-" + (x + X) + "-" + (z + Z) + "-" + w,
         kind: "box",
-        center: [x + w / 2, (low + high) / 2, z + d / 2],
-        size: [w, high - low, d],
+        center: [x + w / 2, (BASE_Y + high) / 2, z + d / 2],
+        size: [w, high - BASE_Y, d],
         fill: watery > w * d * 0.5 ? "rivers" : grass > w * d * 0.5 ? "meadows" : "summits",
         params: { bloom },
       })
     }
   }
-  for (let z = -Z; z < Z; z += 64)
-    for (let x = -X; x < X; x += 64) split(x, z, Math.min(W, x + X + 64) - (x + X), Math.min(64, Z - z))
   return parts
 }
+
+function columnSpans(x: number, z: number) {
+  const i = index(x, z)
+  const { level, bottom } = land()
+  return dioramaColumnSpans(bottom[i], level[i], BASE_Y, PLINTH_H)
+}
+
 export default defineBuilding({
   name: "冰斗、野花洲与断冰带",
   namespace: "spring-land",
@@ -62,6 +57,7 @@ export default defineBuilding({
       {
         name,
         preview,
+        columnSpans,
         apply({ local: [x, y, z], params }: import("astra-canvas").Sample) {
           return sample(Math.floor(x), Math.floor(y), Math.floor(z), params.bloom)
         },
@@ -87,8 +83,8 @@ export default defineBuilding({
     {
       id: "cutaway",
       name: "地层剖面",
-      eye: [195, 68, 690],
-      target: [18, -4, 495],
+      eye: [240, 86, 740],
+      target: [18, -8, 495],
       fov: 46,
       rect: [0, 0, 1, 1],
     },

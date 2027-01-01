@@ -1,18 +1,30 @@
 import { defineBuilding, type Node, type Sample } from "astra-canvas"
+import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
 import { box } from "../carpentry.ts"
-import { survey, west, north, width, depth, index } from "./relief.ts"
+import { BASE_Y, PLINTH_H, TILE_STRIDE, survey, west, north, width, depth, index } from "./relief.ts"
 import { grain, noise } from "./noise.ts"
+
+function columnSpans(x: number, z: number) {
+  if (x < west || x >= west + width || z < north || z >= north + depth) return
+  const i = index(x, z)
+  const { level, bottom, use } = survey()
+  if (!use[i]) return
+  return dioramaColumnSpans(bottom[i], level[i], BASE_Y, PLINTH_H)
+}
 
 function paint({ local: [u, v, w] }: Sample) {
   const x = Math.floor(u),
     z = Math.floor(w),
     y = Math.floor(v)
+  if (x < west || x >= west + width || z < north || z >= north + depth || y < BASE_Y) return
   const i = index(x, z)
   const { level, bottom, slope, use, coast, verge, row, site } = survey()
   const h = level[i],
     role = use[i],
     d = h - y - 1
-  if (!role || y < bottom[i] || d < -1) return
+  if (!role || d < -1) return
+  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) return y <= BASE_Y + 1 ? "shadow" : "ochre"
+  if (y < bottom[i]) return
   const n = grain(x, z, 35)
   if (role === 2) {
     if (d < 0) return
@@ -117,41 +129,35 @@ export default defineBuilding({
     foam: { name: "水花", color: "#e0f8fe", pattern: "water", opacity: 0.92 },
   },
   fills: {
-    land: { name: "从山崖到田畦", preview: "grass", apply: paint },
-    waterway: { name: "从高处落下的溪流", preview: "pool", apply: paint },
-    paddies: { name: "第一场收获", preview: "farmland", apply: paint },
+    land: { name: "从山崖到田畦", preview: "grass", columnSpans, apply: paint },
+    waterway: { name: "从高处落下的溪流", preview: "pool", columnSpans, apply: paint },
+    paddies: { name: "第一场收获", preview: "farmland", columnSpans, apply: paint },
   },
   build() {
-    const { level, bottom, use } = survey()
+    const { level, use } = survey()
     const parts: Node[] = []
-    function tile(x: number, z: number, w: number, d: number) {
-      let low = 190,
-        high = 0,
-        stream = 0,
-        wheat = 0
-      for (let u = x; u < x + w; u++)
-        for (let v = z; v < z + d; v++) {
-          const i = index(u, v)
-          if (!use[i]) continue
-          low = Math.min(low, bottom[i])
-          high = Math.max(high, level[i])
-          if (use[i] === 2) stream++
-          if (use[i] === 4) wheat++
-        }
-      if (low > high) return
-      if (w > 6 && d > 6 && (w > 24 || high - low > 18)) {
-        const u = w >> 1,
-          v = d >> 1
-        tile(x, z, u, v)
-        tile(x + u, z, w - u, v)
-        tile(x, z + v, u, d - v)
-        tile(x + u, z + v, w - u, d - v)
-      } else {
-        const fill = stream > w * d * 0.35 ? "waterway" : wheat > w * d * 0.29 ? "paddies" : "land"
-        parts.push(box("bank-" + x + "-" + z, fill, [x, low, z], [x + w - 1, high, z + d - 1]))
+    for (let z = north; z < north + depth; z += TILE_STRIDE) {
+      const d = Math.min(TILE_STRIDE, north + depth - z)
+      for (let x = west; x < west + width; x += TILE_STRIDE) {
+        const w = Math.min(TILE_STRIDE, west + width - x)
+        let high = -999,
+          stream = 0,
+          wheat = 0,
+          occupied = 0
+        for (let u = x; u < x + w; u++)
+          for (let v = z; v < z + d; v++) {
+            const i = index(u, v)
+            if (!use[i]) continue
+            occupied++
+            high = Math.max(high, level[i])
+            if (use[i] === 2) stream++
+            if (use[i] === 4) wheat++
+          }
+        if (!occupied) continue
+        const fill = stream > occupied * 0.35 ? "waterway" : wheat > occupied * 0.29 ? "paddies" : "land"
+        parts.push(box("bank-" + x + "-" + z, fill, [x, BASE_Y, z], [x + w - 1, high, z + d - 1]))
       }
     }
-    tile(west, north, width, depth)
     return parts
   },
   cameras: [

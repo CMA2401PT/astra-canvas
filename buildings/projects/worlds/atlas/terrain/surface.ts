@@ -1,12 +1,19 @@
 import type { Fill, Material, Palette, Part } from "astra-canvas"
-import { sampleGeologicalStrata, type GeologicalCutPalette } from "@/shared/lib/relief.ts"
+import {
+  dioramaColumnSpans,
+  isDioramaFloor,
+  sampleGeologicalStrata,
+  type GeologicalCutPalette,
+} from "@/shared/lib/relief.ts"
 import { depth, dry, Region, width } from "./coast.ts"
 import { clamp, hash, landscape, noise } from "./topography.ts"
 import { lagoon } from "./lagoon.ts"
 
-export const BASE_Y = -10
+export const BASE_Y = -20
+const PLINTH_H = 3
+const TILE_STRIDE = 64
 const BORDER_W = 2
-const SHALLOW_LIMIT = 36
+const SHALLOW_LIMIT = 48
 
 export const palette: Palette = {
   plinth: {
@@ -117,17 +124,25 @@ const waterOf = (x: number, z: number, d: number, isLake: boolean, tide: number,
   return isLake ? pick(lake, depthVal / 14) : pick(sea, depthVal / 28)
 }
 
-function isBorder(x: number, z: number) {
-  return x < BORDER_W || z < BORDER_W || x >= width - BORDER_W || z >= depth - BORDER_W
+function isBulkhead(x: number, z: number) {
+  return (
+    x < BORDER_W ||
+    z < BORDER_W ||
+    x >= width - BORDER_W ||
+    z >= depth - BORDER_W ||
+    x % TILE_STRIDE === 0 ||
+    x % TILE_STRIDE === TILE_STRIDE - 1 ||
+    z % TILE_STRIDE === 0 ||
+    z % TILE_STRIDE === TILE_STRIDE - 1
+  )
 }
 
 function waterFloorAt(shoalDist: number, isLake: boolean): number {
   if (isLake) {
-    if (shoalDist >= 24) return -1
-    return -1 - Math.min(3, 1 + Math.floor(shoalDist / 8))
+    return -1 - Math.min(4, 2 + Math.floor(shoalDist / 7))
   }
-  if (shoalDist >= SHALLOW_LIMIT) return -1
-  return -1 - Math.min(3, 1 + Math.floor(shoalDist / 12))
+  if (shoalDist >= SHALLOW_LIMIT) return -5
+  return -1 - Math.min(5, 2 + Math.floor(shoalDist / 10))
 }
 
 function groundAt(i: number, x: number, z: number, h: number, tide: number) {
@@ -159,9 +174,18 @@ function groundAt(i: number, x: number, z: number, h: number, tide: number) {
   return pick(lawn, patch)
 }
 
-function solidMinNeighbor(x: number, z: number, relief: number): number {
+function columnBottomAt(x: number, z: number, relief: number): number {
   const { region, hills, shoals } = landscape()
-  let low = Infinity
+  const i = z * width + x
+  const r = region[i]
+  if (isBulkhead(x, z)) return BASE_Y
+  if (!dry(r)) {
+    const wf = waterFloorAt(shoals[i], r === Region.Lake)
+    return Math.max(BASE_Y, wf - 3)
+  }
+  const top = Math.round(hills[i] * relief)
+  if (top <= 8) return BASE_Y
+  let low = top
   for (let dz = -1; dz <= 1; dz++) {
     const nz = z + dz
     if (nz < 0 || nz >= depth) continue
@@ -169,76 +193,82 @@ function solidMinNeighbor(x: number, z: number, relief: number): number {
       const nx = x + dx
       if (nx < 0 || nx >= width) continue
       const ni = nz * width + nx
-      const r = region[ni]
-      if (dry(r)) {
-        const h = Math.round(hills[ni] * relief)
-        if (h < low) low = h
-      } else {
-        const wf = waterFloorAt(shoals[ni], r === Region.Lake)
-        if (wf < low) low = wf
-      }
+      const nr = region[ni]
+      const nh = dry(nr) ? Math.round(hills[ni] * relief) : waterFloorAt(shoals[ni], nr === Region.Lake)
+      if (nh < low) low = nh
     }
   }
-  return low
+  const cand = Math.max(BASE_Y, low - 10)
+  return cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
 }
 
-// 密封沙盘地质剖面 + 近岸多格半透明浅滩水深 + 内部陡崖无缝封壳
+function columnSpans(x: number, z: number, params: Record<string, number>) {
+  if (x < 0 || z < 0 || x >= width || z >= depth) return
+  const { region, hills } = landscape()
+  const i = z * width + x
+  const r = region[i]
+  if (r === Region.Gardens) return [[BASE_Y, BASE_Y + PLINTH_H - 1]] as const
+  const relief = params.relief ?? 1
+  const top = dry(r) ? Math.round(hills[i] * relief) : -1
+  const bot = columnBottomAt(x, z, relief)
+  return dioramaColumnSpans(bot, top, BASE_Y, PLINTH_H)
+}
+
+// 厚实沙盘地质体：全图 100% 封底深板岩基座 + 64×64 六面封闭岩芯分块 + 平原全实心直贯基底
 const sample: Fill["apply"] = ({ local, params }) => {
   const x = Math.floor(local[0]),
     y = Math.floor(local[1]),
     z = Math.floor(local[2])
-  if (x < 0 || z < 0 || x >= width || z >= depth) return
+  if (x < 0 || z < 0 || x >= width || z >= depth || y < BASE_Y) return
+  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) {
+    return y <= BASE_Y + 1 ? "plinth" : "trim"
+  }
   const i = z * width + x
   const { region, hills, shoals } = landscape()
   const r = region[i]
   if (r === Region.Gardens) return
 
-  const border = isBorder(x, z)
+  const bulkhead = isBulkhead(x, z)
   if (!dry(r)) {
     if (y > -1) return
     const isLake = r === Region.Lake
     const n = hash(x, z, 2)
-    if (border) {
-      if (y < BASE_Y) return
-      const cutBed = -6
-      if (y > cutBed) return waterOf(x, z, shoals[i] + (-1 - y) * 8, isLake, params.tide, n)
-      return sampleGeologicalStrata(x, y, z, cutBed, BASE_Y, cutPalette, 623)
-    }
     const wf = waterFloorAt(shoals[i], isLake)
-    if (y < wf) return
-    if (y === wf && wf < -1) {
-      return shoals[i] < 15 ? pick(sand, 0.35 + 0.55 * n) : pick(reef, 0.25 + 0.65 * n)
-    }
-    return waterOf(x, z, shoals[i] + (-1 - y) * 6, isLake, params.tide, n)
+    const bot = bulkhead ? BASE_Y : Math.max(BASE_Y, wf - 3)
+    if (y < bot) return
+    if (y > wf) return waterOf(x, z, shoals[i] + (-1 - y) * 6, isLake, params.tide, n)
+    if (y === wf) return shoals[i] < 18 ? pick(sand, 0.35 + 0.55 * n) : pick(reef, 0.25 + 0.65 * n)
+    return sampleGeologicalStrata(x, y, z, wf, BASE_Y, cutPalette, 623)
   }
 
   const top = Math.round(hills[i] * params.relief)
   if (y > top) return
   if (y === top) return groundAt(i, x, z, top, params.tide)
 
-  const low = border ? BASE_Y : Math.max(BASE_Y, solidMinNeighbor(x, z, params.relief) - 1)
+  const low = columnBottomAt(x, z, params.relief)
   if (y < low) return
-  if (border) return sampleGeologicalStrata(x, y, z, top, BASE_Y, cutPalette, 623)
-  return pick(granite, noise(x, z, 6, 33) * 0.5 + 0.47 * hash(x + y, z, 23))
+  return sampleGeologicalStrata(x, y, z, top, BASE_Y, cutPalette, 623)
 }
 
 const island: Fill["apply"] = ({ local: [u, y, v], terrain: c, params }) => {
   if (!c) return
   const x = Math.floor(u),
     z = Math.floor(v)
+  if (y <= BASE_Y + 1) return "plinth"
+  if (y === BASE_Y + 2) return "trim"
   if (c.water !== undefined) {
     if (y > c.ground) return waterOf(x, z, 12 * (c.water - c.ground), false, params.tide, hash(x, z, 2))
     if (y > c.ground - 1) return pick(sand, hash(x, z, 7))
   }
   if (y > c.ground - 1) return groundAt(z * width + x, x, z, 0, params.tide)
-  return pick(granite, hash(x + Math.floor(y), z, 9))
+  return sampleGeologicalStrata(x, Math.floor(y), z, Math.floor(c.ground), BASE_Y, cutPalette, 623)
 }
 
-export const fills = {
+export const fills: Record<string, Fill> = {
   lagoon: { name: "游园岛湖床", preview: park[2], apply: island },
-  seabed: { name: "浅滩与深海", preview: sea[22], apply: sample },
-  hillside: { name: "山脊与林床", preview: ground[3], apply: sample },
-  bank: { name: "滨岸与平地", preview: meadow[1], apply: sample },
+  seabed: { name: "浅滩与深海", preview: sea[22], columnSpans, apply: sample },
+  hillside: { name: "山脊与林床", preview: ground[3], columnSpans, apply: sample },
+  bank: { name: "滨岸与平地", preview: meadow[1], columnSpans, apply: sample },
 }
 
 interface Tile {
@@ -247,14 +277,8 @@ interface Tile {
   z: number
   w: number
   d: number
-  low: number
   high: number
-  border: boolean
   fill: string
-}
-
-function foot(hills: Float32Array, i: number) {
-  return hills[i] === 0 ? 0 : Math.min(hills[i - 1], hills[i + 1], hills[i - width], hills[i + width])
 }
 
 function level(h: number, relief: number) {
@@ -262,63 +286,46 @@ function level(h: number, relief: number) {
 }
 
 function divide() {
-  const { region, hills, biome, shoals } = landscape()
+  const { region, hills, biome } = landscape()
   const tiles: Tile[] = []
-  function split(x0: number, z0: number, w: number, d: number) {
-    let low = Infinity,
-      high = -Infinity,
-      wood = 0,
-      seaCount = 0,
-      border = false
-    for (let z = z0; z < z0 + d; z++)
-      for (let x = x0; x < x0 + w; x++) {
-        const i = z * width + x
-        const r = region[i]
-        const h = dry(r) ? hills[i] : -1
-        if (h === -1) {
-          seaCount++
-          low = Math.min(low, waterFloorAt(shoals[i], r === Region.Lake))
-        } else {
-          low = Math.min(low, h, foot(hills, i) - 1)
+  for (let z0 = 0; z0 < depth; z0 += TILE_STRIDE) {
+    const d = Math.min(TILE_STRIDE, depth - z0)
+    for (let x0 = 0; x0 < width; x0 += TILE_STRIDE) {
+      const w = Math.min(TILE_STRIDE, width - x0)
+      let high = -1,
+        wood = 0,
+        seaCount = 0
+      for (let z = z0; z < z0 + d; z++)
+        for (let x = x0; x < x0 + w; x++) {
+          const i = z * width + x
+          const r = region[i]
+          const h = dry(r) ? hills[i] : -1
+          if (h === -1) seaCount++
+          if (biome[i]) wood++
+          high = Math.max(high, h)
         }
-        if (biome[i]) wood++
-        if (isBorder(x, z)) border = true
-        high = Math.max(high, h)
-      }
-    const drop = Math.round(high) - Math.round(low)
-    if (w > 16 && d > 16 && (drop > 10 || (seaCount > 0 && seaCount < w * d && w > 32) || (border && w > 32))) {
-      const a = Math.floor(w / 2),
-        b = Math.floor(d / 2)
-      split(x0, z0, a, b)
-      split(x0 + a, z0, w - a, b)
-      split(x0, z0 + b, a, d - b)
-      split(x0 + a, z0 + b, w - a, d - b)
-    } else {
       const id = "strata-" + x0 + "-" + z0 + "-" + w
       const fill = seaCount > (w * d) / 2 ? "seabed" : wood > (w * d) / 2 ? "hillside" : "bank"
-      tiles.push({ id, x: x0, z: z0, w, d, low, high, border, fill })
+      tiles.push({ id, x: x0, z: z0, w, d, high, fill })
     }
   }
-  for (let z = 0; z < depth; z += 64)
-    for (let x = 0; x < width; x += 64) split(x, z, Math.min(64, width - x), Math.min(64, depth - z))
   return tiles
 }
 
 let tiles: Tile[] | undefined
 export function terrain(relief: number, tide: number): Part[] {
   tiles ??= divide()
-  const parts: Part[] = tiles.map(({ id, x, z, w, d, low, high, border, fill }) => {
-    const bottom = border ? BASE_Y : low < 0 ? Math.round(low) : Math.max(BASE_Y, level(low, relief) - 4)
+  const parts: Part[] = tiles.map(({ id, x, z, w, d, high, fill }) => {
     const top = level(high, relief)
     return {
       id,
       kind: "box",
-      center: [x + w / 2, (bottom + top + 1) / 2, z + d / 2],
-      size: [w, top - bottom + 1, d],
+      center: [x + w / 2, (BASE_Y + top + 1) / 2, z + d / 2],
+      size: [w, top - BASE_Y + 1, d],
       fill,
-      params: { relief: high > 0 ? relief : 1, tide: low < 0 ? tide : 1 },
+      params: { relief: high > 0 ? relief : 1, tide },
     }
   })
-  parts.push({ ...lagoon("garden-bed", [0, 0], 1, "lagoon"), params: { tide } })
+  parts.push({ ...lagoon("garden-bed", [0, 0], 1, "lagoon"), base: BASE_Y, params: { tide } })
   return parts
 }

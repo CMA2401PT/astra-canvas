@@ -1,4 +1,5 @@
 import type { Fill, Part, Point } from "astra-canvas"
+import { dioramaColumnSpans, isDioramaFloor } from "@/shared/lib/relief.ts"
 import { clamp, grain, mix, wave } from "@/shared/lib/joinery.ts"
 import { lighthouse, streets, terraces } from "./quarter.ts"
 import { headwater, crown, gallery, groundPath, highPath, wind } from "./site.ts"
@@ -6,7 +7,9 @@ import { headwater, crown, gallery, groundPath, highPath, wind } from "./site.ts
 const width = 415
 const depth = 465
 const length = width * depth
-export const BASE_Y = -6
+export const BASE_Y = -16
+const PLINTH_H = 3
+const TILE_STRIDE = 24
 export const index = (x: number, z: number): number => (z + 225) * width + x + 207
 
 /** 用同一列数据约束地表、泉水、坡上的花木和过桥的净高。 */
@@ -205,12 +208,19 @@ function compute(): Hillside {
       height[i] = Math.max(-1, h)
       flow[i] = d
     }
-  // 8 邻域穿透泉湖水深与海岸线：紧邻大海或清澈山泉的岩壁完整扎入水底基岩 BASE_Y
+  // 西岛全岛封底至 BASE_Y (-16)，码头低地全实心贯通，山体配 12 格连续岩层与 24×24 六面封闭隔墙
   for (let z = -224; z < 239; z++)
     for (let x = -206; x < 207; x++) {
       const i = index(x, z),
         h = height[i]
       if (h < 0) continue
+      const j = x + 207,
+        k = z + 225
+      const bulkhead =
+        j % TILE_STRIDE === 0 ||
+        j % TILE_STRIDE === TILE_STRIDE - 1 ||
+        k % TILE_STRIDE === 0 ||
+        k % TILE_STRIDE === TILE_STRIDE - 1
       let lowSolid = h - waterDepthAt(flow[i]) - 1
       let touchesSea = false
       for (let dz = -1; dz <= 1; dz++)
@@ -225,7 +235,8 @@ function compute(): Hillside {
             if (ns < lowSolid) lowSolid = ns
           }
         }
-      bottom[i] = touchesSea ? BASE_Y : Math.max(BASE_Y, lowSolid - 2)
+      const cand = Math.max(BASE_Y, lowSolid - 12)
+      bottom[i] = touchesSea || bulkhead || h <= 16 || cand <= BASE_Y + PLINTH_H + 3 ? BASE_Y : cand
       grade[i] = Math.hypot(height[i + 1] - height[i - 1], height[i + width] - height[i - width]) * 0.5
     }
   return { height, bottom, distance, flow, grade, frost, kerb, street }
@@ -239,7 +250,9 @@ export function hillside(): Hillside {
 
 function ground(x: number, y: number, z: number, i: number, hill: Hillside): string | undefined {
   const h = hill.height[i]
-  if (h < 0 || y < hill.bottom[i] || y > h + 1) return
+  if (h < 0 || y < BASE_Y || y > h + 1) return
+  if (isDioramaFloor(y, BASE_Y, PLINTH_H)) return y <= BASE_Y + 1 ? "rock0" : "rock2"
+  if (y < hill.bottom[i]) return
   const slope = hill.grade[i],
     flow = hill.flow[i],
     snow = hill.frost[i]
@@ -287,44 +300,47 @@ function ground(x: number, y: number, z: number, i: number, hill: Hillside): str
 export const cliff: Fill = {
   name: "雪线与花汀",
   preview: "powder",
+  columnSpans(x, z) {
+    if (x < -207 || x >= 208 || z < -225 || z >= 240) return
+    const hill = hillside()
+    const i = index(x, z)
+    const h = hill.height[i]
+    if (h < 0) return
+    return dioramaColumnSpans(hill.bottom[i], h + 1, BASE_Y, PLINTH_H)
+  },
   apply({ local: [x, y, z] }) {
-    return ground(Math.floor(x), Math.floor(y), Math.floor(z), index(Math.floor(x), Math.floor(z)), hillside())
+    const ix = Math.floor(x),
+      iy = Math.floor(y),
+      iz = Math.floor(z)
+    if (ix < -207 || ix >= 208 || iz < -225 || iz >= 240) return
+    return ground(ix, iy, iz, index(ix, iz), hillside())
   },
 }
 
-/** 平缓的河床和陡壁分开切块，把采样集中在能看见的山壳上。 */
+/** 每个 24×24 西岛分块均从水下基岩 BASE_Y (-16) 直达山脊顶面，六面完整封闭。 */
 export function relief(): Part[] {
   const list: Part[] = []
-  const { height, bottom } = hillside()
-  function section(x: number, z: number, w: number, d: number): void {
-    let lo = Infinity,
-      hi = -Infinity
-    for (let u = x; u < x + w; u++)
-      for (let v = z; v < z + d; v++) {
-        const i = index(u, v)
-        if (height[i] < 0) continue
-        hi = Math.max(hi, height[i] + 2)
-        lo = Math.min(lo, bottom[i])
-      }
-    if (hi < lo) return
-    if (w > 6 && d > 6 && hi - lo > 18) {
-      const a = w >> 1,
-        b = d >> 1
-      section(x, z, a, b)
-      section(x + a, z, w - a, b)
-      section(x, z + b, a, d - b)
-      section(x + a, z + b, w - a, d - b)
-      return
+  const { height } = hillside()
+  for (let x = -207; x < 208; x += TILE_STRIDE) {
+    const w = Math.min(TILE_STRIDE, 208 - x)
+    for (let z = -225; z < 240; z += TILE_STRIDE) {
+      const d = Math.min(TILE_STRIDE, 240 - z)
+      let hi = -Infinity
+      for (let u = x; u < x + w; u++)
+        for (let v = z; v < z + d; v++) {
+          const i = index(u, v)
+          if (height[i] < 0) continue
+          hi = Math.max(hi, height[i] + 2)
+        }
+      if (hi < BASE_Y) continue
+      list.push({
+        id: "bank-" + x + "-" + z,
+        kind: "box",
+        fill: "cliff",
+        center: [x + w / 2, (BASE_Y + hi) / 2, z + d / 2],
+        size: [w, hi - BASE_Y, d],
+      })
     }
-    list.push({
-      id: "bank-" + x + "-" + z,
-      kind: "box",
-      fill: "cliff",
-      center: [x + w / 2, (lo + hi) / 2, z + d / 2],
-      size: [w, hi - lo, d],
-    })
   }
-  for (let x = -207; x < 208; x += 24)
-    for (let z = -225; z < 240; z += 24) section(x, z, Math.min(24, 208 - x), Math.min(24, 240 - z))
   return list
 }

@@ -10,15 +10,18 @@ import {
   mixHash,
   mulMatrix,
   ORIGIN,
+  point,
+  positive,
   projectedRadius,
 } from "../geometry/math.ts"
+import { terrainField } from "../geometry/terrain.ts"
 import { primitives, type Primitive } from "./primitives.ts"
 import type { Matrix, Point, Pose } from "../geometry/math.ts"
 import type { Leaf, Part, Project, Sampling, SchematicGrid, Voxels } from "../scene/types.ts"
 
 // 不构造整个场景的稠密网格。另限候选数量，避免很大的留空规则耗尽工作线程。
-export const MAX_CELLS = 12_000_000,
-  MAX_TESTS = 140_000_000,
+export const MAX_CELLS = 64_000_000,
+  MAX_TESTS = 400_000_000,
   MAX_LEAF_TESTS = 40_000_000
 
 // 用格层裁剪线段和三角形，避免斜线、斜面遍历整个三维包围盒。
@@ -178,14 +181,6 @@ function sampler(inv: Matrix, mode: Sampling) {
   }
 }
 
-type Key = number | string
-function key([x, y, z]: Point): Key {
-  // 常用坐标无冲突地装入 51 位整数。远处的小物体仍可独立建模。
-  return x >= -65536 && x < 65536 && y >= -65536 && y < 65536 && z >= -65536 && z < 65536
-    ? ((x + 65536) * 131072 + y + 65536) * 131072 + z + 65536
-    : x + "," + y + "," + z
-}
-
 interface Style {
   fill?: string
   seed?: number
@@ -224,6 +219,27 @@ function localPoint(world: Point, origin: Point, inv: Matrix): Point {
   ]
 }
 
+function isIdentityBasis(b: Matrix): boolean {
+  return (
+    b[0][0] === 1 &&
+    b[0][1] === 0 &&
+    b[0][2] === 0 &&
+    b[1][0] === 0 &&
+    b[1][1] === 1 &&
+    b[1][2] === 0 &&
+    b[2][0] === 0 &&
+    b[2][1] === 0 &&
+    b[2][2] === 1
+  )
+}
+
+function leafSalt(seed: number, id: string, seeded: boolean): number {
+  let salt = mixHash(seed)
+  const localId = seeded ? id.slice(id.lastIndexOf("/") + 1) : id
+  for (let i = 0; i < localId.length; i++) salt = mixHash(salt ^ localId.charCodeAt(i))
+  return salt
+}
+
 // 整格放置时跳过素材包围盒里的空气。任意旋转和缩放仍走常规逆变换采样。
 function placeGrid(
   grid: SchematicGrid,
@@ -248,6 +264,260 @@ function placeGrid(
   return { tests: positions.length, touched: positions.length > 0 }
 }
 
+// 轴对齐 box 中心采样快速通道：跳过多边形逐层裁剪与逆矩阵变换，支持 columnSpans 柱状直达有效高度层。
+function sampleAlignedBox(
+  plan: RasterPlan,
+  fn: Project["fills"][string] | undefined,
+  remaining: number,
+  put: (cell: Point, material: string) => void,
+): Report {
+  const { part, pose, fill, params, seed, seeded } = plan
+  if (part.kind !== "box") throw Error("内部错误：非 box 形体")
+  const c = point(part.center, "center")
+  const dim = point(part.size, "size")
+  const hx = positive(dim[0], "size") / 2,
+    hy = positive(dim[1], "size") / 2,
+    hz = positive(dim[2], "size") / 2
+  const [ox, oy, oz] = pose.origin
+  const wc: Point = [ox + c[0], oy + c[1], oz + c[2]]
+  const [xlo, xhi] = span([wc], 0, hx)
+  const [ylo, yhi] = span([wc], 1, hy)
+  const [zlo, zhi] = span([wc], 2, hz)
+  const boxVolume = (xhi - xlo + 1) * (yhi - ylo + 1) * (zhi - zlo + 1)
+  if (!fn?.columnSpans && boxVolume > remaining) overBudget()
+
+  let ix0 = xlo,
+    ix1 = xhi
+  while (ix0 <= ix1 && Math.abs(ix0 + 0.5 - ox + 1.7e-9 - c[0]) > hx) ix0++
+  while (ix1 >= ix0 && Math.abs(ix1 + 0.5 - ox + 1.7e-9 - c[0]) > hx) ix1--
+  let iy0 = ylo,
+    iy1 = yhi
+  while (iy0 <= iy1 && Math.abs(iy0 + 0.5 - oy + 1.3e-9 - c[1]) > hy) iy0++
+  while (iy1 >= iy0 && Math.abs(iy1 + 0.5 - oy + 1.3e-9 - c[1]) > hy) iy1--
+  let iz0 = zlo,
+    iz1 = zhi
+  while (iz0 <= iz1 && Math.abs(iz0 + 0.5 - oz + 0.9e-9 - c[2]) > hz) iz0++
+  while (iz1 >= iz0 && Math.abs(iz1 + 0.5 - oz + 0.9e-9 - c[2]) > hz) iz1--
+
+  if (ix0 > ix1 || iy0 > iy1 || iz0 > iz1) return { tests: fn?.columnSpans ? 0 : boxVolume, touched: false }
+
+  if (!fn) {
+    for (let y = iy0; y <= iy1; y++)
+      for (let z = iz0; z <= iz1; z++)
+        for (let x = ix0; x <= ix1; x++) put([x, y, z], fill)
+    return { tests: boxVolume, touched: true }
+  }
+
+  const salt = leafSalt(seed, part.id, seeded)
+  const lx0 = c[0] - hx,
+    ly0 = c[1] - hy,
+    lz0 = c[2] - hz
+  const invSx = 1 / (2 * hx),
+    invSy = 1 / (2 * hy),
+    invSz = 1 / (2 * hz)
+
+  if (fn.columnSpans) {
+    const colArea = (ix1 - ix0 + 1) * (iz1 - iz0 + 1)
+    if (colArea > remaining) overBudget()
+    let tests = 0
+    for (let z = iz0; z <= iz1; z++) {
+      const wz = z + 0.5,
+        lz = wz - oz
+      const dz = lz - c[2],
+        dz2 = dz * dz
+      const w = clamp01((lz - lz0) * invSz)
+      const kz = seeded ? Math.floor(lz + 1e-9) : z
+      const flz = Math.floor(lz)
+      for (let x = ix0; x <= ix1; x++) {
+        const wx = x + 0.5,
+          lx = wx - ox
+        const flx = Math.floor(lx)
+        const spans = fn.columnSpans(flx, flz, params)
+        if (!spans || !spans.length) {
+          if (++tests > remaining) overBudget()
+          continue
+        }
+        const dx = lx - c[0],
+          dxz2 = dx * dx + dz2
+        const u = clamp01((lx - lx0) * invSx)
+        const kx = seeded ? Math.floor(lx + 1e-9) : x
+        const hkx = mixHash(salt ^ kx)
+        for (let s = 0; s < spans.length; s++) {
+          const [localMinY, localMaxY] = spans[s]
+          const sy0 = Math.max(iy0, Math.floor(localMinY + oy))
+          const sy1 = Math.min(iy1, Math.ceil(localMaxY + oy))
+          if (sy0 > sy1) continue
+          tests += sy1 - sy0 + 1
+          if (tests > remaining) overBudget()
+          for (let y = sy0; y <= sy1; y++) {
+            const wy = y + 0.5,
+              ly = wy - oy
+            const dy = ly - c[1]
+            const v = clamp01((ly - ly0) * invSy)
+            const ky = seeded ? Math.floor(ly + 1e-9) : y
+            const base = mixHash(mixHash(hkx ^ ky) ^ kz)
+            const cell: Point = [x, y, z]
+            const material = fn.apply({
+              seed,
+              part,
+              params,
+              cell,
+              local: [lx, ly, lz],
+              uvw: [u, v, w],
+              distance: Math.sqrt(dxz2 + dy * dy),
+              along: 0,
+              road: undefined,
+              terrain: undefined,
+              coverage: 1,
+              world: [wx, wy, wz],
+              random: (r = 0) => mixHash(base ^ r) / 4294967296,
+            })
+            if (material !== undefined) put(cell, material)
+          }
+        }
+      }
+    }
+    return { tests, touched: true }
+  }
+
+  for (let y = iy0; y <= iy1; y++) {
+    const wy = y + 0.5,
+      ly = wy - oy
+    const dy = ly - c[1],
+      dy2 = dy * dy
+    const v = clamp01((ly - ly0) * invSy)
+    const ky = seeded ? Math.floor(ly + 1e-9) : y
+    for (let z = iz0; z <= iz1; z++) {
+      const wz = z + 0.5,
+        lz = wz - oz
+      const dz = lz - c[2],
+        dyz2 = dy2 + dz * dz
+      const w = clamp01((lz - lz0) * invSz)
+      const kz = seeded ? Math.floor(lz + 1e-9) : z
+      for (let x = ix0; x <= ix1; x++) {
+        const wx = x + 0.5,
+          lx = wx - ox
+        const dx = lx - c[0]
+        const u = clamp01((lx - lx0) * invSx)
+        const kx = seeded ? Math.floor(lx + 1e-9) : x
+        const base = mixHash(mixHash(mixHash(salt ^ kx) ^ ky) ^ kz)
+        const cell: Point = [x, y, z]
+        const material = fn.apply({
+          seed,
+          part,
+          params,
+          cell,
+          local: [lx, ly, lz],
+          uvw: [u, v, w],
+          distance: Math.sqrt(dyz2 + dx * dx),
+          along: 0,
+          road: undefined,
+          terrain: undefined,
+          coverage: 1,
+          world: [wx, wy, wz],
+          random: (s = 0) => mixHash(base ^ s) / 4294967296,
+        })
+        if (material !== undefined) put(cell, material)
+      }
+    }
+  }
+  return { tests: boxVolume, touched: true }
+}
+
+// 轴对齐 terrain 柱状快速通道：每列 (x, z) 仅求值一次 terrainField，不再扫过地表上方的整片天空。
+function sampleAlignedTerrain(
+  plan: RasterPlan,
+  fn: Project["fills"][string] | undefined,
+  remaining: number,
+  put: (cell: Point, material: string) => void,
+): Report {
+  const { part, pose, fill, params, seed, seeded } = plan
+  if (part.kind !== "terrain") throw Error("内部错误：非 terrain 形体")
+  const {
+    bounds: [lo, hi],
+    column,
+  } = terrainField(part)
+  const [ox, oy, oz] = pose.origin
+  const wc: Point = [ox + (lo[0] + hi[0]) / 2, oy + (lo[1] + hi[1]) / 2, oz + (lo[2] + hi[2]) / 2]
+  const hx = (hi[0] - lo[0]) / 2,
+    hy = (hi[1] - lo[1]) / 2,
+    hz = (hi[2] - lo[2]) / 2
+  const [xlo, xhi] = span([wc], 0, hx)
+  const [ylo, yhi] = span([wc], 1, hy)
+  const [zlo, zhi] = span([wc], 2, hz)
+  const colBudget = (xhi - xlo + 1) * (zhi - zlo + 1)
+  if (colBudget > remaining) overBudget()
+
+  const salt = leafSalt(seed, part.id, seeded)
+  const spanX = hi[0] - lo[0],
+    spanY = hi[1] - lo[1],
+    spanZ = hi[2] - lo[2]
+  let tests = 0
+  let touched = false
+
+  for (let z = zlo; z <= zhi; z++) {
+    const wz = z + 0.5,
+      lz = wz - oz
+    const w = spanZ === 0 ? 0.5 : clamp01((lz - lo[2]) / spanZ)
+    const kz = seeded ? Math.floor(lz + 1e-9) : z
+    for (let x = xlo; x <= xhi; x++) {
+      const wx = x + 0.5,
+        lx = wx - ox
+      const hitCol = column(lx + 1.7e-9, lz + 0.9e-9)
+      if (!hitCol) {
+        if (++tests > remaining) overBudget()
+        continue
+      }
+      const topLocal = hitCol.water ?? hitCol.ground
+      let iy0 = ylo
+      while (iy0 <= yhi && iy0 + 0.5 - oy + 1.3e-9 < part.base) iy0++
+      let iy1 = Math.min(yhi, Math.ceil(oy + topLocal - 0.5 - 1.3e-9))
+      while (iy1 >= iy0 && iy1 + 0.5 - oy + 1.3e-9 >= topLocal) iy1--
+      if (iy0 > iy1) {
+        if (++tests > remaining) overBudget()
+        continue
+      }
+      tests += iy1 - iy0 + 1
+      if (tests > remaining) overBudget()
+      touched = true
+      if (!fn) {
+        for (let y = iy0; y <= iy1; y++) put([x, y, z], fill)
+        continue
+      }
+      const col = column(lx, lz)
+      const u = spanX === 0 ? 0.5 : clamp01((lx - lo[0]) / spanX)
+      const kx = seeded ? Math.floor(lx + 1e-9) : x
+      const hkx = mixHash(salt ^ kx)
+      for (let y = iy0; y <= iy1; y++) {
+        const wy = y + 0.5,
+          ly = wy - oy
+        const v = spanY === 0 ? 0.5 : clamp01((ly - lo[1]) / spanY)
+        const ky = seeded ? Math.floor(ly + 1e-9) : y
+        const base = mixHash(mixHash(hkx ^ ky) ^ kz)
+        const distance = hitCol ? Math.min(Math.abs(hitCol.ground - ly), Math.abs(ly - part.base)) : 0
+        const cell: Point = [x, y, z]
+        const material = fn.apply({
+          seed,
+          part,
+          params,
+          cell,
+          local: [lx, ly, lz],
+          uvw: [u, v, w],
+          distance,
+          along: 0,
+          road: undefined,
+          terrain: col,
+          coverage: 1,
+          world: [wx, wy, wz],
+          random: (s = 0) => mixHash(base ^ s) / 4294967296,
+        })
+        if (material !== undefined) put(cell, material)
+      }
+    }
+  }
+  return { tests, touched }
+}
+
 // 命令行和 Worker 共用同一采样器，输出单个叶节点的写入与擦除流。
 function sampleLeaf(
   plan: RasterPlan,
@@ -259,6 +529,10 @@ function sampleLeaf(
   if (fn?.schematic) {
     const report = placeGrid(fn.schematic, plan, remaining, put)
     if (report) return report
+  }
+  if (sampling === "center" && isIdentityBasis(pose.basis)) {
+    if (part.kind === "box") return sampleAlignedBox(plan, fn, remaining, put)
+    if (part.kind === "terrain") return sampleAlignedTerrain(plan, fn, remaining, put)
   }
   let budget = remaining
   const gs = primitives(part),
@@ -272,9 +546,7 @@ function sampleLeaf(
         low[i] = Math.min(low[i], p[i] - g.pad[i])
         high[i] = Math.max(high[i], p[i] + g.pad[i])
       }
-  let salt = mixHash(seed)
-  const localId = seeded ? part.id.slice(part.id.lastIndexOf("/") + 1) : part.id
-  for (let i = 0; i < localId.length; i++) salt = mixHash(salt ^ localId.charCodeAt(i))
+  const salt = leafSalt(seed, part.id, seeded)
   let touched = false
   const cost = typeof sampling === "number" && sampling > 0 && !gs[0].thin ? 27 : 1
   // 薄几何经逐层裁剪已经命中，纯色写入无需局部坐标，采样预算仍按相交图元数扣除。
@@ -407,29 +679,59 @@ export function visitRaster(
   return { materials, warnings }
 }
 
+const PAGE_SHIFT = 4
+const PAGE_MASK = (1 << PAGE_SHIFT) - 1
+const PAGE_VOL = 1 << (3 * PAGE_SHIFT)
+
 export function rasterize(project: Project): Voxels {
   const sources: string[] = []
-  const offsets = new Map<Key, number>()
+  // 按 16×16×16 稀疏分页记录偏移，彻底绕开 V8 Map 1677 万键上限并消除逐格字符串/浮点哈希装箱。
+  const pages = new Map<string | number, Int32Array>()
+  let lastPageKey: string | number = NaN
+  let lastPage: Int32Array | undefined
+  let allocated = 0
   let cells = new Int32Array(4096 * 5)
+
+  function pageFor(px: number, py: number, pz: number): Int32Array {
+    const k =
+      px >= -32768 && px < 32768 && py >= -32768 && py < 32768 && pz >= -32768 && pz < 32768
+        ? ((px + 32768) * 65536 + py + 32768) * 65536 + pz + 32768
+        : px + "," + py + "," + pz
+    if (k === lastPageKey && lastPage) return lastPage
+    let page = pages.get(k)
+    if (!page) {
+      page = new Int32Array(PAGE_VOL).fill(-1)
+      pages.set(k, page)
+    }
+    lastPageKey = k
+    lastPage = page
+    return page
+  }
+
   function write(cell: Point, id: number, source: number) {
-    const k = key(cell)
-    let at = offsets.get(k)
+    const x = cell[0],
+      y = cell[1],
+      z = cell[2]
+    const page = pageFor(x >> PAGE_SHIFT, y >> PAGE_SHIFT, z >> PAGE_SHIFT)
+    const slot = (x & PAGE_MASK) | ((z & PAGE_MASK) << PAGE_SHIFT) | ((y & PAGE_MASK) << (2 * PAGE_SHIFT))
+    let at = page[slot]
     if (id < 0) {
-      if (at !== undefined) cells[at + 3] = -1
+      if (at >= 0) cells[at + 3] = -1
       return
     }
-    if (at === undefined) {
-      if (offsets.size >= MAX_CELLS) throw new Error("写入格数超过 " + MAX_CELLS)
-      at = offsets.size * 5
-      offsets.set(k, at)
+    if (at < 0) {
+      if (allocated >= MAX_CELLS) throw new Error("写入格数超过 " + MAX_CELLS)
+      at = allocated * 5
+      allocated++
+      page[slot] = at
       if (at === cells.length) {
         const next = new Int32Array(Math.min(cells.length * 2, MAX_CELLS * 5))
         next.set(cells)
         cells = next
       }
-      cells[at] = cell[0]
-      cells[at + 1] = cell[1]
-      cells[at + 2] = cell[2]
+      cells[at] = x
+      cells[at + 1] = y
+      cells[at + 2] = z
     }
     cells[at + 3] = id
     cells[at + 4] = source
@@ -445,7 +747,7 @@ export function rasterize(project: Project): Voxels {
   )
   if (project.scene.edits) sources.push("")
   let used = 0
-  for (let i = 0; i < offsets.size * 5; i += 5) {
+  for (let i = 0; i < allocated * 5; i += 5) {
     if (cells[i + 3] < 0) continue
     if (i !== used) cells.copyWithin(used, i, i + 5)
     used += 5
