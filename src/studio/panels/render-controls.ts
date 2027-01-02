@@ -7,6 +7,7 @@ import {
   applyLightingPreset,
   compassLabel,
   formatTimeOfDay,
+  resetToBasicSettings,
   type BackdropMode,
   type FlySpeedSetting,
   type R2RenderSettings,
@@ -87,14 +88,15 @@ function savePresets(list: StoredPreset[]) {
 export function bindRenderControls(host: RenderControlsHost) {
   const bar = byId("render-bar")
   const sheet = byId("render-settings")
+  const photoBtn = byId<HTMLButtonElement>("render-photo")
+  const exportBtn = byId<HTMLButtonElement>("render-export")
+  const resetBtn = byId<HTMLButtonElement>("render-reset")
   const openBtn = byId<HTMLButtonElement>("render-open-settings")
   const closeBtn = byId<HTMLButtonElement>("render-close-settings")
   const tiersWrap = bar.querySelector<HTMLElement>(".render-tiers")!
   const tierButtons = [...bar.querySelectorAll<HTMLButtonElement>(".render-tier")]
   const orthoBtn = byId<HTMLButtonElement>("render-ortho")
   const accumBtn = byId<HTMLButtonElement>("render-accumulate")
-  const photoBtn = byId<HTMLButtonElement>("render-photo")
-  const exportBtn = byId<HTMLButtonElement>("render-export")
   const timeFlowBtn = byId<HTMLButtonElement>("render-time-flow")
   const timeInput = byId<HTMLInputElement>("render-time")
   const timeOut = byId<HTMLOutputElement>("render-time-value")
@@ -265,6 +267,8 @@ export function bindRenderControls(host: RenderControlsHost) {
     for (const btn of tierButtons) {
       btn.setAttribute("aria-checked", String(btn.dataset.tier === s.tier))
     }
+    const isResetBasic = s.tier === "basic" && s.preset === "scene" && !s.stillAccumulation && !s.timeFlow
+    resetBtn.setAttribute("aria-pressed", String(isResetBasic))
     accumBtn.setAttribute("aria-pressed", String(s.stillAccumulation))
     timeFlowBtn.setAttribute("aria-pressed", String(s.timeFlow))
     timeInput.value = String(s.time)
@@ -368,6 +372,12 @@ export function bindRenderControls(host: RenderControlsHost) {
     }
     const { width, height } = host.getViewportSize()
     void host.viewport.startExportCapture(cam, width, height, host.getTitle())
+  }
+  resetBtn.onclick = () => {
+    if (host.getMode() === "model") return
+    host.viewport.cancelPhotoCapture()
+    const next = resetToBasicSettings(host.viewport.settings, host.getEnvironment())
+    update(next, false)
   }
   openBtn.onclick = () => setSheetOpen(!sheet.matches(":popover-open"))
   closeBtn.onclick = () => setSheetOpen(false)

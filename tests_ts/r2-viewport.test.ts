@@ -9,7 +9,12 @@ import {
   compilePaletteTextureSet,
   PALETTE_VARIANTS,
 } from "../src/studio/viewport/r2-palette.ts"
-import { resolveBackdropHex } from "../src/studio/viewport/r2-lighting.ts"
+import {
+  backdropRadianceForHex,
+  defaultRenderSettings,
+  resetToBasicSettings,
+  resolveBackdropHex,
+} from "../src/studio/viewport/r2-lighting.ts"
 import { astraCameraToR2 } from "../src/studio/viewport/r2-stage.ts"
 import { frameView } from "../src/studio/viewport/camera.ts"
 
@@ -131,4 +136,17 @@ test("体素材质编译保持四面墙水平 UV 走向、逐格明度变体、2
   assert.equal(resolveBackdropHex("scene", "#000000", "studio"), "#e4e9ed")
   assert.equal(resolveBackdropHex("scene", "#000000", "ink"), "#020d10")
   assert.equal(resolveBackdropHex("scene", "#000000", "coast"), undefined)
+
+  // 一键重置切回基础档位与作品默认线性布光，关闭静止累积与时间流动
+  const reset = resetToBasicSettings(
+    { ...defaultRenderSettings("studio"), tier: "shading", stillAccumulation: true, timeFlow: true, exposureEV: 1.5 },
+    "studio",
+  )
+  assert.equal(reset.tier, "basic")
+  assert.equal(reset.preset, "scene")
+  assert.equal(reset.stillAccumulation, false)
+  assert.equal(reset.timeFlow, false)
+  assert.equal(reset.resolution, 1)
+  const rad = backdropRadianceForHex("#e4e9ed", 0.75, 0, false)
+  assert(Math.abs(rad[0] * 0.9 - ((0xe4 / 255 + 0.055) / 1.055) ** 2.4) < 1e-6, "背景辐射度乘曝光严格还原目标 sRGB")
 })

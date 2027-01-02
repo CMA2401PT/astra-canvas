@@ -3,7 +3,7 @@
   position: fixed;
   top: var(--gap);
   right: max(var(--gap), env(safe-area-inset-right));
-  width: 178px;
+  width: 196px;
   padding: 6px;
   display: flex;
   flex-direction: column;
@@ -29,6 +29,7 @@ body.render #render-settings {
 #render-bar.model-mode .render-tiers,
 #render-bar.model-mode #render-accumulate,
 #render-bar.model-mode #render-photo,
+#render-bar.model-mode #render-reset,
 #render-bar.model-mode .render-sun-strip {
   opacity: 0.42;
   pointer-events: none;
@@ -104,7 +105,7 @@ body.render #render-settings {
 /* Quick icon tools row */
 .render-quick {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 3px;
 }
 

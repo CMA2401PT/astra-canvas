@@ -1243,14 +1243,17 @@ test("右上角渲染控制面板支持切换档位、正交投影、布光调�
   await waitCanvasChange(paperImg)
   await page.locator("#render-close-settings").click()
 
-  // 启用静止累积后样本数递增，关闭后清除
+  // 启用静止累积后样本数递增，再点右上角一键经典重置切回基础档并清除累积
   await page.locator("#render-accumulate").click()
   await page.waitForFunction(
     () => (document.getElementById("render-status")?.textContent ?? "").includes("样本"),
     null,
     { timeout: 25000 },
   )
-  await page.locator("#render-accumulate").click()
+  await page.locator("#render-reset").click()
+  await ready()
+  assert.equal(await page.locator('#render-bar [data-tier="basic"]').getAttribute("aria-checked"), "true")
   assert.equal(await page.locator("#render-accumulate").getAttribute("aria-pressed"), "false")
+  assert.equal(await page.locator("#render-reset").getAttribute("aria-pressed"), "true")
   assert.deepEqual(errors, [])
 })

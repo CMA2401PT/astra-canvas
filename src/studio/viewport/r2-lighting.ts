@@ -62,15 +62,15 @@ export type LightingPresetFields = Pick<
 export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom">, LightingPresetFields> = {
   coast: {
     manualSun: true,
-    time: 10.2,
-    azimuth: 218,
-    elevation: 47,
-    directColor: "#fff9f0",
+    time: 10.5,
+    azimuth: 220,
+    elevation: 48,
+    directColor: "#fff4e4",
     autoSunColor: false,
-    directStrength: 1.2,
-    skyColor: "#f8faff",
-    skyStrength: 1.15,
-    exposureEV: 0.08,
+    directStrength: 0.86,
+    skyColor: "#f6f9ff",
+    skyStrength: 1.12,
+    exposureEV: 0.04,
     autoExposure: false,
     backdropMode: "sky",
     backdropColor: "#020d10",
@@ -84,13 +84,13 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
     manualSun: true,
     time: 10.5,
     azimuth: 222,
-    elevation: 50,
-    directColor: "#fff8ee",
+    elevation: 49,
+    directColor: "#fff2df",
     autoSunColor: false,
-    directStrength: 1.18,
-    skyColor: "#fffcf8",
-    skyStrength: 1.24,
-    exposureEV: 0.12,
+    directStrength: 0.8,
+    skyColor: "#ffd8b2",
+    skyStrength: 1.34,
+    exposureEV: 0.04,
     autoExposure: false,
     backdropMode: "paper",
     backdropColor: "#e4e9ed",
@@ -103,14 +103,14 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
   ink: {
     manualSun: true,
     time: 12.0,
-    azimuth: 217,
+    azimuth: 307,
     elevation: 68,
-    directColor: "#fffaf5",
+    directColor: "#fffafa",
     autoSunColor: false,
-    directStrength: 0.92,
-    skyColor: "#f0f7fa",
-    skyStrength: 1.65,
-    exposureEV: 0.08,
+    directStrength: 0.62,
+    skyColor: "#ffd8b5",
+    skyStrength: 1.5,
+    exposureEV: 0.04,
     autoExposure: false,
     backdropMode: "ink",
     backdropColor: "#020d10",
@@ -127,7 +127,7 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
     elevation: 14,
     directColor: "#fff2df",
     autoSunColor: true,
-    directStrength: 1.2,
+    directStrength: 0.98,
     skyColor: "#ffd9b8",
     skyStrength: 0.95,
     exposureEV: 0.05,
@@ -147,10 +147,10 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
     elevation: 20,
     directColor: "#ffeada",
     autoSunColor: true,
-    directStrength: 1.05,
-    skyColor: "#cfe6ff",
-    skyStrength: 1.1,
-    exposureEV: -0.05,
+    directStrength: 0.88,
+    skyColor: "#daeaff",
+    skyStrength: 1.05,
+    exposureEV: 0.0,
     autoExposure: false,
     backdropMode: "sky",
     backdropColor: "#020d10",
@@ -168,6 +168,24 @@ export function presetForEnvironment(
   if (environment === "ink") return "ink"
   if (environment === "coast") return "coast"
   return "studio"
+}
+
+/** 一键重置为基础渲染档位与当前作品默认线性布光（关闭光追阴影/水反/静止累积/时间流逝）。 */
+export function resetToBasicSettings(
+  prev: R2RenderSettings,
+  environment?: Project["scene"]["environment"],
+): R2RenderSettings {
+  const base = LIGHTING_PRESETS[presetForEnvironment(environment)]
+  return {
+    ...prev,
+    ...base,
+    tier: "basic",
+    stillAccumulation: false,
+    resolution: 1,
+    preset: "scene",
+    timeFlow: false,
+    backdropMode: "scene",
+  }
 }
 
 export function defaultRenderSettings(environment?: Project["scene"]["environment"]): R2RenderSettings {
@@ -219,22 +237,12 @@ function lightGain(hex: string, strength: number): [number, number, number] {
   return [r * strength, g * strength, b * strength]
 }
 
-/** Narkowicz ACES 曲线精确反解：给定目标线性 sRGB 与当前曝光，返回经色调映射后严格落到该色的辐射度。 */
-function inverseACESChannel(targetLinear: number): number {
-  const c = Math.max(0, Math.min(0.985, targetLinear))
-  if (c <= 0) return 0
-  const a = 2.51 - 2.43 * c
-  const b = 0.03 - 0.59 * c
-  const d = -0.14 * c
-  const disc = Math.max(0, b * b - 4 * a * d)
-  return Math.max(0, (-b + Math.sqrt(disc)) / (2 * a))
-}
-
 function computeFrameExposure(sunHeight: number, ev = 0, adapt = true): number {
   const night = adapt ? 1 - Math.max(0, Math.min(1, (sunHeight + 0.1) / 0.3)) : 0
   return 0.9 * (1 + 2.3 * night) * 2 ** ev
 }
 
+/** 给定目标 sRGB 底色与当前曝光，返回经线性曝光直出后严格落到该底色的辐射度。 */
 export function backdropRadianceForHex(
   hex: string,
   sunY: number,
@@ -243,11 +251,7 @@ export function backdropRadianceForHex(
 ): [number, number, number] {
   const exposure = Math.max(1e-4, computeFrameExposure(sunY, exposureEV, autoExposure))
   const [r, g, b] = srgbHexToLinear(hex)
-  return [
-    inverseACESChannel(r) / exposure,
-    inverseACESChannel(g) / exposure,
-    inverseACESChannel(b) / exposure,
-  ]
+  return [r / exposure, g / exposure, b / exposure]
 }
 
 export function resolveBackdropHex(
@@ -320,7 +324,12 @@ export function buildLightingOptions(
     time: waterTime,
   }
   if (backdropHex) {
-    options.background = backdropRadianceForHex(backdropHex, sunY, settings.exposureEV, settings.autoExposure)
+    options.background = backdropRadianceForHex(
+      backdropHex,
+      sunY,
+      settings.exposureEV,
+      settings.autoExposure,
+    )
   }
   return options
 }
