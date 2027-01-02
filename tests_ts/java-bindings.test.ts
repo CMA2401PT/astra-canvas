@@ -145,6 +145,11 @@ test("Java 留空不改变体素，跨建筑和分块的栅栏根据邻居连接
         "east=true,north=false,south=false,west=false": 2,
         "east=false,north=false,south=false,west=true": 3,
       },
+      hashes: {
+        "east=false,north=false,south=false,west=false": 11,
+        "east=true,north=false,south=false,west=false": 12,
+        "east=false,north=false,south=false,west=true": 13,
+      },
     })),
     assets: {},
   }
@@ -162,26 +167,28 @@ test("Java 留空不改变体素，跨建筑和分块的栅栏根据邻居连接
   const first = request.project(patch.changed, patch)
   assert.equal(first.count, 2)
   assert.deepEqual(first.warnings, [])
-  const at = (x: number) => {
-    const b = first.java.bindings.get((x >> SECTION_SHIFT) + ",0,0")
-    if (!b) return undefined
-    const r = tileRowAt(b, sectionCell(x & SECTION_MASK, 0, 0))
-    const s = r >= 0 ? first.java.rowModels[r] : -1
-    return s >= 0 ? first.java.slots[s] : undefined
-  }
-  assert.equal(at(31)?.id, westBlocks.gold)
-  assert.equal(at(32)?.id, eastBlocks.gold)
+  const tileAt = (x: number) => first.scene.tiles.get((x >> SECTION_SHIFT) + ",0,0")
+  assert.equal(first.scene.materialAt(tileAt(31)!, 31, 0, 0, 0), westBlocks.gold)
+  assert.equal(first.scene.materialAt(tileAt(32)!, 32, 0, 0, 0), eastBlocks.gold)
+  const westEncoded = new Uint32Array(4096)
+  assert.equal(first.scene.encodeTile(tileAt(31)!, westEncoded), true)
+  const eastEncoded = new Uint32Array(4096)
+  assert.equal(first.scene.encodeTile(tileAt(32)!, eastEncoded), true)
+  assert.equal(westEncoded[sectionCell(31 & SECTION_MASK, 0, 0)], 12)
+  assert.equal(eastEncoded[sectionCell(32 & SECTION_MASK, 0, 0)], 13)
+  const westSlot = resolveBlock(items, westBlocks.gold)
+  const eastSlot = resolveBlock(items, eastBlocks.gold)
   assert.equal(
-    connectedModel(at(31)!, (dx) => (dx === 1 ? at(32) : undefined), pack.models.headers),
+    connectedModel(westSlot, (dx) => (dx === 1 ? eastSlot : undefined), pack.models.headers),
     2,
   )
   assert.equal(
-    connectedModel(at(32)!, (dx) => (dx === -1 ? at(31) : undefined), pack.models.headers),
+    connectedModel(eastSlot, (dx) => (dx === -1 ? westSlot : undefined), pack.models.headers),
     3,
   )
   const forced = resolveBlock(items, "oak_fence[east=false]")
   assert.equal(
-    connectedModel(forced, (dx) => (dx === 1 ? at(32) : undefined), pack.models.headers),
+    connectedModel(forced, (dx) => (dx === 1 ? eastSlot : undefined), pack.models.headers),
     1,
   )
   assert.throws(() => resolveBlock(items, "oak_fence[up=true]"), /无效/)

@@ -13,7 +13,6 @@ import { fillBinding, namespace, type UnitVersion } from "../scene/assets.ts"
 import type { Point, Project } from "../scene/types.ts"
 
 export const EDGE = SECTION_EDGE
-export const offset = sectionCell
 export type Tile = SectionTile
 
 export interface Update {

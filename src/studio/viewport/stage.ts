@@ -156,11 +156,13 @@ export class Stage {
       el.remove()
     }
     this.active = cameras.some((c) => c.id === layout.active) ? layout.active : cameras[0].id
-    this.enlarged = cameras.some((c) => c.id === layout.enlarged)
-      ? layout.enlarged
-      : camerasOverlap(cameras)
-        ? this.active
-        : ""
+    if (cameras.some((c) => c.id === layout.enlarged)) {
+      this.enlarged = layout.enlarged
+    } else if (camerasOverlap(cameras)) {
+      this.enlarged = this.active
+    } else {
+      this.enlarged = ""
+    }
     this.frames = structuredClone(cameras).map((camera) => {
       const el = document.createElement("section")
       el.className = "frame"
@@ -244,7 +246,7 @@ export class Stage {
     if (!this.request) this.request = requestAnimationFrame(() => void this.paint())
   }
   private ensureCanvas() {
-    const wanted = this.scene?.r2 ? this.scene.r2.canvas : this.renderer.domElement
+    const wanted = this.scene?.kind === "r2" ? this.scene.r2.canvas : this.renderer.domElement
     if (wanted !== this.canvas) {
       this.canvas.replaceWith(wanted)
       this.canvas = wanted
@@ -253,6 +255,46 @@ export class Stage {
   }
   private projection(f: Frame) {
     return frameView(f.camera, f.el.clientWidth, f.el.clientHeight, this.events.clearSpace?.(f.el, f.camera))
+  }
+  private updateFrameOverlays(
+    scene: ViewScene,
+    views: Array<{ f: Frame; w: number; h: number; cam: T.Camera }>,
+  ) {
+    for (const { f, w, h, cam } of views) {
+      const clip = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      const visible = new T.Frustum().setFromProjectionMatrix(clip).intersectsBox(scene.bounds)
+      const span = f.camera.ortho ?? cam.userData.focusDistance
+      f.reframe.hidden =
+        !!this.action || (visible && span <= 8 * zoomLimit(f.camera, cam, this.events.contentSize()))
+      const dots = this.sketch ? [] : this.dots.map((p) => pos(p).project(cam))
+      if (this.draft) this.paintParcel(f, cam)
+      const p = this.entry?.part
+      let guide
+      if (this.sketch) guide = preview(this.sketch, this.target)
+      else if (this.entry) guide = guides(this.entry, this.dots, this.feature, this.dragging)
+      let tip = " · 拖动平移，滚轮调深度"
+      if (p?.kind === "terrain") tip = " · 拖动调整轮廓"
+      else if (p?.kind === "road" || p?.kind === "junction") tip = " · 拖动平移，滚轮调高度"
+      const portsMarkup =
+        this.sketch && !this.sketch.road
+          ? ""
+          : portMarkup(this.ports, cam, !this.sketch && p?.kind === "junction" ? p.id : undefined, this.target)
+      const dotsMarkup = dots
+        .map((pt, i) => {
+          if (Math.abs(pt.z) > 1 || Math.abs(pt.x) > 1 || Math.abs(pt.y) > 1) return ""
+          const cls = i === this.selected ? "dot chosen" : "dot "
+          return (
+            `<i class="${cls}" data-dot="${i}" title="控制点 ${i + 1}${tip}" ` +
+            `style="left:${(pt.x + 1) * 50}%;top:${(1 - pt.y) * 50}%"></i>`
+          )
+        })
+        .join("")
+      const markup = portsMarkup + (guide ? guideMarkup(guide, cam, w, h, this.sketch?.points) : "") + dotsMarkup
+      if (f.markup !== markup) {
+        f.overlay.innerHTML = markup
+        f.markup = markup
+      }
+    }
   }
   async paint(): Promise<void> {
     cancelAnimationFrame(this.request)
@@ -282,56 +324,9 @@ export class Stage {
     })
 
     // 先同步更新 DOM 覆盖层（控制点、找回作品按钮、绘制引导），保证交互状态零延迟。
-    if (!this.rendering) {
-      for (const { f, w, h, cam } of views) {
-        const clip = new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
-        const visible = new T.Frustum().setFromProjectionMatrix(clip).intersectsBox(scene.bounds)
-        const span = f.camera.ortho ?? cam.userData.focusDistance
-        f.reframe.hidden =
-          !!this.action || (visible && span <= 8 * zoomLimit(f.camera, cam, this.events.contentSize()))
-        const dots = this.sketch ? [] : this.dots.map((p) => pos(p).project(cam))
-        if (this.draft) this.paintParcel(f, cam)
-        const p = this.entry?.part
-        const guide = this.sketch
-          ? preview(this.sketch, this.target)
-          : this.entry && guides(this.entry, this.dots, this.feature, this.dragging)
-        const tip =
-          p?.kind === "terrain"
-            ? " · 拖动调整轮廓"
-            : p?.kind === "road" || p?.kind === "junction"
-              ? " · 拖动平移，滚轮调高度"
-              : " · 拖动平移，滚轮调深度"
-        const markup =
-          (this.sketch && !this.sketch.road
-            ? ""
-            : portMarkup(this.ports, cam, !this.sketch && p?.kind === "junction" ? p.id : undefined, this.target)) +
-          (guide ? guideMarkup(guide, cam, w, h, this.sketch?.points) : "") +
-          dots
-            .map((p, i) =>
-              Math.abs(p.z) > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1
-                ? ""
-                : '<i class="dot ' +
-                  (i === this.selected ? "chosen" : "") +
-                  '" data-dot="' +
-                  i +
-                  '" title="控制点 ' +
-                  (i + 1) +
-                  tip +
-                  '" style="left:' +
-                  (p.x + 1) * 50 +
-                  "%;top:" +
-                  (1 - p.y) * 50 +
-                  '%"></i>',
-            )
-            .join("")
-        if (f.markup !== markup) {
-          f.overlay.innerHTML = markup
-          f.markup = markup
-        }
-      }
-    }
+    if (!this.rendering) this.updateFrameOverlays(scene, views)
 
-    if (scene.r2) {
+    if (scene.kind === "r2") {
       const dpr = this.rendering ? 1 : Math.min(devicePixelRatio, 3)
       const key = JSON.stringify([
         "r2",
@@ -426,7 +421,7 @@ export class Stage {
       w = frame.el.clientWidth,
       h = frame.el.clientHeight
     if (!this.scene || !w || !h) return
-    if (this.scene.r2) {
+    if (this.scene.kind === "r2") {
       return this.scene.r2.capture(frame.camera, w, h, "image/png")
     }
     this.painted = undefined
@@ -441,7 +436,7 @@ export class Stage {
   async captureCover(width = 640, height = 480) {
     const frame = this.frames[0] ?? this.current()
     if (!this.scene || !frame) return
-    if (this.scene.r2) {
+    if (this.scene.kind === "r2") {
       return this.scene.r2.capture(frame.camera, width, height, "image/jpeg", 0.88)
     }
     this.painted = undefined
@@ -467,7 +462,8 @@ export class Stage {
     return ray
   }
   private hit(f: Frame, e: { clientX: number; clientY: number }) {
-    if (this.scene?.r2) {
+    if (!this.scene) return undefined
+    if (this.scene.kind === "r2") {
       const box = f.el.getBoundingClientRect()
       return this.scene.r2.pick(
         f.camera,
@@ -478,7 +474,7 @@ export class Stage {
         this.events.clearSpace?.(f.el, f.camera),
       )
     }
-    return this.scene?.pick(this.rayAt(f, e))
+    return this.scene.pick(this.rayAt(f, e))
   }
   private sketchAt(f: Frame, e: PointerEvent, sketch: Sketch) {
     this.target = sketch.road

@@ -140,4 +140,5 @@ export {
   type Layer,
 } from "./engine.ts"
 
+// 8. 作品调色滤镜（纯文档定义与校验，零 GPU/DOM 依赖；修改层 edits.json 优先于源码）
 export { defineFilter, FILTER_PRESETS, readFilter, type ColorFilter, type FilterOptions } from "./scene/filter.ts"

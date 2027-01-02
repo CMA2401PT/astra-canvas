@@ -35,14 +35,23 @@ export interface R2ViewHandle {
   ): Promise<string | undefined>
 }
 
-export interface ViewScene {
+export type ThreeViewScene = {
+  kind: "three"
   scene: T.Scene
   bounds: T.Box3
-  r2?: R2ViewHandle
   pick(raycaster: T.Raycaster): Pick | undefined
   preview?(leaf: Leaf): void
   dispose(): void
 }
+
+export type ViewScene =
+  | ThreeViewScene
+  | {
+      kind: "r2"
+      bounds: T.Box3
+      r2: R2ViewHandle
+      dispose(): void
+    }
 
 const vector = (p: Point) => new T.Vector3(...p)
 const up = new T.Vector3(0, 1, 0)
@@ -129,7 +138,7 @@ function clay(m: Material, doubleSided: boolean) {
   })
 }
 
-export function buildModel(project: Project): ViewScene {
+export function buildModel(project: Project): ThreeViewScene {
   const objects = new T.Group()
   const cache = new Map<string, T.MeshLambertMaterial>()
   const models = new Map<SchematicGrid, T.Group>()
@@ -208,7 +217,7 @@ export function buildModel(project: Project): ViewScene {
       if (water) append(faceGeometry(water), fill === "landscape" ? "water" : key)
     } else append(modelGeometry(p), key)
   }
-  const result = studio(objects, undefined, project.scene.environment)
+  const result = studio(objects, project.scene.environment)
   result.preview = (leaf) => {
     if (leaf.kind === "terrain") return
     if (leaf.kind === "box" && imports.has(leaf.id)) return imports.get(leaf.id)!(leaf)
@@ -256,11 +265,7 @@ function grid(span: number) {
   return new T.Mesh(new T.PlaneGeometry(span * 3, span * 3), material)
 }
 
-function studio(
-  objects: T.Group,
-  _unused?: undefined,
-  environment?: Project["scene"]["environment"],
-): ViewScene {
+function studio(objects: T.Group, environment?: Project["scene"]["environment"]): ThreeViewScene {
   const scene = new T.Scene()
   const ink = environment === "ink"
   scene.background = new T.Color(ink ? 0x020d10 : 0xe4e9ed)
@@ -312,6 +317,7 @@ function studio(
   }
 
   return {
+    kind: "three",
     scene,
     bounds,
     pick(raycaster) {

@@ -31,7 +31,7 @@ import { SyncClient } from "./sync.ts"
 import { frameCamera, localHandle, round, tileCameras, wholeHandle } from "./viewport/camera.ts"
 import { buildModel, type Pick, type ViewScene } from "./viewport/graphics.ts"
 import { VoxelPreview, type Frame } from "./viewport/preview.ts"
-import type { R2RenderSettings } from "./viewport/r2-lighting.ts"
+import { parseHeadlessSearchParams } from "./viewport/r2-lighting.ts"
 import { R2Viewport } from "./viewport/r2-stage.ts"
 import { Stage, type ViewLayout } from "./viewport/stage.ts"
 import { level, type Sketch } from "./viewport/sketch.ts"
@@ -85,7 +85,7 @@ class StudioApp {
   private readonly java = new JavaStudio()
   private readonly r2 = new R2Viewport()
   private readonly preview = new VoxelPreview(this.r2)
-  // 单独显示单个部件时使用独立缓存，避免冲掉整座城市的网格。
+  // 单独显示单个部件时使用独立缓存，避免冲掉整座城市的分块缓存。
   private readonly soloPreview = new VoxelPreview(this.r2)
   private readonly sync: SyncClient
 
@@ -126,38 +126,7 @@ class StudioApp {
     const initialMode = this.params.get("mode")
     this.mode = initialMode === "java" ? "java" : initialMode === "model" ? "model" : "voxel"
     if (this.rendering) {
-      const tierParam = this.params.get("tier")
-      const samplesParam = this.params.get("samples")
-      const overrides: Partial<R2RenderSettings> = {}
-      if (this.params.has("exposure")) overrides.exposureEV = Number(this.params.get("exposure"))
-      if (this.params.has("direct")) overrides.directStrength = Number(this.params.get("direct"))
-      if (this.params.has("sky")) overrides.skyStrength = Number(this.params.get("sky"))
-      if (this.params.has("haze")) overrides.solarHaze = this.params.get("haze") === "1"
-      if (this.params.has("air")) overrides.airOpacity = Number(this.params.get("air"))
-      if (this.params.has("fog")) overrides.fogEnabled = this.params.get("fog") !== "0"
-      if (this.params.has("autoSunColor")) overrides.autoSunColor = this.params.get("autoSunColor") === "1"
-      if (this.params.has("sun")) {
-        const [az, el] = this.params.get("sun")!.split(",").map(Number)
-        if (Number.isFinite(az) && Number.isFinite(el)) {
-          overrides.manualSun = true
-          overrides.azimuth = az
-          overrides.elevation = el
-        }
-      }
-      if (this.params.has("backdrop")) {
-        const b = this.params.get("backdrop")!
-        if (b === "scene" || b === "sky" || b === "ink" || b === "paper") overrides.backdropMode = b
-        else if (/^#[0-9a-fA-F]{6}$/.test(b)) {
-          overrides.backdropMode = "custom"
-          overrides.backdropColor = b
-        }
-      }
-      const validTier =
-        tierParam === "voxel" || tierParam === "basic" || tierParam === "shading" || tierParam === "accumulation"
-          ? tierParam
-          : undefined
-      const samples = samplesParam ? Math.max(1, Math.min(256, Math.round(Number(samplesParam)))) : undefined
-      this.r2.setHeadlessOptions({ tier: validTier, samples, overrides })
+      this.r2.setHeadlessOptions(parseHeadlessSearchParams(this.params))
     }
     this.sync = new SyncClient({
       onStatus: () => this.renderSaveStatus(),
@@ -700,10 +669,12 @@ class StudioApp {
       const link = end ? { [end]: port ? roadLink(port) : null } : {}
       if (done) {
         this.patch({ points, ...link })
-        if (this.doc.index.get(p.id) === entry) this.stage.scene?.preview?.(p)
-      } else if (this.mode === "model") {
+        if (this.doc.index.get(p.id) === entry && this.stage.scene?.kind === "three") {
+          this.stage.scene.preview?.(p)
+        }
+      } else if (this.mode === "model" && this.stage.scene?.kind === "three") {
         try {
-          this.stage.scene?.preview?.({ ...p, points, ...link })
+          this.stage.scene.preview?.({ ...p, points, ...link })
         } catch {
           // A drag may temporarily collapse a segment. Keep the last valid preview until release.
         }
@@ -711,8 +682,8 @@ class StudioApp {
       return
     }
     if (!done) {
-      if (p.kind !== "group" && !wholeHandle(p) && this.mode === "model") {
-        this.stage.scene?.preview?.(
+      if (p.kind !== "group" && !wholeHandle(p) && this.mode === "model" && this.stage.scene?.kind === "three") {
+        this.stage.scene.preview?.(
           "points" in p ? { ...p, points: p.points.map((v, j) => (j === i ? value : v)) } : { ...p, center: value },
         )
       }

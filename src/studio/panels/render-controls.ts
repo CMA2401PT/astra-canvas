@@ -88,6 +88,12 @@ function savePresets(list: StoredPreset[]) {
   }
 }
 
+function photoButtonTitle(status: R2RenderStatus): string {
+  if (status.photoKind === "photo" && !status.photoWaiting) return "点击保存累积照片（Esc 取消）"
+  if (status.photoWaiting) return "正在准备累积引擎 · 点击取消"
+  return "累积多采样拍照（再点保存，Esc 取消）"
+}
+
 export function bindRenderControls(host: RenderControlsHost) {
   const bar = byId("render-bar")
   const sheet = byId("render-settings")
@@ -210,12 +216,7 @@ export function bindRenderControls(host: RenderControlsHost) {
     const exportActive = status.photoKind === "export"
     photoBtn.setAttribute("aria-pressed", String(photoActive))
     photoBtn.disabled = exportActive
-    photoBtn.title =
-      photoActive && !status.photoWaiting
-        ? "点击保存累积照片（Esc 取消）"
-        : status.photoWaiting
-          ? "正在准备累积引擎 · 点击取消"
-          : "累积多采样拍照（再点保存，Esc 取消）"
+    photoBtn.title = photoButtonTitle(status)
     exportBtn.setAttribute("aria-pressed", String(exportActive))
     exportBtn.disabled = photoActive
 
@@ -258,7 +259,7 @@ export function bindRenderControls(host: RenderControlsHost) {
       const apply = document.createElement("button")
       apply.textContent = p.name
       apply.title = "应用参数组：" + p.name
-      apply.onclick = () => update(p.settings, false)
+      apply.onclick = () => update({ ...p.settings, filter: p.settings.filter }, false)
       const del = document.createElement("button")
       del.textContent = "×"
       del.title = "删除参数组"
@@ -556,9 +557,14 @@ export function bindRenderControls(host: RenderControlsHost) {
     if (!file) return
     try {
       const parsed = JSON.parse(await file.text())
-      if (parsed && typeof parsed === "object") update(parsed as Partial<R2RenderSettings>, false)
-    } catch {
-      // Invalid JSON ignored silently; status stays clean.
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw Error("配置文件应为 JSON 对象")
+      }
+      const next = parsed as Partial<R2RenderSettings>
+      update({ ...next, filter: next.filter }, false)
+    } catch (err) {
+      statusEl.textContent = "配置导入失败：" + (err instanceof Error ? err.message : String(err))
+      statusEl.hidden = false
     }
   }
 

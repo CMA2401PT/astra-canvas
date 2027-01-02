@@ -1,7 +1,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import * as T from "three"
-import { buildModel, type ViewScene } from "../src/studio/viewport/graphics.ts"
+import { buildModel, type ThreeViewScene } from "../src/studio/viewport/graphics.ts"
 import { voxelGeometry } from "../src/studio/viewport/voxel-geometry.ts"
 import { rasterize, rasterizeVolume } from "../src/voxel/raster.ts"
 import { fills, palette } from "../src/scene/builtins.ts"
@@ -12,7 +12,7 @@ function project(...parts: Part[]): Project {
   return { scene: { seed: 7, title: "", cameras: [], parts }, fills, palette }
 }
 
-function front(view: ViewScene, x: number, y: number) {
+function front(view: ThreeViewScene, x: number, y: number) {
   return view.pick(new T.Raycaster(new T.Vector3(x, y, 10), new T.Vector3(0, 0, -1)))
 }
 

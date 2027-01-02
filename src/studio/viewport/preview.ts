@@ -1,25 +1,29 @@
-import * as T from "three"
 import { regionKey } from "neomega-r2-core"
 import type { Palette, Point, Project } from "../../scene/types.ts"
 import type { Layer } from "../../scene/document.ts"
-import { EDGE, type Tile, type Update } from "../../voxel/chunks.ts"
+import type { Update } from "../../voxel/chunks.ts"
 import { SECTION_SHIFT, tileMaterialAt, type SectionTile } from "../../voxel/section.ts"
 import type { ViewScene } from "./graphics.ts"
-import { compilePaletteTextureSet, isSolidSwatch, type CompiledPalette } from "./r2-palette.ts"
-import { computeTilesBounds, R2Viewport, type R2JavaSceneData, type R2SceneState } from "./r2-stage.ts"
+import {
+  compilePaletteTextureSet,
+  createVoxelSceneSource,
+  isSolidSwatch,
+  type CompiledPalette,
+} from "./r2-palette.ts"
+import { computeTilesBounds, R2Viewport, type R2SceneSource } from "./r2-stage.ts"
 
 export interface ProjectionResult {
   count: number
   warnings: string[]
   stats: Update["stats"] & { meshed: number }
-  java: R2JavaSceneData
+  scene: R2SceneSource
 }
 
 /** Optional projections (e.g. Java block binding view) map the same 16^3 sections onto a different material set. */
 export interface Projection {
   /** Stable across requests that can share state. */
   cache: object
-  project(tiles: Iterable<SectionTile>, patch: Update): ProjectionResult
+  project(tiles: Iterable<SectionTile>, patch: Update, id?: number, environment?: Project["scene"]["environment"]): ProjectionResult
 }
 
 export interface Frame {
@@ -82,7 +86,7 @@ export class VoxelPreview {
   private paletteKey = ""
   private projection?: object
   private view?: ViewScene
-  private sceneState?: R2SceneState
+  private sceneState?: R2SceneSource
   private environment?: Project["scene"]["environment"]
   private worker?: Worker
   private active?: Task
@@ -141,25 +145,16 @@ export class VoxelPreview {
     this.keys = patch.materials
 
     if (projection) {
-      const result = projection.project(this.tiles.values(), {
-        ...patch,
-        fresh: patch.fresh || switchedProjection,
-      })
-      const bounds = computeTilesBounds(this.tiles.values())
-      const textureKey = "java:" + result.java.textureSet.catalog.models.length
-      const state: R2SceneState = {
-        id: nextSceneId++,
-        mode: "java",
-        environment: project.scene.environment,
-        tiles: new Map(this.tiles),
-        keys: this.keys.slice(),
-        bounds,
-        java: result.java,
-      }
-      await this.viewport.syncScene(state, textureKey, "all")
-      this.sceneState = state
+      const result = projection.project(
+        this.tiles.values(),
+        { ...patch, fresh: patch.fresh || switchedProjection },
+        nextSceneId++,
+        project.scene.environment,
+      )
+      await this.viewport.syncScene(result.scene, "all")
+      this.sceneState = result.scene
       this.environment = project.scene.environment
-      this.view = this.makeViewScene(state, textureKey)
+      this.view = this.makeViewScene(result.scene)
       return { scene: this.view, count: result.count, warnings: result.warnings, stats: result.stats }
     }
 
@@ -229,20 +224,19 @@ export class VoxelPreview {
       this.environment !== project.scene.environment
 
     if (geometryOrPaletteChanged) {
-      const bounds = computeTilesBounds(this.tiles.values())
-      const state: R2SceneState = {
+      const state = createVoxelSceneSource({
         id: nextSceneId++,
-        mode: "voxel",
         environment: project.scene.environment,
+        bounds: computeTilesBounds(this.tiles.values()),
         tiles: new Map(this.tiles),
         keys: this.keys.slice(),
-        bounds,
-        palette: this.compiled,
-      }
-      await this.viewport.syncScene(state, this.paletteKey, dirtyRegions)
+        textureKey: this.paletteKey,
+        palette: this.compiled!,
+      })
+      await this.viewport.syncScene(state, dirtyRegions)
       this.sceneState = state
       this.environment = project.scene.environment
-      this.view = this.makeViewScene(state, this.paletteKey)
+      this.view = this.makeViewScene(state)
     }
 
     return {
@@ -253,11 +247,10 @@ export class VoxelPreview {
     }
   }
 
-  private makeViewScene(state: R2SceneState, textureKey: string): ViewScene {
-    const emptyScene = new T.Scene()
+  private makeViewScene(state: R2SceneSource): ViewScene {
     const viewport = this.viewport
     return {
-      scene: emptyScene,
+      kind: "r2",
       bounds: state.bounds,
       r2: {
         id: state.id,
@@ -265,11 +258,10 @@ export class VoxelPreview {
           return viewport.settingsVersion
         },
         canvas: viewport.canvas,
-        render: (w, h, dpr, views) => viewport.renderViews(state, textureKey, w, h, dpr, views),
+        render: (w, h, dpr, views) => viewport.renderViews(state, w, h, dpr, views),
         pick: (camera, w, h, x, y, space) => viewport.pickSync(state, camera, w, h, x, y, space),
-        capture: (camera, w, h, mime, quality) => viewport.capture(state, textureKey, camera, w, h, mime, quality),
+        capture: (camera, w, h, mime, quality) => viewport.capture(state, camera, w, h, mime, quality),
       },
-      pick: () => undefined,
       dispose: () => {},
     }
   }
@@ -344,5 +336,3 @@ export class VoxelPreview {
     this.active = this.pending = undefined
   }
 }
-
-export { EDGE, type Tile }

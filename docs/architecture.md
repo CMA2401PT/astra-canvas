@@ -81,7 +81,7 @@ flowchart LR
 | 目录 | 运行环境 | 职责 |
 | --- | --- | --- |
 | `src/geometry/` | 浏览器 & Node | 基础数学与变换（`math.ts`）、包围盒与支撑函数（`bounds.ts`）、曲线/三角化（`curves.ts`）、放样与 Bézier 曲面（`forms.ts`）、CSG（`csg.ts`）、OBJ/MTL 导入（`obj.ts`） |
-| `src/scene/` | 浏览器 & Node | 公开建模接口（`building.ts`）、作用域资产（`assets.ts`）、装配展开器（`assembly.ts`）、编辑层与笔触绑定（`document.ts`）、地块排布（`lots.ts`）、内置色样/填充（`builtins.ts`）、类型（`types.ts`） |
+| `src/scene/` | 浏览器 & Node | 公开建模接口（`building.ts`）、作用域资产（`assets.ts`）、装配展开器（`assembly.ts`）、编辑层与笔触绑定（`document.ts`）、地块排布（`lots.ts`）、内置色样/填充（`builtins.ts`）、作品调色滤镜（`filter.ts`）、类型（`types.ts`） |
 | `src/voxel/` | 浏览器 & Node | 16³ XZY 调色板分块卷（`section.ts`）、几何图元碰撞与距离（`primitives.ts`）、扫描线与立柱快写光栅化（`raster.ts`）、16³ 游程分块合成与增量缓存（`chunks.ts`） |
 | `src/java/` | 核心浏览器安全；文件/导出仅 Node | Java 方块表与浏览器材质包解析（`resources.ts`, `models.ts`）、色彩与属性工具（`color.ts`）、中文词典与目录检索（`labels.ts`, `catalog.ts`）、基于 `SectionTile` 的绑定与四向连接投影（`bindings.ts`, `files.ts`）、Sponge v3 导出（`schematic.ts`, `sponge.ts`） |
 | `src/workspace/` | `sources.ts` 通用；其余仅 Node | 路径与库配置（`paths.ts`）、文件系统原语（`fs.ts`）、esbuild 虚拟打包（`bundle.ts`）、文档加载与快照（`load.ts`）、目录扫描（`catalog.ts`）、打包与模型导入（`package.ts`） |
@@ -89,4 +89,4 @@ flowchart LR
 | `src/cli/` | Node | 子命令分发（`main.ts`）、求值报告（`evaluate.ts`）、方块检索与绑定（`java.ts`）、输出写入（`output.ts`）、`new` 模板（`starter/`） |
 | `src/studio/` | 浏览器 | DOM 工具（`dom.ts`）、图标（`symbols.ts`）、同步客户端（`sync.ts`）、主应用 `StudioApp`（`main.ts`）、WebGPU 射线渲染视口/Three.js 草模与自由飞行相机（`viewport/`）、面板与右上角渲染控制面板（`panels/`, `panels/render-controls.ts`）、Java 绑定与导出 UI（`java/`） |
 
-> 浏览器安全边界：`src/geometry/`、`src/scene/`、`src/voxel/`、`src/workspace/sources.ts`、`src/java/{models,color,labels,catalog,bindings,mesher}.ts` 和 `src/studio/` 均不依赖 `node:*` 模块，由 esbuild 直接打包进浏览器工作台与 Web Worker。
+> 浏览器安全边界：`src/geometry/`、`src/scene/`、`src/voxel/`、`src/workspace/sources.ts`、`src/java/{models,color,labels,catalog,bindings,mesher}.ts`（其中 `mesher.ts` 仅用于方块选择器缩略图预览）和 `src/studio/` 均不依赖 `node:*` 模块，由 esbuild 直接打包进浏览器工作台与 Web Worker。

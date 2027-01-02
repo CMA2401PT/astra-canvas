@@ -4,9 +4,10 @@ import * as T from "three"
 import { cameraRay, decodeRegion, encodeRegion } from "neomega-r2-core"
 import { palette } from "../src/scene/builtins.ts"
 import type { Camera } from "../src/scene/types.ts"
-import { SectionVolume, SECTION_VOL, sectionCell } from "../src/voxel/section.ts"
+import { packSectionTile, SectionVolume, SECTION_VOL, sectionCell } from "../src/voxel/section.ts"
 import {
   compilePaletteTextureSet,
+  createVoxelSceneSource,
   PALETTE_VARIANTS,
 } from "../src/studio/viewport/r2-palette.ts"
 import {
@@ -14,8 +15,9 @@ import {
   defaultRenderSettings,
   resetToBasicSettings,
   resolveBackdropHex,
+  validateHeadlessOverrides,
 } from "../src/studio/viewport/r2-lighting.ts"
-import { astraCameraToR2, sceneVerticalRange } from "../src/studio/viewport/r2-stage.ts"
+import { astraCameraToR2, computeTilesBounds, pickScene, sceneVerticalRange } from "../src/studio/viewport/r2-stage.ts"
 import { frameView } from "../src/studio/viewport/camera.ts"
 
 test("SectionVolume 支持 O(1) 均匀块快写、连续立柱写入与 [-512, 1536) 全纵深范围", () => {
@@ -159,4 +161,54 @@ test("世界目录按作品上下界平移并扩高", () => {
   assert.deepEqual(range(-240, 273), { minY: -240, height: 1024 })
   assert.deepEqual(range(-512, 1536), { minY: -512, height: 2048 })
   assert.throws(() => range(0, 4097), RangeError)
+})
+
+test("createVoxelSceneSource 与纯 CPU pickScene 支持跨 16³ 空分块跳跃并准确返回格子与法线", () => {
+  const mats = new Int32Array(SECTION_VOL).fill(-1)
+  const srcs = new Int32Array(SECTION_VOL).fill(-1)
+  mats[sectionCell(2, 1, 2)] = 0
+  srcs[sectionCell(2, 1, 2)] = 0
+  const tile = packSectionTile("0,0,0", 0, 0, 0, mats, srcs, ["root"])!
+  const tiles = new Map([[tile.key, tile]])
+  const compiled = compilePaletteTextureSet({ stone: { name: "石", color: "#888888" } }, ["stone"])
+  const source = createVoxelSceneSource({
+    id: 1,
+    bounds: computeTilesBounds(tiles.values()),
+    tiles,
+    keys: ["stone"],
+    textureKey: "voxel:test",
+    palette: compiled,
+  })
+  const encoded = new Uint32Array(SECTION_VOL)
+  assert.equal(source.encodeTile(tile, encoded), true)
+  assert.equal(encoded[sectionCell(2, 1, 2)], compiled.hashes[0])
+
+  // 从远处穿过空分块 (x=2) 朝 -Z 方向拾取 (2, 1, 2) 的 +Z 面
+  const expanded = new T.Box3(new T.Vector3(-32, 0, 0), new T.Vector3(16, 16, 48))
+  const farSource = { ...source, bounds: expanded }
+  const cam: Camera = {
+    id: "pick",
+    name: "Pick",
+    eye: [2.5, 1.5, 40],
+    target: [2.5, 1.5, 2],
+    fov: 50,
+    rect: [0, 0, 1, 1],
+  }
+  const hit = pickScene(farSource, cam, 200, 200, 100, 100)
+  assert(hit, "应命中 (2, 1, 2)")
+  assert.deepEqual(hit.cell, [2, 1, 2])
+  assert.equal(hit.material, "stone")
+  assert.equal(hit.id, "root")
+  assert.deepEqual(hit.normal.toArray(), [0, 0, 1])
+
+  // 无头参数校验提前拦截非法值
+  assert.throws(() => validateHeadlessOverrides({ sun: "bad" }))
+  assert.throws(() => validateHeadlessOverrides({ backdrop: "unknown" }))
+  assert.throws(() => validateHeadlessOverrides({ samples: "0" }))
+  assert.deepEqual(validateHeadlessOverrides({ tier: "shading", samples: "8", sun: "120,35", backdrop: "#112233" }), {
+    tier: "shading",
+    samples: 8,
+    sun: "120,35",
+    backdrop: "#112233",
+  })
 })

@@ -2,7 +2,7 @@
 
 用 TypeScript 编写三维体素建筑、程序化大地形与世界场景的创作引擎与工作台。
 
-作品以可读、可组合的 TypeScript 模块描述连续三维形体、声明式地质地层、三维体积云与参数化建筑构件，基于 16³ 调色板分块体素引擎与 WebGPU 多档射线渲染视口（支持 `体素 / 基础 / 光影` 三档、静止渐进全局光照累积、太阳/天空/大气控制面板、透视自由漫游与正交视角）实时预览与非破坏性手修（`edits.json`），并一键无头渲染高清图册或导出为 Minecraft Java 1.21 `.schem` 结构与离线漫游包。
+作品以可读、可组合的 TypeScript 模块描述连续三维形体、声明式地质地层、三维体积云与参数化建筑构件，基于 16³ 调色板分块体素引擎与 WebGPU 多档射线渲染视口（支持 `体素 / 基础 / 光影` 三档、静止渐进全局光照累积、太阳/天空/大气控制面板、透视自由漫游与正交视角）实时预览与非破坏性手修（`edits.json`），并一键无头渲染高清图册或导出为 Minecraft Java 26.3 `.schem` 结构与离线漫游包。
 
 ## 作品画廊
 
@@ -54,11 +54,11 @@
 AstraCanvas 从创作者视角将公开接口严格划分为三层无环入口：
 
 1. **`"astra-canvas"`（创作者核心 SDK，`src/index.ts`）**
-   - **建筑与组合**：`defineBuilding`, `defineMesh`, `defineSchematic`, `rasterize`
-   - **几何与三维扫掠**：`sweep`（平行输运标架截面放样）, `loft`, `bezierPatch`, `union`, `subtract`, `intersect`, `rectangle`, `regularPolygon`
+   - **建筑与组合**：`defineBuilding`, `defineSchematic`, `rasterize`
+   - **几何与三维扫掠**：`sweep`（平行输运标架截面放样）, `loft`, `patch`, `union`, `difference`, `intersection`, `rectangle`, `regular`, `envelope`, `floorPlate`
    - **地形与地质剖面**：`terrain`, `plain`, `mountain`, `ridge`（山脊带）, `heightfield`（可跨进程克隆的双线性预采样高度场）, `lake`, `river`, `terrainField`（含 `column` 与 `slope` 查询）, `strataFill`（声明式地层/水深/雪线/地质基岩构建器）, `road`, `junction`
    - **确定性数学与噪声**：`clamp01`, `seedFor`, `hash2`, `hash3`, `noise2`, `noise3`, `fbm2`, `ridged2`, `warp2`, `voronoiEdge2`
-   - **图版运行时**：`planeLibrary`
+   - **调色与图版运行时**：`defineFilter`, `readFilter`, `FILTER_PRESETS`, `planeLibrary`
 2. **`"astra-canvas/engine"`（工作台与工具链内部管线，`src/engine.ts`）**
    - 承载编辑层合并（`composeProject`, `makeMark`, `changeTable`, `isolate`）、16³ 分块体素引擎（`SectionVolume`, `ChunkRaster`）与底层场景树装配，不向日常作品创作暴露内部状态噪音。
 3. **`"astra-canvas/plates"`（2D 排版/公式/图像图版离线编译器，`src/plates/compile.ts`）**
@@ -73,7 +73,7 @@ AstraCanvas 从创作者视角将公开接口严格划分为三层无环入口�
 
 ## 快速开始
 
-需要 **Node.js 22+**（原生 `--experimental-strip-types` 直跑 TypeScript）。
+需要 **Node.js 24+**。
 
 ```bash
 npm ci

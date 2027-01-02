@@ -4,6 +4,7 @@ import { sourceFile, type Units } from "../workspace/sources.ts"
 import { SECTION_MASK, SECTION_SHIFT, SECTION_VOL, type SectionTile } from "../voxel/section.ts"
 import { namespace } from "../scene/assets.ts"
 import type { Matrix } from "../geometry/math.ts"
+import type { Material } from "../scene/types.ts"
 
 export interface BindingRow {
   file: string
@@ -166,17 +167,7 @@ export function projectMaterials(
     if (index === undefined) {
       index = rows.length
       rowIds.set(ref, index)
-      const shape =
-        m.shape ??
-        (m.pattern === "glass"
-          ? "glass"
-          : m.pattern === "leaf"
-            ? "leaves"
-            : m.pattern === "water"
-              ? "fluid"
-              : m.glow && m.glow > 0.5
-                ? "light"
-                : "cube")
+      const shape = inferSwatchShape(m)
       rows.push({
         file,
         building: definitions.get(file)?.name ?? doc.project.scene.title,
@@ -240,6 +231,37 @@ export function projectMaterials(
   return rows
 }
 
+function inferSwatchShape(m: Material): string {
+  if (m.shape) return m.shape
+  if (m.pattern === "glass") return "glass"
+  if (m.pattern === "leaf") return "leaves"
+  if (m.pattern === "water") return "fluid"
+  if (m.glow && m.glow > 0.5) return "light"
+  return "cube"
+}
+
+function wallSideState(links: boolean, covered: boolean): string {
+  if (!links) return "none"
+  return covered ? "tall" : "low"
+}
+
+function canConnectHorizontally(
+  self: Assignment,
+  shape: string,
+  other: Assignment | undefined,
+  headers: Uint32Array,
+): boolean {
+  if (!other) return false
+  if (other.item.shape === shape) {
+    if (shape !== "fence") return true
+    return (other.item.id === "minecraft:nether_brick_fence") === (self.item.id === "minecraft:nether_brick_fence")
+  }
+  if (headers[other.model * 4] === 1 && other.item.shape !== "fluid" && other.item.shape !== "glass") {
+    return true
+  }
+  return other.item.id.endsWith("_fence_gate") && shape !== "pane"
+}
+
 const sides = ["east", "south", "west", "north"]
 // Explicit properties win. Only infer horizontal connections after all
 // buildings, overrides and unbound cells have been composited.
@@ -252,19 +274,13 @@ export function connectedState(
   const shape = a.item.shape
   if (shape !== "fence" && shape !== "pane" && shape !== "wall") return a.state
   const props = { ...a.item.defaults }
-  const top = shape === "wall" && at(0, 1, 0)
-  const covered = top && headers[top.model * 4] === 1
+  const top = shape === "wall" ? at(0, 1, 0) : undefined
+  const covered = !!top && headers[top.model * 4] === 1
   for (let i = 0; i < 4; i++) {
-    const other = at(i === 0 ? 1 : i === 2 ? -1 : 0, 0, i === 1 ? 1 : i === 3 ? -1 : 0)
-    const links =
-      other &&
-      ((other.item.shape === shape &&
-        (shape !== "fence" ||
-          (other.item.id === "minecraft:nether_brick_fence") ===
-            (a.item.id === "minecraft:nether_brick_fence"))) ||
-        (headers[other.model * 4] === 1 && other.item.shape !== "fluid" && other.item.shape !== "glass") ||
-        (other.item.id.endsWith("_fence_gate") && shape !== "pane"))
-    props[sides[i]] = shape === "wall" ? (links ? (covered ? "tall" : "low") : "none") : String(!!links)
+    const dx = i === 0 ? 1 : i === 2 ? -1 : 0
+    const dz = i === 1 ? 1 : i === 3 ? -1 : 0
+    const links = canConnectHorizontally(a, shape, at(dx, 0, dz), headers)
+    props[sides[i]] = shape === "wall" ? wallSideState(links, covered) : String(links)
   }
   if (shape === "wall") {
     const [e, s, w, n] = sides.map((k) => (a.overrides[k] ?? props[k]) !== "none")

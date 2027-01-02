@@ -1,6 +1,9 @@
 import { AIR, blockHash, type Catalog, type Model, type TextureInfo, type TextureSet } from "neomega-r2-core"
-import type { Material, Palette } from "../../scene/types.ts"
+import type * as T from "three"
+import type { Material, Palette, Project } from "../../scene/types.ts"
+import { SECTION_MASK, SECTION_SHIFT, SECTION_VOL, tileMaterialAt, type SectionTile } from "../../voxel/section.ts"
 import { noise, patterns, pixel, strength } from "./patterns.ts"
+import type { R2SceneSource } from "./r2-source.ts"
 
 const SIDE = 16
 const LEVELS = 5 // 16, 8, 4, 2, 1
@@ -376,6 +379,189 @@ const STEM_LINEAR: [number, number, number] = [srgbToLinear(0x47 / 255), srgbToL
 const LEAF_LINEAR: [number, number, number] = [srgbToLinear(0x8e / 255), srgbToLinear(0xb3 / 255), srgbToLinear(0x42 / 255)]
 const POLLEN_LINEAR: [number, number, number] = [srgbToLinear(0xff / 255), srgbToLinear(0xcb / 255), srgbToLinear(0x52 / 255)]
 
+interface SwatchCompileCtx {
+  models: Model[]
+  fast: number[]
+  quads: QuadBuilder
+  hashes: Uint32Array
+  variantHashes: Uint32Array
+  fenceHashes: Map<number, Uint32Array>
+  solid: Uint8Array
+  statePairs: Array<[number, number]>
+  groupByMaterial: Map<Material, number>
+  getSurfaceLayer(m: Material): number
+  allocGroup(): number
+  markWaterModel(id: number): void
+}
+
+const WATER_GROUP = 1
+const UV_INSET = 0.5 / SIDE
+const UV_SPAN = (SIDE - 1) / SIDE
+
+function scaleLinearRgb(rgb: [number, number, number], k: number): [number, number, number] {
+  return [rgb[0] * k, rgb[1] * k, rgb[2] * k]
+}
+
+function recordSwatchHash(
+  ctx: SwatchCompileCtx,
+  i: number,
+  v: number,
+  midIdx: number,
+  useVariants: boolean,
+  modelId: number,
+) {
+  const hash = blockHash(v === midIdx ? "astra:m" + i : "astra:m" + i + "_v" + v)
+  ctx.statePairs.push([hash, modelId])
+  if (useVariants) {
+    ctx.variantHashes[i * PALETTE_VARIANTS + v] = hash
+    if (v === midIdx) ctx.hashes[i] = hash
+  } else {
+    ctx.hashes[i] = hash
+    ctx.variantHashes.fill(hash, i * PALETTE_VARIANTS, (i + 1) * PALETTE_VARIANTS)
+  }
+}
+
+function compileSlabSwatch(
+  ctx: SwatchCompileCtx,
+  i: number,
+  m: Material,
+  baseLinear: [number, number, number],
+  amount: number,
+  opacity: number,
+  unlit: boolean,
+) {
+  const layer = ctx.getSurfaceLayer(m)
+  const tileIndex = amount > 0 ? layer + 1 : 0
+  const useVariants = amount > 0 && opacity >= 1
+  const countVariants = useVariants ? PALETTE_VARIANTS : 1
+  const midIdx = useVariants ? 2 : 0
+  for (let v = 0; v < countVariants; v++) {
+    const jitter = useVariants ? (v + 0.5) / PALETTE_VARIANTS - 0.5 : 0
+    const vLinear = scaleLinearRgb(baseLinear, 1 + amount * (0.2 + 0.34 * jitter))
+    const refStart = ctx.quads.refs.length / 4
+    ctx.quads.addBox(0, 0, 0, 1, 0.5, 1, vLinear, opacity, unlit, tileIndex)
+    const modelId = ctx.models.length
+    ctx.models.push({ kind: 2, offset: refStart, count: ctx.quads.refs.length / 4 - refStart, group: 0 })
+    recordSwatchHash(ctx, i, v, midIdx, useVariants, modelId)
+  }
+}
+
+function compileFlowerSwatch(
+  ctx: SwatchCompileCtx,
+  i: number,
+  baseLinear: [number, number, number],
+  amount: number,
+  unlit: boolean,
+) {
+  for (let v = 0; v < PALETTE_VARIANTS; v++) {
+    const jitter = (v + 0.5) / PALETTE_VARIANTS - 0.5
+    const vLinear = scaleLinearRgb(baseLinear, 1 + amount * (0.2 + 0.34 * jitter))
+    const cx = v === 2 ? 0.5 : 0.38 + 0.24 * noise(v + 1, i + 3, 7)
+    const cz = v === 2 ? 0.5 : 0.38 + 0.24 * noise(i + 5, v + 2, 11)
+    const h = v === 2 ? 0.68 : 0.58 + 0.2 * noise(v + 9, 13, i + 1)
+    const refStart = ctx.quads.refs.length / 4
+    ctx.quads.addBox(cx - 0.045, 0, cz - 0.045, cx + 0.045, h, cz + 0.045, STEM_LINEAR, 1, false, 0)
+    ctx.quads.addBox(cx - 0.23, 0.2, cz - 0.06, cx + 0.02, 0.32, cz + 0.06, LEAF_LINEAR, 1, false, 0)
+    ctx.quads.addBox(cx - 0.03, 0.28, cz - 0.06, cx + 0.2, 0.4, cz + 0.06, LEAF_LINEAR, 1, false, 0)
+    ctx.quads.addBox(cx - 0.27, h - 0.03, cz - 0.13, cx + 0.27, h + 0.15, cz + 0.13, vLinear, 1, unlit, 0)
+    ctx.quads.addBox(cx - 0.13, h - 0.02, cz - 0.27, cx + 0.13, h + 0.14, cz + 0.27, vLinear, 1, unlit, 0)
+    ctx.quads.addBox(cx - 0.08, h + 0.15, cz - 0.08, cx + 0.08, h + 0.21, cz + 0.08, POLLEN_LINEAR, 1, false, 0)
+    const modelId = ctx.models.length
+    ctx.models.push({ kind: 2, offset: refStart, count: ctx.quads.refs.length / 4 - refStart, group: 0 })
+    recordSwatchHash(ctx, i, v, 2, true, modelId)
+  }
+}
+
+function compileFenceSwatch(
+  ctx: SwatchCompileCtx,
+  i: number,
+  m: Material,
+  baseLinear: [number, number, number],
+  amount: number,
+  opacity: number,
+  unlit: boolean,
+) {
+  const layer = ctx.getSurfaceLayer(m)
+  const tileIndex = amount > 0 ? layer + 1 : 0
+  const fLinear = scaleLinearRgb(baseLinear, 1 + amount * 0.2)
+  const masks = new Uint32Array(16)
+  // bit0 = +X, bit1 = +Z, bit2 = -X, bit3 = -Z
+  const dirs: Array<[number, number]> = [[1, 0], [0, 1], [-1, 0], [0, -1]]
+  for (let mask = 0; mask < 16; mask++) {
+    const refStart = ctx.quads.refs.length / 4
+    ctx.quads.addBox(0.37, 0, 0.37, 0.63, 1, 0.63, fLinear, opacity, unlit, tileIndex)
+    for (let b = 0; b < 4; b++) {
+      if (!((mask >> b) & 1)) continue
+      const [dx, dz] = dirs[b]
+      const cx = 0.5 + 0.25 * dx
+      const cz = 0.5 + 0.25 * dz
+      const w = dx ? 0.25 : 0.07
+      const d = dz ? 0.25 : 0.07
+      ctx.quads.addBox(cx - w, 0.28, cz - d, cx + w, 0.42, cz + d, fLinear, opacity, unlit, tileIndex)
+      ctx.quads.addBox(cx - w, 0.72, cz - d, cx + w, 0.86, cz + d, fLinear, opacity, unlit, tileIndex)
+    }
+    const modelId = ctx.models.length
+    ctx.models.push({ kind: 2, offset: refStart, count: ctx.quads.refs.length / 4 - refStart, group: 0 })
+    const hash = blockHash("astra:m" + i + "_f" + mask)
+    masks[mask] = hash
+    ctx.statePairs.push([hash, modelId])
+  }
+  ctx.hashes[i] = masks[0]
+  ctx.variantHashes.fill(masks[0], i * PALETTE_VARIANTS, (i + 1) * PALETTE_VARIANTS)
+  ctx.fenceHashes.set(i, masks)
+}
+
+function compileCubeSwatch(
+  ctx: SwatchCompileCtx,
+  i: number,
+  m: Material,
+  baseLinear: [number, number, number],
+  amount: number,
+  opacity: number,
+  unlit: boolean,
+) {
+  if (opacity >= 1) ctx.solid[i] = 1
+  const layer = ctx.getSurfaceLayer(m)
+  const isBlend = opacity < 1
+  const flags = (isBlend ? 1 : 0) | (unlit ? 2 : 0)
+  let group = 0
+  if (isBlend) {
+    if (m.pattern === "water") {
+      group = WATER_GROUP
+    } else {
+      const existing = ctx.groupByMaterial.get(m)
+      group = existing ?? ctx.allocGroup()
+      if (existing === undefined) ctx.groupByMaterial.set(m, group)
+    }
+  }
+  const useVariants = amount > 0 && !isBlend
+  const countVariants = useVariants ? PALETTE_VARIANTS : 1
+  const midIdx = useVariants ? 2 : 0
+  for (let v = 0; v < countVariants; v++) {
+    const jitter = useVariants ? (v + 0.5) / PALETTE_VARIANTS - 0.5 : 0
+    const vLinear = scaleLinearRgb(baseLinear, 1 + amount * (0.2 + 0.34 * jitter))
+    const vSrgb: [number, number, number] = [
+      clamp01(linearToSrgb(vLinear[0])),
+      clamp01(linearToSrgb(vLinear[1])),
+      clamp01(linearToSrgb(vLinear[2])),
+    ]
+    const modelId = ctx.models.length
+    if (group === WATER_GROUP) ctx.markWaterModel(modelId)
+    ctx.models.push({ kind: 1, offset: ctx.fast.length / 4, count: 6, group })
+    for (let face = 0; face < 6; face++) {
+      // 对 ±X 与 ±Y 交换横纵轴，使砖缝、木板在全部四面墙上始终保持水平走向，并以半纹素内缩柔化接缝
+      const [u1, u2, v1, v2] = face < 4 ? [0, UV_SPAN, UV_SPAN, 0] : [UV_SPAN, 0, 0, UV_SPAN]
+      ctx.fast.push(
+        UV_INSET, UV_INSET, u1, u2,
+        v1, v2, layer, flags,
+        vLinear[0], vLinear[1], vLinear[2], opacity,
+        vSrgb[0], vSrgb[1], vSrgb[2], opacity,
+      )
+    }
+    recordSwatchHash(ctx, i, v, midIdx, useVariants, modelId)
+  }
+}
+
 /**
  * 把 Astra 调色板编译为 r2-core 标准 TextureSet + 哈希映射表。
  * 所有自定义色块、纹样、半透明水/玻璃、自发光与特殊形状（slab / fence / flower）均走同一套标准二进制协议。
@@ -405,20 +591,24 @@ export function compilePaletteTextureSet(palette: Palette, keys: string[]): Comp
   const solid = new Uint8Array(keys.length)
   const fenceHashes = new Map<number, Uint32Array>()
   const statePairs: Array<[number, number]> = [[AIR, 0]]
-
-  // Group 1 reserved for translucent water so r2-core water ripples + sameMedium culling activate cleanly.
-  const WATER_GROUP = 1
   let nextGroup = 2
-  const groupByMaterial = new Map<Material, number>()
   let waterModel = 0
-
-  const uvInset = 0.5 / SIDE
-  const uvSpan = (SIDE - 1) / SIDE
-  const scaleRgb = (rgb: [number, number, number], k: number): [number, number, number] => [
-    rgb[0] * k,
-    rgb[1] * k,
-    rgb[2] * k,
-  ]
+  const ctx: SwatchCompileCtx = {
+    models,
+    fast,
+    quads,
+    hashes,
+    variantHashes,
+    fenceHashes,
+    solid,
+    statePairs,
+    groupByMaterial: new Map<Material, number>(),
+    getSurfaceLayer,
+    allocGroup: () => nextGroup++,
+    markWaterModel: (id) => {
+      if (waterModel === 0) waterModel = id
+    },
+  }
 
   for (let i = 0; i < keys.length; i++) {
     const m: Material = palette[keys[i]] ?? { name: keys[i], color: "#aeb9c3" }
@@ -428,163 +618,10 @@ export function compilePaletteTextureSet(palette: Palette, keys: string[]): Comp
     const opacity = m.opacity ?? 1
     const unlit = (m.glow ?? 0) >= 0.85
     const shape = m.shape ?? "cube"
-
-    if (shape === "slab") {
-      const layer = getSurfaceLayer(m)
-      const tileIndex = amount > 0 ? layer + 1 : 0
-      const useVariants = amount > 0 && opacity >= 1
-      const countVariants = useVariants ? PALETTE_VARIANTS : 1
-      const midIdx = useVariants ? 2 : 0
-      for (let v = 0; v < countVariants; v++) {
-        const jitter = useVariants ? (v + 0.5) / PALETTE_VARIANTS - 0.5 : 0
-        const gain = 1 + amount * (0.2 + 0.34 * jitter)
-        const vLinear = scaleRgb(baseLinear, gain)
-        const refStart = quads.refs.length / 4
-        quads.addBox(0, 0, 0, 1, 0.5, 1, vLinear, opacity, unlit, tileIndex)
-        const count = quads.refs.length / 4 - refStart
-        const modelId = models.length
-        models.push({ kind: 2, offset: refStart, count, group: 0 })
-        const hash = blockHash(v === midIdx ? "astra:m" + i : "astra:m" + i + "_v" + v)
-        statePairs.push([hash, modelId])
-        if (useVariants) {
-          variantHashes[i * PALETTE_VARIANTS + v] = hash
-          if (v === midIdx) hashes[i] = hash
-        } else {
-          hashes[i] = hash
-          variantHashes.fill(hash, i * PALETTE_VARIANTS, (i + 1) * PALETTE_VARIANTS)
-        }
-      }
-      continue
-    }
-
-    if (shape === "flower") {
-      for (let v = 0; v < PALETTE_VARIANTS; v++) {
-        const jitter = (v + 0.5) / PALETTE_VARIANTS - 0.5
-        const gain = 1 + amount * (0.2 + 0.34 * jitter)
-        const vLinear = scaleRgb(baseLinear, gain)
-        const cx = v === 2 ? 0.5 : 0.38 + 0.24 * noise(v + 1, i + 3, 7)
-        const cz = v === 2 ? 0.5 : 0.38 + 0.24 * noise(i + 5, v + 2, 11)
-        const h = v === 2 ? 0.68 : 0.58 + 0.2 * noise(v + 9, 13, i + 1)
-        const refStart = quads.refs.length / 4
-        quads.addBox(cx - 0.045, 0, cz - 0.045, cx + 0.045, h, cz + 0.045, STEM_LINEAR, 1, false, 0)
-        quads.addBox(cx - 0.23, 0.2, cz - 0.06, cx + 0.02, 0.32, cz + 0.06, LEAF_LINEAR, 1, false, 0)
-        quads.addBox(cx - 0.03, 0.28, cz - 0.06, cx + 0.2, 0.4, cz + 0.06, LEAF_LINEAR, 1, false, 0)
-        quads.addBox(cx - 0.27, h - 0.03, cz - 0.13, cx + 0.27, h + 0.15, cz + 0.13, vLinear, 1, unlit, 0)
-        quads.addBox(cx - 0.13, h - 0.02, cz - 0.27, cx + 0.13, h + 0.14, cz + 0.27, vLinear, 1, unlit, 0)
-        quads.addBox(cx - 0.08, h + 0.15, cz - 0.08, cx + 0.08, h + 0.21, cz + 0.08, POLLEN_LINEAR, 1, false, 0)
-        const count = quads.refs.length / 4 - refStart
-        const modelId = models.length
-        models.push({ kind: 2, offset: refStart, count, group: 0 })
-        const hash = blockHash(v === 2 ? "astra:m" + i : "astra:m" + i + "_v" + v)
-        statePairs.push([hash, modelId])
-        variantHashes[i * PALETTE_VARIANTS + v] = hash
-        if (v === 2) hashes[i] = hash
-      }
-      continue
-    }
-
-    if (shape === "fence") {
-      const layer = getSurfaceLayer(m)
-      const tileIndex = amount > 0 ? layer + 1 : 0
-      const fLinear = scaleRgb(baseLinear, 1 + amount * 0.2)
-      const masks = new Uint32Array(16)
-      for (let mask = 0; mask < 16; mask++) {
-        const refStart = quads.refs.length / 4
-        quads.addBox(0.37, 0, 0.37, 0.63, 1, 0.63, fLinear, opacity, unlit, tileIndex)
-        // bit0 = +X, bit1 = +Z, bit2 = -X, bit3 = -Z
-        const dirs: Array<[number, number]> = [
-          [1, 0],
-          [0, 1],
-          [-1, 0],
-          [0, -1],
-        ]
-        for (let b = 0; b < 4; b++) {
-          if (!((mask >> b) & 1)) continue
-          const [dx, dz] = dirs[b]
-          const cx = 0.5 + 0.25 * dx
-          const cz = 0.5 + 0.25 * dz
-          const w = dx ? 0.25 : 0.07
-          const d = dz ? 0.25 : 0.07
-          quads.addBox(cx - w, 0.28, cz - d, cx + w, 0.42, cz + d, fLinear, opacity, unlit, tileIndex)
-          quads.addBox(cx - w, 0.72, cz - d, cx + w, 0.86, cz + d, fLinear, opacity, unlit, tileIndex)
-        }
-        const count = quads.refs.length / 4 - refStart
-        const modelId = models.length
-        models.push({ kind: 2, offset: refStart, count, group: 0 })
-        const hash = blockHash("astra:m" + i + "_f" + mask)
-        masks[mask] = hash
-        statePairs.push([hash, modelId])
-      }
-      hashes[i] = masks[0]
-      variantHashes.fill(masks[0], i * PALETTE_VARIANTS, (i + 1) * PALETTE_VARIANTS)
-      fenceHashes.set(i, masks)
-      continue
-    }
-
-    // Standard full cube (kind = 1)
-    if (opacity >= 1) solid[i] = 1
-    const layer = getSurfaceLayer(m)
-    const isBlend = opacity < 1
-    const flags = (isBlend ? 1 : 0) | (unlit ? 2 : 0)
-    let group = 0
-    if (isBlend) {
-      if (m.pattern === "water") {
-        group = WATER_GROUP
-      } else {
-        let g = groupByMaterial.get(m)
-        if (g === undefined) {
-          g = nextGroup++
-          groupByMaterial.set(m, g)
-        }
-        group = g
-      }
-    }
-
-    const useVariants = amount > 0 && !isBlend
-    const countVariants = useVariants ? PALETTE_VARIANTS : 1
-    const midIdx = useVariants ? 2 : 0
-    for (let v = 0; v < countVariants; v++) {
-      const jitter = useVariants ? (v + 0.5) / PALETTE_VARIANTS - 0.5 : 0
-      const gain = 1 + amount * (0.2 + 0.34 * jitter)
-      const vLinear = scaleRgb(baseLinear, gain)
-      const vSrgb: [number, number, number] = [
-        clamp01(linearToSrgb(vLinear[0])),
-        clamp01(linearToSrgb(vLinear[1])),
-        clamp01(linearToSrgb(vLinear[2])),
-      ]
-      const fastVec4Offset = fast.length / 4
-      const modelId = models.length
-      if (group === WATER_GROUP && waterModel === 0) waterModel = modelId
-      models.push({ kind: 1, offset: fastVec4Offset, count: 6, group })
-      for (let face = 0; face < 6; face++) {
-        // ray.glsl across(): axis 0(±X)->(y,z), axis 1(±Y)->(z,x), axis 2(±Z)->(x,y)
-        // 对 ±X 与 ±Y 交换横纵轴，使砖缝、木板在全部四面墙上始终保持水平走向，并以半纹素内缩柔化接缝
-        if (face < 4) {
-          fast.push(
-            uvInset, uvInset, 0, uvSpan,
-            uvSpan, 0, layer, flags,
-            vLinear[0], vLinear[1], vLinear[2], opacity,
-            vSrgb[0], vSrgb[1], vSrgb[2], opacity,
-          )
-        } else {
-          fast.push(
-            uvInset, uvInset, uvSpan, 0,
-            0, uvSpan, layer, flags,
-            vLinear[0], vLinear[1], vLinear[2], opacity,
-            vSrgb[0], vSrgb[1], vSrgb[2], opacity,
-          )
-        }
-      }
-      const hash = blockHash(v === midIdx ? "astra:m" + i : "astra:m" + i + "_v" + v)
-      statePairs.push([hash, modelId])
-      if (useVariants) {
-        variantHashes[i * PALETTE_VARIANTS + v] = hash
-        if (v === midIdx) hashes[i] = hash
-      } else {
-        hashes[i] = hash
-        variantHashes.fill(hash, i * PALETTE_VARIANTS, (i + 1) * PALETTE_VARIANTS)
-      }
-    }
+    if (shape === "slab") compileSlabSwatch(ctx, i, m, baseLinear, amount, opacity, unlit)
+    else if (shape === "flower") compileFlowerSwatch(ctx, i, baseLinear, amount, unlit)
+    else if (shape === "fence") compileFenceSwatch(ctx, i, m, baseLinear, amount, opacity, unlit)
+    else compileCubeSwatch(ctx, i, m, baseLinear, amount, opacity, unlit)
   }
 
   // Ensure non-empty tables (WebGPU textures/tables require >= 1 entry, and ray.glsl:1123 reads model(uWater).y + 15)
@@ -652,6 +689,109 @@ export function compilePaletteTextureSet(palette: Palette, keys: string[]): Comp
     variantHashes,
     fenceHashes,
     solid,
+  }
+}
+
+function fenceMask(
+  x: number,
+  y: number,
+  z: number,
+  at: (x: number, y: number, z: number) => number,
+  fenceHashes: Map<number, Uint32Array>,
+  solid: Uint8Array,
+): number {
+  const link = (m: number) => m >= 0 && (fenceHashes.has(m) || solid[m] === 1)
+  let mask = 0
+  if (link(at(x + 1, y, z))) mask |= 1
+  if (link(at(x, y, z + 1))) mask |= 2
+  if (link(at(x - 1, y, z))) mask |= 4
+  if (link(at(x, y, z - 1))) mask |= 8
+  return mask
+}
+
+/** 将抽象调色板分块封装为实现 `R2SceneSource` 的独立体素场景源。 */
+export function createVoxelSceneSource(input: {
+  id: number
+  environment?: Project["scene"]["environment"]
+  bounds: T.Box3
+  tiles: ReadonlyMap<string, SectionTile>
+  keys: readonly string[]
+  textureKey: string
+  palette: CompiledPalette
+}): R2SceneSource {
+  const { id, environment, bounds, tiles, keys, textureKey, palette } = input
+  const { hashes, variantHashes, fenceHashes, solid, textureSet } = palette
+  const hasFences = fenceHashes.size > 0
+  const materialIndexAt = (x: number, y: number, z: number) => {
+    const t = tiles.get((x >> SECTION_SHIFT) + "," + (y >> SECTION_SHIFT) + "," + (z >> SECTION_SHIFT))
+    return t ? tileMaterialAt(t, x, y, z) : -1
+  }
+  return {
+    id,
+    environment,
+    bounds,
+    tiles,
+    textureKey,
+    textureSet,
+    encodeTile(tile, out) {
+      const { matPalette, mats, sx, sy, sz } = tile
+      const bx = sx << SECTION_SHIFT
+      const by = sy << SECTION_SHIFT
+      const bz = sz << SECTION_SHIFT
+      if (!mats) {
+        const m = matPalette[0]
+        if (m < 0) return false
+        const fHashes = fenceHashes.get(m)
+        if (!fHashes) {
+          out.fill(hashes[m])
+          return true
+        }
+        for (let p = 0; p < SECTION_VOL; p++) {
+          const wx = bx + (p >> 8)
+          const wz = bz + ((p >> 4) & SECTION_MASK)
+          const wy = by + (p & SECTION_MASK)
+          out[p] = fHashes[fenceMask(wx, wy, wz, materialIndexAt, fenceHashes, solid)]
+        }
+        return true
+      }
+      let tileHasFence = false
+      let tileHasVariants = false
+      for (let i = 0; i < matPalette.length; i++) {
+        const m = matPalette[i]
+        if (m < 0) continue
+        if (hasFences && fenceHashes.has(m)) tileHasFence = true
+        if (variantHashes[m * PALETTE_VARIANTS] !== variantHashes[m * PALETTE_VARIANTS + 1]) {
+          tileHasVariants = true
+        }
+      }
+      if (!tileHasFence && !tileHasVariants) {
+        const localHashes = new Uint32Array(matPalette.length)
+        for (let i = 0; i < matPalette.length; i++) {
+          const m = matPalette[i]
+          localHashes[i] = m >= 0 ? hashes[m] : 0
+        }
+        for (let p = 0; p < SECTION_VOL; p++) out[p] = localHashes[mats[p]]
+        return true
+      }
+      for (let p = 0; p < SECTION_VOL; p++) {
+        const m = matPalette[mats[p]]
+        if (m < 0) {
+          out[p] = 0
+          continue
+        }
+        const wx = bx + (p >> 8)
+        const wz = bz + ((p >> 4) & SECTION_MASK)
+        const wy = by + (p & SECTION_MASK)
+        const fHashes = tileHasFence ? fenceHashes.get(m) : undefined
+        out[p] = fHashes
+          ? fHashes[fenceMask(wx, wy, wz, materialIndexAt, fenceHashes, solid)]
+          : variantHashes[m * PALETTE_VARIANTS + paletteVariantIndex(wx, wy, wz)]
+      }
+      return true
+    },
+    materialAt(_tile, _wx, _wy, _wz, rawMaterial) {
+      return keys[rawMaterial]
+    },
   }
 }
 

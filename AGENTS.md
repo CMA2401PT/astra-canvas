@@ -4,8 +4,8 @@
 
 ## 1. 仓库分层与依赖方向
 
-- **`src/geometry/`**：纯几何、数学、连续噪声（`noise.ts`）、曲线曲面扫掠（`forms.ts`：`sweep`, `extrude`, `lathe`）与地形场（`terrain.ts`：`terrain`, `ridge`, `heightfield`）。**严禁**反向依赖 `src/scene/`、`src/voxel/`、`src/workspace/` 或 `src/studio/`。
-- **`src/plates/`**：2D 字体排版、数学公式与图像到 RLE 体素图版的编解码器（公开入口 `"astra-canvas/plates"` 及 `decodePlane`）。
+- **`src/geometry/`**：纯几何、数学、连续噪声（`noise.ts`）、曲线曲面扫掠（`forms.ts`：`sweep`, `loft`, `patch`）与地形场（`terrain.ts`：`terrain`, `ridge`, `heightfield`）。**严禁**反向依赖 `src/scene/`、`src/voxel/`、`src/workspace/` 或 `src/studio/`。
+- **`src/plates/`**：2D 字体排版、数学公式与图像到 RLE 体素图版的编解码器（公开入口 `"astra-canvas/plates"` 及运行时 `planeLibrary`）。
 - **`src/scene/` → `src/voxel/` → `src/java/` → `src/workspace/` → `src/cli/` & `src/studio/`**：单向递进管线。创作者作品统一从 **`"astra-canvas"`** 导入，引擎与测试工具链从 **`"astra-canvas/engine"`** 导入内部管线能力。
 - **`buildings/shared/`**：跨作品共享的程序化库（`buildings/shared/lib/*`）与可放置三维资产（`architecture/`, `parts/`, `landmarks/`, `nature/`, `props/`）。共享资产目录内**不得**提交 `edits.json`。
 - **`buildings/projects/`**：独立作品目录（`worlds/`, `towns/`, `showcase/`）。禁止跨世界使用 `../../其他世界/` 的脆弱相对路径耦合通用工具——通用几何、地形、体积云和木作统一提炼至 `@/shared/lib/*`，离线漫游与存档导出脚本统一归入顶层 `tools/visit/` 与 `tools/minecraft/`。

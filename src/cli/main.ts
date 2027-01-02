@@ -8,6 +8,7 @@ import { loadDocument, type ViewOptions } from "../workspace/load.ts"
 import { importModel, importSchematic, inventory, pack } from "../workspace/package.ts"
 import { buildings, resolveInput, workspace } from "../workspace/paths.ts"
 import { coverName, covers } from "../workspace/covers.ts"
+import { validateHeadlessOverrides } from "../studio/viewport/r2-lighting.ts"
 import { evaluate } from "./evaluate.ts"
 import { writeOutput } from "./output.ts"
 
@@ -303,9 +304,19 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
     try {
       const browser = await launchBrowser()
       try {
-        const tier = v.tier as "voxel" | "basic" | "shading" | "accumulation" | undefined
-        if (tier && !["voxel", "basic", "shading", "accumulation"].includes(tier))
-          throw Error("--tier 需要 voxel、basic、shading 或 accumulation")
+        const overrides = validateHeadlessOverrides({
+          tier: v.tier,
+          samples: v.samples,
+          exposure: v.exposure,
+          direct: v.direct,
+          sky: v.sky,
+          sun: v.sun,
+          haze: v.haze,
+          air: v.air,
+          fog: v["no-fog"] ? false : undefined,
+          autoSunColor: v["auto-sun-color"],
+          backdrop: v.backdrop,
+        })
         const { image, ...report } = await capture(browser, service, {
           cover: v.cover || /\.jpe?g$/i.test(out),
           width,
@@ -313,17 +324,7 @@ const commands: Record<string, (ctx: CommandContext) => Promise<void>> = {
           camera: v.camera,
           mode,
           pick: v.pick,
-          tier,
-          samples: v.samples !== undefined ? Number(v.samples) : undefined,
-          exposure: v.exposure !== undefined ? Number(v.exposure) : undefined,
-          direct: v.direct !== undefined ? Number(v.direct) : undefined,
-          sky: v.sky !== undefined ? Number(v.sky) : undefined,
-          sun: v.sun,
-          haze: v.haze,
-          air: v.air !== undefined ? Number(v.air) : undefined,
-          fog: v["no-fog"] ? false : undefined,
-          autoSunColor: v["auto-sun-color"],
-          backdrop: v.backdrop,
+          ...overrides,
         })
         await writeOutput(out, image, v.force)
         printJson({ out, ...report }, false)

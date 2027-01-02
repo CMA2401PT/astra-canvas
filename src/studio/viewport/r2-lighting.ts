@@ -284,18 +284,150 @@ export function sunDirection(settings: Pick<R2RenderSettings, "manualSun" | "azi
   return [Math.cos(orbit), Math.sin(orbit), 0.3]
 }
 
-export function resolveLightingSettings(
-  settings: R2RenderSettings,
-  environment?: Project["scene"]["environment"],
-): R2RenderSettings {
-  if (settings.preset === "scene") {
-    const base = LIGHTING_PRESETS[presetForEnvironment(environment)]
-    return {
-      ...base,
-      ...settings,
+export interface HeadlessRenderOverrides {
+  tier?: "voxel" | "basic" | "shading" | "accumulation"
+  samples?: number
+  exposure?: number
+  direct?: number
+  sky?: number
+  sun?: string
+  haze?: boolean
+  air?: number
+  fog?: boolean
+  autoSunColor?: boolean
+  backdrop?: string
+}
+
+const VALID_TIERS = new Set(["voxel", "basic", "shading", "accumulation"])
+const VALID_BACKDROPS = new Set(["scene", "sky", "ink", "paper"])
+
+function parseFiniteParam(raw: string | undefined, label: string): number | undefined {
+  if (raw === undefined) return undefined
+  const value = Number(raw)
+  if (!Number.isFinite(value)) throw Error(`${label} 需要有限数值`)
+  return value
+}
+
+/** 校验并规范化命令行无头渲染参数（在启动浏览器前即拦截非法输入）。 */
+export function validateHeadlessOverrides(raw: {
+  tier?: string
+  samples?: string
+  exposure?: string
+  direct?: string
+  sky?: string
+  sun?: string
+  haze?: boolean
+  air?: string
+  fog?: boolean
+  autoSunColor?: boolean
+  backdrop?: string
+}): HeadlessRenderOverrides {
+  const out: HeadlessRenderOverrides = {}
+  if (raw.tier !== undefined) {
+    if (!VALID_TIERS.has(raw.tier)) throw Error("--tier 需要 voxel、basic、shading 或 accumulation")
+    out.tier = raw.tier as HeadlessRenderOverrides["tier"]
+  }
+  const samples = parseFiniteParam(raw.samples, "--samples")
+  if (samples !== undefined) {
+    if (!Number.isInteger(samples) || samples < 1 || samples > 256) {
+      throw Error("--samples 需要 1 到 256 的整数")
+    }
+    out.samples = samples
+  }
+  const exposure = parseFiniteParam(raw.exposure, "--exposure")
+  if (exposure !== undefined) out.exposure = exposure
+  const direct = parseFiniteParam(raw.direct, "--direct")
+  if (direct !== undefined) out.direct = direct
+  const sky = parseFiniteParam(raw.sky, "--sky")
+  if (sky !== undefined) out.sky = sky
+  const air = parseFiniteParam(raw.air, "--air")
+  if (air !== undefined) out.air = air
+  if (raw.sun !== undefined) {
+    const parts = raw.sun.split(",")
+    const [az, el] = parts.map(Number)
+    if (parts.length !== 2 || !Number.isFinite(az) || !Number.isFinite(el)) {
+      throw Error("--sun 需要 方位角,仰角（两个有限数值）")
+    }
+    out.sun = `${az},${el}`
+  }
+  if (raw.backdrop !== undefined) {
+    if (!VALID_BACKDROPS.has(raw.backdrop) && !/^#[0-9a-fA-F]{6}$/.test(raw.backdrop)) {
+      throw Error("--backdrop 需要 scene、sky、ink、paper 或 #rrggbb")
+    }
+    out.backdrop = raw.backdrop
+  }
+  if (raw.haze) out.haze = true
+  if (raw.fog === false) out.fog = false
+  if (raw.autoSunColor) out.autoSunColor = true
+  return out
+}
+
+/** 将无头渲染覆盖项写入 URL 查询参数（供 server/render.ts 传给无头页面）。 */
+export function encodeHeadlessSearchParams(params: URLSearchParams, shot: HeadlessRenderOverrides) {
+  if (shot.tier) params.set("tier", shot.tier)
+  if (shot.samples !== undefined) params.set("samples", String(shot.samples))
+  if (shot.exposure !== undefined) params.set("exposure", String(shot.exposure))
+  if (shot.direct !== undefined) params.set("direct", String(shot.direct))
+  if (shot.sky !== undefined) params.set("sky", String(shot.sky))
+  if (shot.sun) params.set("sun", shot.sun)
+  if (shot.haze) params.set("haze", "1")
+  if (shot.air !== undefined) params.set("air", String(shot.air))
+  if (shot.fog === false) params.set("fog", "0")
+  if (shot.autoSunColor) params.set("autoSunColor", "1")
+  if (shot.backdrop) params.set("backdrop", shot.backdrop)
+}
+
+/** 从 URL 查询参数解析无头渲染档位、采样数与光照覆盖项（供 StudioApp 无头模式使用）。 */
+export function parseHeadlessSearchParams(params: URLSearchParams): {
+  tier?: HeadlessRenderOverrides["tier"]
+  samples?: number
+  overrides: Partial<R2RenderSettings>
+} {
+  const overrides: Partial<R2RenderSettings> = {}
+  const num = (key: string) => {
+    const val = Number(params.get(key))
+    return Number.isFinite(val) ? val : undefined
+  }
+  if (params.has("exposure")) {
+    const v = num("exposure")
+    if (v !== undefined) overrides.exposureEV = v
+  }
+  if (params.has("direct")) {
+    const v = num("direct")
+    if (v !== undefined) overrides.directStrength = v
+  }
+  if (params.has("sky")) {
+    const v = num("sky")
+    if (v !== undefined) overrides.skyStrength = v
+  }
+  if (params.has("haze")) overrides.solarHaze = params.get("haze") === "1"
+  if (params.has("air")) {
+    const v = num("air")
+    if (v !== undefined) overrides.airOpacity = v
+  }
+  if (params.has("fog")) overrides.fogEnabled = params.get("fog") !== "0"
+  if (params.has("autoSunColor")) overrides.autoSunColor = params.get("autoSunColor") === "1"
+  if (params.has("sun")) {
+    const [az, el] = params.get("sun")!.split(",").map(Number)
+    if (Number.isFinite(az) && Number.isFinite(el)) {
+      overrides.manualSun = true
+      overrides.azimuth = az
+      overrides.elevation = el
     }
   }
-  return settings
+  if (params.has("backdrop")) {
+    const b = params.get("backdrop")!
+    if (VALID_BACKDROPS.has(b)) overrides.backdropMode = b as BackdropMode
+    else if (/^#[0-9a-fA-F]{6}$/.test(b)) {
+      overrides.backdropMode = "custom"
+      overrides.backdropColor = b
+    }
+  }
+  const tierParam = params.get("tier")
+  const tier = tierParam && VALID_TIERS.has(tierParam) ? (tierParam as HeadlessRenderOverrides["tier"]) : undefined
+  const samplesParam = params.get("samples")
+  const samples = samplesParam ? Math.max(1, Math.min(256, Math.round(Number(samplesParam)))) : undefined
+  return { tier, samples, overrides }
 }
 
 export function buildLightingOptions(
