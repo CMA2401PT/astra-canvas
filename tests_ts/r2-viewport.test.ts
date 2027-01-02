@@ -15,7 +15,7 @@ import {
   resetToBasicSettings,
   resolveBackdropHex,
 } from "../src/studio/viewport/r2-lighting.ts"
-import { astraCameraToR2 } from "../src/studio/viewport/r2-stage.ts"
+import { astraCameraToR2, sceneVerticalRange } from "../src/studio/viewport/r2-stage.ts"
 import { frameView } from "../src/studio/viewport/camera.ts"
 
 test("SectionVolume 支持 O(1) 均匀块快写、连续立柱写入与 [-512, 1536) 全纵深范围", () => {
@@ -149,4 +149,14 @@ test("体素材质编译保持四面墙水平 UV 走向、逐格明度变体、2
   assert.equal(reset.resolution, 1)
   const rad = backdropRadianceForHex("#e4e9ed", 0.75, 0, false)
   assert(Math.abs(rad[0] * 0.9 - ((0xe4 / 255 + 0.055) / 1.055) ** 2.4) < 1e-6, "背景辐射度乘曝光严格还原目标 sRGB")
+})
+
+test("世界目录按作品上下界平移并扩高", () => {
+  const range = (min: number, max: number) =>
+    sceneVerticalRange(new T.Box3(new T.Vector3(0, min, 0), new T.Vector3(16, max, 16)))
+  assert.deepEqual(range(-64, 448), { minY: -64, height: 512 })
+  assert.deepEqual(range(900, 1024), { minY: 512, height: 512 })
+  assert.deepEqual(range(-240, 273), { minY: -240, height: 1024 })
+  assert.deepEqual(range(-512, 1536), { minY: -512, height: 2048 })
+  assert.throws(() => range(0, 4097), RangeError)
 })

@@ -60,7 +60,7 @@
         <button id="render-ortho" aria-pressed="false" title="切换正交 / 透视投影" aria-label="切换正交投影">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1.5"/><path d="M4 12h16M12 5v14" stroke-dasharray="2.5 2"/></svg>
         </button>
-        <button id="render-accumulate" aria-pressed="false" title="静止累积（软阴影与全局漫反射反弹）" aria-label="静止累积">
+        <button id="render-accumulate" aria-pressed="false" title="镜头停稳后暂停动画和昼夜时间，累积软阴影和漫反射" aria-label="静止累积">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M18.5 16.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg>
         </button>
         <button id="render-photo" aria-pressed="false" title="累积多采样拍照（再点保存，Esc 取消）" aria-label="累积拍照">
@@ -72,7 +72,7 @@
         <button id="render-reset" aria-pressed="false" title="重置为基础渲染档位与默认布光" aria-label="重置为基础渲染">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
         </button>
-        <button id="render-open-settings" aria-expanded="false" aria-controls="render-settings" title="太阳、光照、大气与相机设置" aria-label="渲染设置">
+        <button id="render-open-settings" aria-expanded="false" aria-controls="render-settings" title="相机、光照、大气、画质与输出设置" aria-label="渲染设置">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h9M17 7h3M4 12h4M12 12h8M4 17h11M19 17h1"/><circle cx="15" cy="7" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg>
         </button>
       </div>
@@ -97,6 +97,7 @@
         <button class="render-tab" role="tab" aria-selected="true" data-render-tab="camera">相机</button>
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="light">光照</button>
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="atmosphere">大气</button>
+        <button class="render-tab" role="tab" aria-selected="false" data-render-tab="quality">画质</button>
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="output">输出</button>
       </div>
       <div class="render-tab-body" id="render-panel-camera" role="tabpanel">
@@ -210,16 +211,6 @@
         </div>
       </div>
       <div class="render-tab-body" id="render-panel-atmosphere" role="tabpanel" hidden>
-        <label class="render-field">
-          <span class="render-field-head"><span>渲染采样分辨率</span><output id="render-sample-size">—</output></span>
-          <select id="render-resolution">
-            <option value="0.5">0.5×（流畅）</option>
-            <option value="0.75">0.75×（均衡）</option>
-            <option value="1">1×（原生）</option>
-            <option value="1.5">1.5×（锐利）</option>
-            <option value="2">2×（超采）</option>
-          </select>
-        </label>
         <label class="render-switch">
           <span>远景雾</span>
           <input id="render-fog-enabled" type="checkbox" checked />
@@ -227,16 +218,6 @@
         <label class="render-field" id="render-fog-scale-row">
           <span class="render-field-head"><span>雾距倍率</span><output id="render-fog-scale-value">1.0×</output></span>
           <input id="render-fog-scale" type="range" min="0.5" max="4" step="0.1" value="1" />
-        </label>
-        <label class="render-field">
-          <span class="render-field-head"><span>静止累积上限</span></span>
-          <select id="render-max-samples">
-            <option value="32">32 样本（快）</option>
-            <option value="64">64 样本（均衡）</option>
-            <option value="128">128 样本（细腻）</option>
-            <option value="256">256 样本（高质）</option>
-            <option value="0">不限（持续收敛）</option>
-          </select>
         </label>
         <div class="render-group">
           <span class="render-group-label">累积渲染专属</span>
@@ -254,6 +235,29 @@
           </label>
         </div>
         <p class="render-note">打开「静止累积」或点击相机按钮拍照时，太阳辉光、云影与薄雾会即时生效。</p>
+      </div>
+      <div class="render-tab-body" id="render-panel-quality" role="tabpanel" hidden>
+        <label class="render-field">
+          <span class="render-field-head"><span>渲染采样分辨率</span><output id="render-sample-size">—</output></span>
+          <select id="render-resolution">
+            <option value="0.5">0.5×（流畅）</option>
+            <option value="0.75">0.75×（均衡）</option>
+            <option value="1">1×（原生）</option>
+            <option value="1.5">1.5×（锐利）</option>
+            <option value="2">2×（超采）</option>
+          </select>
+        </label>
+        <label class="render-field">
+          <span class="render-field-head"><span>静止累积上限</span></span>
+          <select id="render-max-samples">
+            <option value="32">32 样本（快）</option>
+            <option value="64">64 样本（均衡）</option>
+            <option value="128">128 样本（细腻）</option>
+            <option value="256">256 样本（高质）</option>
+            <option value="0">不限（持续收敛）</option>
+          </select>
+        </label>
+        <p class="render-note">采样分辨率控制视口清晰度。提高倍率会增加显卡负载。照片和导出的尺寸可在「输出」中单独设置。</p>
       </div>
       <div class="render-tab-body" id="render-panel-output" role="tabpanel" hidden>
         <label class="render-field">

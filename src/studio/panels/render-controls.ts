@@ -108,6 +108,7 @@ export function bindRenderControls(host: RenderControlsHost) {
     camera: byId("render-panel-camera"),
     light: byId("render-panel-light"),
     atmosphere: byId("render-panel-atmosphere"),
+    quality: byId("render-panel-quality"),
     output: byId("render-panel-output"),
   }
 
@@ -125,28 +126,23 @@ export function bindRenderControls(host: RenderControlsHost) {
     host.viewport.setSettings(next)
     if ("speed" in patch) host.onSpeedChange(next.speed)
     syncUI()
-    syncTimeFlow()
     host.onSettingsChanged()
   }
 
   function syncTimeFlow() {
-    const shouldRun = host.viewport.settings.timeFlow && host.getMode() !== "model"
+    const shouldRun = host.getMode() !== "model"
     if (shouldRun && !flowRaf) {
       flowLast = performance.now()
       const step = (now: number) => {
         flowRaf = 0
-        if (!host.viewport.settings.timeFlow || host.getMode() === "model") return
+        if (host.getMode() === "model") return
         const dt = Math.min(0.1, Math.max(0, (now - flowLast) / 1000))
         flowLast = now
-        if (!document.hidden) {
-          const nextTime = (host.viewport.settings.time + (dt * 24) / 240) % 24
-          host.viewport.setSettings({
-            ...host.viewport.settings,
-            manualSun: false,
-            time: nextTime,
-          })
-          timeInput.value = String(nextTime)
-          timeOut.textContent = formatTimeOfDay(nextTime)
+        if (!document.hidden && host.viewport.advancePreview(now, dt)) {
+          if (host.viewport.settings.timeFlow) {
+            timeInput.value = String(host.viewport.settings.time)
+            timeOut.textContent = formatTimeOfDay(host.viewport.settings.time)
+          }
           host.onSettingsChanged()
         }
         flowRaf = requestAnimationFrame(step)
@@ -258,6 +254,7 @@ export function bindRenderControls(host: RenderControlsHost) {
   }
 
   function syncUI() {
+    syncTimeFlow()
     const s = host.viewport.settings
     const isModel = host.getMode() === "model"
     bar.classList.toggle("model-mode", isModel)
@@ -297,16 +294,17 @@ export function bindRenderControls(host: RenderControlsHost) {
     byId("render-backdrop-color-row").hidden = s.backdropMode !== "custom"
     byId<HTMLInputElement>("render-backdrop-color").value = s.backdropColor
 
-    byId<HTMLSelectElement>("render-resolution").value = String(s.resolution)
     byId<HTMLInputElement>("render-fog-enabled").checked = s.fogEnabled
     byId("render-fog-scale-row").hidden = !s.fogEnabled
     byId<HTMLInputElement>("render-fog-scale").value = String(s.fogScale)
     byId("render-fog-scale-value").textContent = s.fogScale.toFixed(1) + "×"
-    byId<HTMLSelectElement>("render-max-samples").value = String(s.maxSamples)
     byId<HTMLInputElement>("render-solar-haze").checked = s.solarHaze
     byId<HTMLInputElement>("render-cloud-shadows").checked = s.cloudShadows
     byId<HTMLInputElement>("render-air-opacity").value = String(Math.round(s.airOpacity))
     byId("render-air-opacity-value").textContent = Math.round(s.airOpacity) + "%"
+
+    byId<HTMLSelectElement>("render-resolution").value = String(s.resolution)
+    byId<HTMLSelectElement>("render-max-samples").value = String(s.maxSamples)
 
     byId<HTMLSelectElement>("render-export-scale").value = String(s.exportScale)
     byId<HTMLSelectElement>("render-export-ss").value = String(s.exportSupersample)
@@ -488,20 +486,22 @@ export function bindRenderControls(host: RenderControlsHost) {
   }
 
   // Atmosphere tab
-  byId<HTMLSelectElement>("render-resolution").onchange = (e) =>
-    update({ resolution: Number((e.target as HTMLSelectElement).value) })
   byId<HTMLInputElement>("render-fog-enabled").onchange = (e) =>
     update({ fogEnabled: (e.target as HTMLInputElement).checked }, true)
   byId<HTMLInputElement>("render-fog-scale").oninput = (e) =>
     update({ fogScale: (e.target as HTMLInputElement).valueAsNumber }, true)
-  byId<HTMLSelectElement>("render-max-samples").onchange = (e) =>
-    update({ maxSamples: Number((e.target as HTMLSelectElement).value) })
   byId<HTMLInputElement>("render-solar-haze").onchange = (e) =>
     update({ solarHaze: (e.target as HTMLInputElement).checked }, true)
   byId<HTMLInputElement>("render-cloud-shadows").onchange = (e) =>
     update({ cloudShadows: (e.target as HTMLInputElement).checked }, true)
   byId<HTMLInputElement>("render-air-opacity").oninput = (e) =>
     update({ airOpacity: (e.target as HTMLInputElement).valueAsNumber }, true)
+
+  // Quality tab
+  byId<HTMLSelectElement>("render-resolution").onchange = (e) =>
+    update({ resolution: Number((e.target as HTMLSelectElement).value) })
+  byId<HTMLSelectElement>("render-max-samples").onchange = (e) =>
+    update({ maxSamples: Number((e.target as HTMLSelectElement).value) })
 
   // Output tab
   byId<HTMLSelectElement>("render-export-scale").onchange = (e) =>

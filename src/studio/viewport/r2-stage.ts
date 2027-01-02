@@ -5,6 +5,8 @@ import {
   createRenderer,
   encodeRegion,
   ObjectRegistry,
+  PreviewClock,
+  type VerticalRange,
   regionKey,
   WorldSession,
   type Camera as R2Camera,
@@ -498,6 +500,16 @@ interface ActivePhotoJob {
   onDone?: (blob: Blob, name: string) => void
 }
 
+/** 包围盒上界是开区间。优先沿用常规世界原点，必要时平移整个目录。 */
+export function sceneVerticalRange(bounds: T.Box3): VerticalRange {
+  const low = Math.floor(bounds.min.y / 16) * 16
+  const high = Math.ceil(bounds.max.y / 16) * 16
+  let height = 512
+  while (height < high - low && height < 4096) height *= 2
+  if (high - low > height) throw RangeError("作品纵向跨度超过 4096 格")
+  return { minY: Math.max(high - height, Math.min(-64, low)), height }
+}
+
 interface GPUContext {
   renderer: Renderer
   session: WorldSession
@@ -561,7 +573,9 @@ export class R2Viewport {
   private idleGen = 0
   private idleRaf = 0
   private idleTimer = 0
-  private idleTarget?: IdleAccumTarget
+  private readonly clock = new PreviewClock()
+  private lastAnimationDraw = -Infinity
+  private idleCaptures: CaptureSession[] = []
   private photo: ActivePhotoJob | null = null
   private photoWaiting = false
   private photoRaf = 0
@@ -595,7 +609,9 @@ export class R2Viewport {
     return {
       shownTier: this.shownTier,
       compilingTiers: [...this.compiling],
-      accumulatedSamples: this.gpu?.renderer.accumulated ?? 0,
+      accumulatedSamples: this.idleCaptures.length
+        ? Math.min(...this.idleCaptures.map(c => c.samples))
+        : this.gpu?.renderer.accumulated ?? 0,
       sampleSize: [this.sampleSize[0], this.sampleSize[1]],
       photoKind: this.photo?.kind ?? (this.photoWaiting ? "photo" : null),
       photoSamples: this.photo?.capture.samples ?? 0,
@@ -706,7 +722,8 @@ export class R2Viewport {
 
   cancelIdleAccumulation() {
     this.idleGen++
-    this.idleTarget = undefined
+    for (const capture of this.idleCaptures) capture.dispose()
+    this.idleCaptures = []
     if (this.idleRaf) {
       cancelAnimationFrame(this.idleRaf)
       this.idleRaf = 0
@@ -718,19 +735,36 @@ export class R2Viewport {
     this.gpu?.renderer.cancelAccumulation()
   }
 
-  /** 单视口静止后立即执行 4× RGSS 超采样抗锯齿（零编译等待），随后按需无缝衔接到软阴影漫反射累积。 */
+  /** 昼夜开关只控制太阳，水波独立推进。停稳累积时两者共用暂停的时钟。 */
+  advancePreview(now: number, dt: number): boolean {
+    const s = this._settings
+    if (this.disposed || this.headless || this.isCapturing || !this.currentScene) return false
+    if (!this.clock.advance(now, dt, s.stillAccumulation)) return false
+    if (s.timeFlow) {
+      this._settings = { ...s, time: (s.time + dt * 0.1) % 24, manualSun: false }
+    } else if (s.tier !== "shading" || !this.gpu?.renderer.catalog.water || now - this.lastAnimationDraw < 80) {
+      return false
+    }
+    this.lastAnimationDraw = now
+    this._settingsVersion++
+    return true
+  }
+
+  /** 单视口沿用渲染器自身的累积缓冲。 */
   private scheduleIdleRefinement(target: IdleAccumTarget) {
     if (this.disposed || this.photo || this.photoWaiting || this.headless) return
     if (!this.gpu) return
-    this.idleTarget = target
+    if (!this._settings.stillAccumulation) {
+      this.emitStatus()
+      return
+    }
     const gen = ++this.idleGen
-    let aaIndex = 0
 
     const runPathAccumulation = () => {
       if (this.disposed || gen !== this.idleGen || !this._settings.stillAccumulation || this.photo || this.photoWaiting) return
       const gpu = this.gpu
-      const job = this.idleTarget
-      if (!gpu || !job) return
+      const job = target
+      if (!gpu) return
       if (!gpu.renderer.ready("accumulation")) {
         void this.ensureTier("accumulation").then(() => {
           if (!this.disposed && gen === this.idleGen && this._settings.stillAccumulation) {
@@ -770,127 +804,46 @@ export class R2Viewport {
       })
     }
 
-    const stepAA = () => {
-      this.idleRaf = 0
-      if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
-      const gpu = this.gpu
-      const job = this.idleTarget
-      if (!gpu || !job) return
-      if (this._settings.stillAccumulation && gpu.renderer.ready("accumulation")) {
-        runPathAccumulation()
-        return
-      }
-      const k = aaIndex
-      const rendered = gpu.renderer.render(job.r2Cam, {
-        ...job.lighting,
-        width: job.sampleW,
-        height: job.sampleH,
-        tier: job.tier,
-        aaSample: k,
-        jitter: RGSS_4X[k],
-      })
-      if (!rendered) {
-        this.idleRaf = requestAnimationFrame(stepAA)
-        return
-      }
-      aaIndex++
-      void gpu.renderer.frameDone.then(() => {
-        if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
-        // 对称成对提交（k===1 为 2×AA，k===3 为 4×RGSS），保证像平面质心零偏移
-        if (k === 1 || k === RGSS_4X.length - 1) {
-          const frame = gpu.renderer.frame
-          if (frame) {
-            this.blitToDisplay(gpu, job.scene.environment, job.pixelW, job.pixelH, [
-              { view: frame.color.createView(), vx: job.vx, vy: job.vy, vw: job.vw, vh: job.vh },
-            ])
-          }
-        }
-        if (aaIndex < RGSS_4X.length) {
-          this.idleRaf = requestAnimationFrame(stepAA)
-        } else if (this._settings.stillAccumulation) {
-          this.idleRaf = requestAnimationFrame(runPathAccumulation)
-        } else {
-          this.emitStatus()
-        }
-      })
-    }
-
-    if (this._settings.stillAccumulation && !this.gpu.renderer.ready("accumulation")) {
-      void this.ensureTier("accumulation")
-    }
-    this.idleRaf = requestAnimationFrame(stepAA)
+    this.idleTimer = window.setTimeout(runPathAccumulation, this.clock.remaining(performance.now()))
   }
 
-  /** 多视口布局在镜头静止后自动补齐一次 4× RGSS 超采样合成。 */
-  private scheduleMultiViewIdleAA(
-    scene: R2SceneState,
-    lighting: LightingOptions,
-    activeTier: PreviewTier,
-    pixelW: number,
-    pixelH: number,
-    dpr: number,
-    scaleFactor: number,
-    views: R2ViewRect[],
-  ) {
-    if (this.disposed || this.photo || this.photoWaiting || this.headless) return
+  /** 多视口各用一份采样历史，避免切换相机时混入上一视口的颜色。 */
+  private scheduleMultiViewAccumulation(targets: IdleAccumTarget[]) {
+    if (!this._settings.stillAccumulation || !targets.length || this.headless || this.isCapturing) return
     const gen = ++this.idleGen
-    this.idleTimer = window.setTimeout(() => {
-      this.idleTimer = 0
-      if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
-      void this.enqueue(async () => {
-        if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting || !this.gpu) return
-        const gpu = this.gpu
-        const { renderer } = gpu
-        const device = renderer.device
-        const tempTextures: GPUTexture[] = []
-        const blits: Array<{ view: GPUTextureView; vx: number; vy: number; vw: number; vh: number }> = []
-        try {
-          for (let i = 0; i < views.length; i++) {
-            if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
-            const v = views[i]
-            const vx = Math.max(0, Math.round(v.x * dpr))
-            const vy = Math.max(0, Math.round(v.y * dpr))
-            const vw = Math.max(1, Math.min(pixelW - vx, Math.round(v.w * dpr)))
-            const vh = Math.max(1, Math.min(pixelH - vy, Math.round(v.h * dpr)))
-            const scale = Math.min(scaleFactor, renderer.maxTextureSize / Math.max(vw, vh))
-            const sampleW = Math.max(1, Math.round(vw * scale))
-            const sampleH = Math.max(1, Math.round(vh * scale))
-            const r2Cam = astraCameraToR2(v.camera, v.w, v.h, v.space)
-            for (let k = 0; k < RGSS_4X.length; k++) {
-              if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
-              await renderer.render(r2Cam, {
-                ...lighting,
-                width: sampleW,
-                height: sampleH,
-                tier: activeTier,
-                aaSample: k,
-                jitter: RGSS_4X[k],
-                synchronize: true,
-              })
-            }
-            const frame = renderer.frame
-            if (!frame) continue
-            const copy = device.createTexture({
-              size: [frame.width, frame.height],
-              format: frame.color.format,
-              usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
-            })
-            tempTextures.push(copy)
-            const enc = device.createCommandEncoder()
-            enc.copyTextureToTexture({ texture: frame.color }, { texture: copy }, [frame.width, frame.height])
-            device.queue.submit([enc.finish()])
-            blits.push({ view: copy.createView(), vx, vy, vw, vh })
+    const step = () => {
+      const gpu = this.gpu
+      if (!gpu || this.disposed || gen !== this.idleGen || this.isCapturing) return
+      const limit = this._settings.maxSamples
+      try {
+        if (!this.idleCaptures.length) {
+          for (const t of targets) {
+            this.idleCaptures.push(gpu.renderer.createCapture(t.r2Cam, {
+              ...t.lighting, width: t.sampleW, height: t.sampleH, tier: "accumulation", bounces: 1,
+            }))
           }
-          if (!this.disposed && gen === this.idleGen && !this.photo && !this.photoWaiting && blits.length === views.length) {
-            this.blitToDisplay(gpu, scene.environment, pixelW, pixelH, blits)
-            await device.queue.onSubmittedWorkDone()
-            this.emitStatus()
-          }
-        } finally {
-          for (const t of tempTextures) t.destroy()
         }
-      })
-    }, 64)
+        const samples = Math.min(...this.idleCaptures.map(c => c.samples))
+        if (samples > displayed) {
+          const first = targets[0]
+          const blits = targets.map(({ vx, vy, vw, vh }, i) => ({
+            view: this.idleCaptures[i].frame!.color.createView(), vx, vy, vw, vh,
+          }))
+          this.blitToDisplay(gpu, first.scene.environment, first.pixelW, first.pixelH, blits)
+          displayed = samples
+          this.emitStatus()
+        }
+        if (limit > 0 && samples >= limit) return
+        for (const capture of this.idleCaptures) if (capture.samples === samples) capture.step()
+        this.idleRaf = requestAnimationFrame(step)
+      } catch (err) {
+        this.cancelIdleAccumulation()
+        this.lastError = String(err)
+        this.emitStatus()
+      }
+    }
+    let displayed = 0
+    this.idleTimer = window.setTimeout(step, this.clock.remaining(performance.now()))
   }
 
   async togglePhotoCapture(camera: Camera, cssWidth: number, cssHeight: number, title: string): Promise<void> {
@@ -968,7 +921,7 @@ export class R2Viewport {
           ? "accumulation"
           : this.shownTier
 
-    const lighting = buildLightingOptions(s, scene.environment, scene.bounds, performance.now() / 1000)
+    const lighting = buildLightingOptions(s, scene.environment, scene.bounds, this.clock.seconds)
     const r2Cam = astraCameraToR2(camera, width, height)
     const capture = gpu.renderer.createCapture(r2Cam, {
       ...lighting,
@@ -1141,12 +1094,13 @@ export class R2Viewport {
     return next
   }
 
-  private ensureGPU(): Promise<GPUContext> {
+  private ensureGPU(bounds?: T.Box3): Promise<GPUContext> {
     if (this.gpu) return Promise.resolve(this.gpu)
     if (this.gpuPromise) return this.gpuPromise
     this.gpuPromise = (async () => {
       const initial = compilePaletteTextureSet({}, []).textureSet
       const renderer = await createRenderer({
+        vertical: bounds && sceneVerticalRange(bounds),
         tier: "shading",
         readResource: memoryResourceReader(initial),
       })
@@ -1186,28 +1140,34 @@ export class R2Viewport {
       if (this.disposed) return
       this.syncEnvironment(scene.environment)
       this.cancelIdleAccumulation()
-      const { session, source } = await this.ensureGPU()
-      if (this.disposed) return
-      const switched = this.currentScene !== scene
-      const needTextures = textureKey !== this.currentTextureKey
-      const nextSet = scene.mode === "java" ? scene.java!.textureSet : scene.palette!.textureSet
-
-      // 先聚焦场景包围盒中心，确保 RegionDirectory 覆盖完整作品（不受相机远近影响）
-      const center = scene.bounds.getCenter(new T.Vector3())
-      const size = scene.bounds.getSize(new T.Vector3())
-      const halfSpan = Math.max(128, size.x / 2 + 128, size.z / 2 + 128)
-      const farRadius = Math.min(120, Math.max(8, Math.ceil(halfSpan / 16)))
-
-      source.setScene(scene, switched || needTextures ? "all" : dirtyRegions)
-      this.currentScene = scene
-      session.focus([center.x, 0, center.z], { nearRadius: 0, farRadius })
-
-      if (needTextures) {
-        await session.setTextures(nextSet)
-        this.currentTextureKey = textureKey
-      }
-      await session.waitUntilReady({ objects: false })
+      const gpu = await this.ensureGPU(scene.bounds)
+      if (!this.disposed) await this.installScene(gpu, scene, textureKey, dirtyRegions)
     })
+  }
+
+  private async installScene(gpu: GPUContext, scene: R2SceneState, textureKey: string, dirtyRegions: Set<string> | "all") {
+    const vertical = sceneVerticalRange(scene.bounds)
+    const current = gpu.session.gpu.vertical
+    if (current.minY !== vertical.minY || current.height !== vertical.height) {
+      this.cancelIdleAccumulation()
+      gpu.session.dispose()
+      gpu.session = new WorldSession(gpu.renderer, gpu.source, { registry: new ObjectRegistry(), vertical })
+      this.currentScene = undefined
+    }
+    const { session, source } = gpu
+    const needTextures = textureKey !== this.currentTextureKey
+    const center = scene.bounds.getCenter(new T.Vector3())
+    const size = scene.bounds.getSize(new T.Vector3())
+    const halfSpan = Math.max(size.x, size.z) / 2 + 128
+    const farRadius = Math.min(120, Math.max(8, Math.ceil(halfSpan / 16)))
+    source.setScene(scene, this.currentScene !== scene || needTextures ? "all" : dirtyRegions)
+    session.focus([center.x, center.y, center.z], { nearRadius: 0, farRadius })
+    if (needTextures) {
+      await session.setTextures(scene.mode === "java" ? scene.java!.textureSet : scene.palette!.textureSet)
+      this.currentTextureKey = textureKey
+    }
+    await session.waitUntilReady({ objects: false })
+    this.currentScene = scene
   }
 
   /** 在单画布上合成一个或多个视口。 */
@@ -1221,6 +1181,12 @@ export class R2Viewport {
   ): Promise<void> {
     if (this.disposed || !canvasW || !canvasH || !views.length || this.photo) return Promise.resolve()
     this.syncEnvironment(scene.environment)
+    const now = performance.now()
+    const cameras = views.map(({ camera, w, h, space }, i) => {
+      const pose = astraCameraToR2(camera, w, h, space)
+      this.clock.observe(pose, now, i)
+      return pose
+    })
     this.lastRenderArgs = { scene, textureKey, canvasW, canvasH, dpr, views }
     this.cancelIdleAccumulation()
 
@@ -1228,7 +1194,7 @@ export class R2Viewport {
     const headlessTier = this.headless?.tier
     const headlessSamples = Math.max(1, Math.round(this.headless?.samples ?? 1))
 
-    // 热路径：单视口、非无头渲染模式、场景/材质与目标着色档已就绪时，零 await 同步提交首帧并在静止时启动 4×RGSS。
+    // 热路径：单视口、非无头渲染模式、场景/材质与目标着色档已就绪时，同步提交预览帧。
     if (
       this.gpu &&
       !this.headless &&
@@ -1253,8 +1219,8 @@ export class R2Viewport {
       const scale = Math.min(s.resolution, maxDim / Math.max(vw, vh))
       const sampleW = Math.max(1, Math.round(vw * scale))
       const sampleH = Math.max(1, Math.round(vh * scale))
-      const lighting = buildLightingOptions(s, scene.environment, scene.bounds, 0)
-      const r2Cam = astraCameraToR2(v.camera, v.w, v.h, v.space)
+      const lighting = buildLightingOptions(s, scene.environment, scene.bounds, this.headless ? 0 : this.clock.seconds)
+      const r2Cam = cameras[0]
       if (gpu.renderer.render(r2Cam, { ...lighting, width: sampleW, height: sampleH, tier: activeTier })) {
         this.sampleSize = [sampleW, sampleH]
         const frame = gpu.renderer.frame
@@ -1286,24 +1252,12 @@ export class R2Viewport {
 
     return this.enqueue(async () => {
       if (this.disposed || !canvasW || !canvasH || !views.length || this.photo) return
-      const gpu = await this.ensureGPU()
+      const gpu = await this.ensureGPU(scene.bounds)
       if (this.disposed) return
-      const { renderer, session, source } = gpu
+      const { renderer } = gpu
 
       if (this.currentScene !== scene || this.currentTextureKey !== textureKey) {
-        const nextSet = scene.mode === "java" ? scene.java!.textureSet : scene.palette!.textureSet
-        const center = scene.bounds.getCenter(new T.Vector3())
-        const size = scene.bounds.getSize(new T.Vector3())
-        const halfSpan = Math.max(128, size.x / 2 + 128, size.z / 2 + 128)
-        const farRadius = Math.min(120, Math.max(8, Math.ceil(halfSpan / 16)))
-        source.setScene(scene, "all")
-        this.currentScene = scene
-        session.focus([center.x, 0, center.z], { nearRadius: 0, farRadius })
-        if (this.currentTextureKey !== textureKey) {
-          await session.setTextures(nextSet)
-          this.currentTextureKey = textureKey
-        }
-        await session.waitUntilReady({ objects: false })
+        await this.installScene(gpu, scene, textureKey, "all")
       }
 
       const desiredTier: Tier = headlessTier ?? s.tier
@@ -1319,13 +1273,13 @@ export class R2Viewport {
 
       const pixelW = Math.max(1, Math.round(canvasW * dpr))
       const pixelH = Math.max(1, Math.round(canvasH * dpr))
-      const lighting = buildLightingOptions(s, scene.environment, scene.bounds, 0)
+      const lighting = buildLightingOptions(s, scene.environment, scene.bounds, this.headless ? 0 : this.clock.seconds)
       const device = renderer.device
 
       // 逐视口渲染到离屏纹理；多视口先复制到暂存纹理，再一次性合成到 swapchain，避免跨 await 持有 swapchain。
       const tempTextures: GPUTexture[] = []
       const blits: Array<{ view: GPUTextureView; vx: number; vy: number; vw: number; vh: number }> = []
-      let singleIdle: IdleAccumTarget | undefined
+      const targets: IdleAccumTarget[] = []
       try {
         for (let i = 0; i < views.length; i++) {
           const v = views[i]
@@ -1338,7 +1292,7 @@ export class R2Viewport {
           const sampleW = Math.max(1, Math.round(vw * scale))
           const sampleH = Math.max(1, Math.round(vh * scale))
           this.sampleSize = [sampleW, sampleH]
-          const r2Cam = astraCameraToR2(v.camera, v.w, v.h, v.space)
+          const r2Cam = cameras[i]
 
           if (desiredTier === "accumulation" || headlessSamples > 1) {
             const count = Math.max(1, headlessSamples)
@@ -1383,25 +1337,11 @@ export class R2Viewport {
           }
           const frame = renderer.frame
           if (!frame) continue
+          if (!this.headless && s.stillAccumulation) {
+            targets.push({ scene, textureKey, r2Cam, lighting, pixelW, pixelH, vx, vy, vw, vh, sampleW, sampleH, tier: activeTier })
+          }
           if (views.length === 1) {
             blits.push({ view: frame.color.createView(), vx, vy, vw, vh })
-            if (!this.headless) {
-              singleIdle = {
-                scene,
-                textureKey,
-                r2Cam,
-                lighting,
-                pixelW,
-                pixelH,
-                vx,
-                vy,
-                vw,
-                vh,
-                sampleW,
-                sampleH,
-                tier: activeTier,
-              }
-            }
           } else {
             const copy = device.createTexture({
               size: [frame.width, frame.height],
@@ -1418,11 +1358,9 @@ export class R2Viewport {
 
         this.blitToDisplay(gpu, scene.environment, pixelW, pixelH, blits)
         await device.queue.onSubmittedWorkDone()
-        if (singleIdle) this.scheduleIdleRefinement(singleIdle)
-        else if (!this.headless && views.length > 1) {
-          this.scheduleMultiViewIdleAA(scene, lighting, activeTier, pixelW, pixelH, dpr, s.resolution, views)
-          this.emitStatus()
-        } else this.emitStatus()
+        if (targets.length === 1) this.scheduleIdleRefinement(targets[0])
+        else if (targets.length > 1) this.scheduleMultiViewAccumulation(targets)
+        this.emitStatus()
       } finally {
         for (const t of tempTextures) t.destroy()
       }
@@ -1612,22 +1550,11 @@ export class R2Viewport {
   ): Promise<string | undefined> {
     return this.enqueue(async () => {
       if (this.disposed || width <= 0 || height <= 0) return undefined
-      const { renderer, session, source } = await this.ensureGPU()
+      const gpu = await this.ensureGPU(scene.bounds)
+      const { renderer } = gpu
       if (this.disposed) return undefined
       if (this.currentScene !== scene || this.currentTextureKey !== textureKey) {
-        const nextSet = scene.mode === "java" ? scene.java!.textureSet : scene.palette!.textureSet
-        const center = scene.bounds.getCenter(new T.Vector3())
-        const size = scene.bounds.getSize(new T.Vector3())
-        const halfSpan = Math.max(128, size.x / 2 + 128, size.z / 2 + 128)
-        const farRadius = Math.min(120, Math.max(8, Math.ceil(halfSpan / 16)))
-        source.setScene(scene, "all")
-        this.currentScene = scene
-        session.focus([center.x, 0, center.z], { nearRadius: 0, farRadius })
-        if (this.currentTextureKey !== textureKey) {
-          await session.setTextures(nextSet)
-          this.currentTextureKey = textureKey
-        }
-        await session.waitUntilReady({ objects: false })
+        await this.installScene(gpu, scene, textureKey, "all")
       }
       const lighting = buildLightingOptions(this.effectiveSettings(scene.environment), scene.environment, scene.bounds, 0)
       const r2Cam = astraCameraToR2(camera, width, height)

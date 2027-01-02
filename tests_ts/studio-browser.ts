@@ -33,18 +33,20 @@ async function openStudio(t: TestContext, dir: string, width = 1360, height = 88
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text())
   })
-  const ready = () =>
+  const ready = (timeout = 12000) =>
     page.waitForFunction(
       () =>
         document.body.dataset.result === "ok" &&
         document.querySelector("#save")?.textContent === "已同步" &&
         document.querySelector<HTMLElement>("#loading")?.hidden,
+      null,
+      { timeout },
     )
   const openScene = async () => {
     if (await page.locator("#left").isHidden()) await page.locator("#open-left").click()
   }
   await page.goto(service.url)
-  await ready()
+  await ready(60000) // 首次启动可能需要编译 WebGPU 管线
   return { page, ready, errors, openScene }
 }
 
@@ -1234,6 +1236,17 @@ test("右上角渲染控制面板支持切换档位、正交投影、布光调�
   // 打开渲染设置调节曝光与底色，再恢复默认
   await page.locator("#render-open-settings").click()
   assert(await page.locator("#render-settings").isVisible())
+  const quality = page.locator("#render-panel-quality")
+  await page.locator('[data-render-tab="quality"]').click()
+  await quality.locator("#render-resolution").selectOption("0.75")
+  await quality.locator("#render-max-samples").selectOption("32")
+  await page.locator('[data-render-tab="atmosphere"]').click()
+  assert(await quality.isHidden())
+  assert(await page.locator("#render-fog-enabled").isVisible())
+  await page.locator('[data-render-tab="quality"]').click()
+  assert.equal(await quality.locator("#render-resolution").inputValue(), "0.75")
+  assert.equal(await quality.locator("#render-max-samples").inputValue(), "32")
+  await quality.locator("#render-resolution").selectOption("1")
   await page.locator('[data-render-tab="light"]').click()
   const beforeLight = await snap()
   await page.locator("#render-backdrop-mode").selectOption("paper")
@@ -1243,17 +1256,74 @@ test("右上角渲染控制面板支持切换档位、正交投影、布光调�
   await waitCanvasChange(paperImg)
   await page.locator("#render-close-settings").click()
 
-  // 启用静止累积后样本数递增，再点右上角一键经典重置切回基础档并清除累积
-  await page.locator("#render-accumulate").click()
+  // 两个开关独立。停稳时暂停昼夜，退出累积后继续走时。
+  const flow = page.locator("#render-time-flow")
+  const accumulation = page.locator("#render-accumulate")
+  const time = page.locator("#render-time")
+  await flow.click()
+  await accumulation.click()
+  assert.equal(await flow.getAttribute("aria-pressed"), "true")
+  assert.equal(await accumulation.getAttribute("aria-pressed"), "true")
   await page.waitForFunction(
     () => (document.getElementById("render-status")?.textContent ?? "").includes("样本"),
     null,
     { timeout: 25000 },
   )
+  const paused = await time.inputValue()
+  await page.waitForTimeout(350)
+  assert.equal(await time.inputValue(), paused)
+  await flow.click()
+  assert.equal(await accumulation.getAttribute("aria-pressed"), "true")
+  await flow.click()
+  await accumulation.click()
+  assert.equal(await flow.getAttribute("aria-pressed"), "true")
+  await page.waitForFunction(value => document.querySelector<HTMLInputElement>("#render-time")!.value !== value, paused)
+  await accumulation.click()
   await page.locator("#render-reset").click()
   await ready()
   assert.equal(await page.locator('#render-bar [data-tier="basic"]').getAttribute("aria-checked"), "true")
   assert.equal(await page.locator("#render-accumulate").getAttribute("aria-pressed"), "false")
   assert.equal(await page.locator("#render-reset").getAttribute("aria-pressed"), "true")
+  assert.deepEqual(errors, [])
+})
+
+test("高空双视口在昼夜流动开启时也能分别累积，移动后恢复预览", async (t) => {
+  const dir = await projectDir(t)
+  await writeFile(join(dir, "scene.ts"), `
+    export default {
+      name: "双视口",
+      build: () => [
+        { id: "ground", kind: "box", center: [0, 0, 0], size: [24, 2, 24], fill: "slate" },
+        { id: "tower", kind: "box", center: [0, 900, 0], size: [8, 12, 8], fill: "porcelain" },
+      ],
+      cameras: [
+        { id: "near", name: "低", eye: [24, 18, 28], target: [0, 0, 0], fov: 45, rect: [0, 0, 0.5, 1] },
+        { id: "far", name: "高", eye: [24, 918, 28], target: [0, 900, 0], fov: 45, rect: [0.5, 0, 0.5, 1] },
+      ],
+    }
+  `)
+  const { page, errors } = await openStudio(t, dir, 1100, 680)
+  assert.equal(await page.locator(".frame").count(), 2)
+  await page.locator("#render-accumulate").click()
+  await page.locator("#render-time-flow").click()
+  const waitSamples = () => page.waitForFunction(
+    () => /静止 · [1-9]/.test(document.getElementById("render-status")?.textContent ?? ""),
+    null, { timeout: 45000 },
+  )
+  await waitSamples()
+  const time = page.locator("#render-time")
+  const paused = await time.inputValue()
+  const box = await page.locator(".frame").last().boundingBox()
+  assert(box)
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  for (let i = 0; i < 14; ++i) {
+    await page.mouse.move(box.x + box.width / 2 + (i + 1) * 4, box.y + box.height / 2)
+    await page.waitForTimeout(60)
+  }
+  await page.mouse.up()
+  await page.waitForFunction(value => document.querySelector<HTMLInputElement>("#render-time")!.value !== value, paused)
+  await waitSamples()
+  assert.equal(await page.locator("#render-time-flow").getAttribute("aria-pressed"), "true")
   assert.deepEqual(errors, [])
 })
