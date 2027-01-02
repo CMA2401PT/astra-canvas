@@ -157,9 +157,7 @@ class StudioApp {
           ? tierParam
           : undefined
       const samples = samplesParam ? Math.max(1, Math.min(256, Math.round(Number(samplesParam)))) : undefined
-      if (validTier || samples || Object.keys(overrides).length > 0) {
-        this.r2.setHeadlessOptions({ tier: validTier, samples, overrides })
-      }
+      this.r2.setHeadlessOptions({ tier: validTier, samples, overrides })
     }
     this.sync = new SyncClient({
       onStatus: () => this.renderSaveStatus(),

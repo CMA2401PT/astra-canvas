@@ -67,10 +67,10 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
     elevation: 47,
     directColor: "#fff9f0",
     autoSunColor: false,
-    directStrength: 1.18,
-    skyColor: "#e2efff",
-    skyStrength: 1.05,
-    exposureEV: 0.05,
+    directStrength: 1.2,
+    skyColor: "#f8faff",
+    skyStrength: 1.15,
+    exposureEV: 0.08,
     autoExposure: false,
     backdropMode: "sky",
     backdropColor: "#020d10",
@@ -85,14 +85,14 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
     time: 10.5,
     azimuth: 222,
     elevation: 50,
-    directColor: "#fff8f0",
+    directColor: "#fff8ee",
     autoSunColor: false,
-    directStrength: 1.12,
-    skyColor: "#eef4ff",
-    skyStrength: 1.05,
-    exposureEV: 0.0,
+    directStrength: 1.18,
+    skyColor: "#fffcf8",
+    skyStrength: 1.24,
+    exposureEV: 0.12,
     autoExposure: false,
-    backdropMode: "sky",
+    backdropMode: "paper",
     backdropColor: "#e4e9ed",
     fogEnabled: false,
     fogScale: 1,
@@ -107,10 +107,10 @@ export const LIGHTING_PRESETS: Record<Exclude<RenderPresetId, "scene" | "custom"
     elevation: 68,
     directColor: "#fffaf5",
     autoSunColor: false,
-    directStrength: 0.88,
-    skyColor: "#e4f4f8",
+    directStrength: 0.92,
+    skyColor: "#f0f7fa",
     skyStrength: 1.65,
-    exposureEV: 0.05,
+    exposureEV: 0.08,
     autoExposure: false,
     backdropMode: "ink",
     backdropColor: "#020d10",
@@ -259,7 +259,9 @@ export function resolveBackdropHex(
   if (mode === "ink") return "#020d10"
   if (mode === "paper") return "#e4e9ed"
   if (mode === "custom") return customHex
-  return environment === "ink" ? "#020d10" : undefined
+  if (environment === "ink") return "#020d10"
+  if (environment === "coast") return undefined
+  return "#e4e9ed"
 }
 
 export function sunDirection(settings: Pick<R2RenderSettings, "manualSun" | "azimuth" | "elevation" | "time">): [number, number, number] {

@@ -5,7 +5,11 @@ import { cameraRay, decodeRegion, encodeRegion } from "neomega-r2-core"
 import { palette } from "../src/scene/builtins.ts"
 import type { Camera } from "../src/scene/types.ts"
 import { SectionVolume, SECTION_VOL, sectionCell } from "../src/voxel/section.ts"
-import { compilePaletteTextureSet } from "../src/studio/viewport/r2-palette.ts"
+import {
+  compilePaletteTextureSet,
+  PALETTE_VARIANTS,
+} from "../src/studio/viewport/r2-palette.ts"
+import { resolveBackdropHex } from "../src/studio/viewport/r2-lighting.ts"
 import { astraCameraToR2 } from "../src/studio/viewport/r2-stage.ts"
 import { frameView } from "../src/studio/viewport/camera.ts"
 
@@ -97,4 +101,34 @@ test("astraCameraToR2 在正交、透视及侧栏偏心投影 ClearSpace 下与 
     assert(oDist < 1e-3, `origin mismatch: ${oDist}`)
     assert(dDist < 1e-5, `direction mismatch: ${dDist}`)
   }
+})
+
+test("体素材质编译保持四面墙水平 UV 走向、逐格明度变体、2 的幂次半砖纹样图集与展台底色还原", () => {
+  const compiled = compilePaletteTextureSet(palette, ["brick", "step", "rail", "glass"])
+  const { textureSet, hashes, variantHashes } = compiled
+  assert.equal(textureSet.catalog.water, 0, "无水场景不应误绑水体模型")
+  assert.equal(textureSet.info.atlasWidth & (textureSet.info.atlasWidth - 1), 0, "quad 图集宽必为 2 的幂")
+  assert.equal(textureSet.info.atlasHeight & (textureSet.info.atlasHeight - 1), 0, "quad 图集高必为 2 的幂")
+  assert(textureSet.info.atlasWidth >= 32 || textureSet.info.atlasHeight >= 32, "含纹样半砖/栏杆应写入独立图集瓦片")
+
+  // 有纹理的不透明砖块应生成多档逐格明度变体，而半透明玻璃保持单一哈希以剔除内接缝
+  const brickSet = new Set(variantHashes.subarray(0, PALETTE_VARIANTS))
+  assert.equal(brickSet.size, PALETTE_VARIANTS)
+  assert(brickSet.has(hashes[0]))
+  const glassSet = new Set(variantHashes.subarray(3 * PALETTE_VARIANTS, 4 * PALETTE_VARIANTS))
+  assert.equal(glassSet.size, 1)
+
+  // 检查完整立方体 ±X 面（face 0/1）与 ±Z 面（face 4/5）的 UV 仿射轴向：±X 交换 y/z 使砖缝保持水平
+  const fast = new Float32Array(textureSet.files.get("fast.bin")!)
+  assert.equal(fast[2], 0) // face 0 (-X): du_a = 0
+  assert(fast[3] > 0.9) // face 0 (-X): dv_a = 15/16
+  assert(fast[4] > 0.9) // face 0 (-X): du_b = 15/16
+  assert(fast[4 * 16 + 2] > 0.9) // face 4 (-Z): du_a = 15/16
+  assert.equal(fast[4 * 16 + 3], 0)
+
+  // 默认展台环境还原 #e4e9ed 画纸底色，ink 为深色，coast 为物理天空
+  assert.equal(resolveBackdropHex("scene", "#000000", undefined), "#e4e9ed")
+  assert.equal(resolveBackdropHex("scene", "#000000", "studio"), "#e4e9ed")
+  assert.equal(resolveBackdropHex("scene", "#000000", "ink"), "#020d10")
+  assert.equal(resolveBackdropHex("scene", "#000000", "coast"), undefined)
 })

@@ -41,9 +41,22 @@ import {
   resolveBackdropHex,
   type R2RenderSettings,
 } from "./r2-lighting.ts"
-import { compilePaletteTextureSet, type CompiledPalette } from "./r2-palette.ts"
+import {
+  compilePaletteTextureSet,
+  PALETTE_VARIANTS,
+  paletteVariantIndex,
+  type CompiledPalette,
+} from "./r2-palette.ts"
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v))
+
+/** 对称配对的 4× 旋转网格超采样偏移（前两样本与全部四样本质心均严格在像素中心 (0,0)，静止收敛零画面微跳）。 */
+const RGSS_4X: ReadonlyArray<[number, number, number]> = [
+  [-0.125, -0.375, 0.5],
+  [0.125, 0.375, 0.5],
+  [0.375, -0.125, 0.5],
+  [-0.375, 0.125, 0.5],
+]
 
 /** 把 Astra 相机（含避让侧栏的偏心投影 ClearSpace）精确换算为 r2-core 相机契约。 */
 export function astraCameraToR2(c: Camera, w: number, h: number, space?: ClearSpace): R2Camera {
@@ -251,7 +264,7 @@ class AstraDataSource implements DataSource {
     const sections: SectionBlocks[] = []
     if (state.mode === "voxel") {
       const pal = state.palette!
-      const { hashes, fenceHashes, solid } = pal
+      const { hashes, variantHashes, fenceHashes, solid } = pal
       const hasFences = fenceHashes.size > 0
       const materialAt = (x: number, y: number, z: number) => {
         const t = state.tiles.get(tileKeyOf(x >> SECTION_SHIFT, y >> SECTION_SHIFT, z >> SECTION_SHIFT))
@@ -279,15 +292,16 @@ class AstraDataSource implements DataSource {
           }
         } else {
           let tileHasFence = false
-          if (hasFences) {
-            for (let i = 0; i < matPalette.length; i++) {
-              if (matPalette[i] >= 0 && fenceHashes.has(matPalette[i])) {
-                tileHasFence = true
-                break
-              }
+          let tileHasVariants = false
+          for (let i = 0; i < matPalette.length; i++) {
+            const m = matPalette[i]
+            if (m < 0) continue
+            if (hasFences && fenceHashes.has(m)) tileHasFence = true
+            if (variantHashes[m * PALETTE_VARIANTS] !== variantHashes[m * PALETTE_VARIANTS + 1]) {
+              tileHasVariants = true
             }
           }
-          if (!tileHasFence) {
+          if (!tileHasFence && !tileHasVariants) {
             const localHashes = new Uint32Array(matPalette.length)
             for (let i = 0; i < matPalette.length; i++) {
               const m = matPalette[i]
@@ -304,14 +318,14 @@ class AstraDataSource implements DataSource {
                 blocks[p] = 0
                 continue
               }
-              const fHashes = fenceHashes.get(m)
-              if (!fHashes) {
-                blocks[p] = hashes[m]
-              } else {
-                const wx = bx + (p >> 8)
-                const wz = bz + ((p >> 4) & SECTION_MASK)
-                const wy = by + (p & SECTION_MASK)
+              const wx = bx + (p >> 8)
+              const wz = bz + ((p >> 4) & SECTION_MASK)
+              const wy = by + (p & SECTION_MASK)
+              const fHashes = tileHasFence ? fenceHashes.get(m) : undefined
+              if (fHashes) {
                 blocks[p] = fHashes[fenceMask(wx, wy, wz, m, materialAt, fenceHashes, solid)]
+              } else {
+                blocks[p] = variantHashes[m * PALETTE_VARIANTS + paletteVariantIndex(wx, wy, wz)]
               }
             }
           }
@@ -546,6 +560,7 @@ export class R2Viewport {
   private sampleSize: [number, number] = [0, 0]
   private idleGen = 0
   private idleRaf = 0
+  private idleTimer = 0
   private idleTarget?: IdleAccumTarget
   private photo: ActivePhotoJob | null = null
   private photoWaiting = false
@@ -696,26 +711,34 @@ export class R2Viewport {
       cancelAnimationFrame(this.idleRaf)
       this.idleRaf = 0
     }
+    if (this.idleTimer) {
+      clearTimeout(this.idleTimer)
+      this.idleTimer = 0
+    }
     this.gpu?.renderer.cancelAccumulation()
   }
 
-  private scheduleIdleAccumulation(target: IdleAccumTarget) {
+  /** 单视口静止后立即执行 4× RGSS 超采样抗锯齿（零编译等待），随后按需无缝衔接到软阴影漫反射累积。 */
+  private scheduleIdleRefinement(target: IdleAccumTarget) {
     if (this.disposed || this.photo || this.photoWaiting || this.headless) return
-    if (!this._settings.stillAccumulation) return
     if (!this.gpu) return
-    const renderer = this.gpu.renderer
-    if (!renderer.ready("accumulation")) {
-      void this.ensureTier("accumulation")
-      return
-    }
     this.idleTarget = target
     const gen = ++this.idleGen
-    const step = () => {
-      this.idleRaf = 0
+    let aaIndex = 0
+
+    const runPathAccumulation = () => {
       if (this.disposed || gen !== this.idleGen || !this._settings.stillAccumulation || this.photo || this.photoWaiting) return
       const gpu = this.gpu
       const job = this.idleTarget
       if (!gpu || !job) return
+      if (!gpu.renderer.ready("accumulation")) {
+        void this.ensureTier("accumulation").then(() => {
+          if (!this.disposed && gen === this.idleGen && this._settings.stillAccumulation) {
+            this.idleRaf = requestAnimationFrame(runPathAccumulation)
+          }
+        })
+        return
+      }
       const limit = this._settings.maxSamples
       if (limit > 0 && gpu.renderer.accumulated >= limit) {
         this.emitStatus()
@@ -729,7 +752,7 @@ export class R2Viewport {
         accumulate: true,
       })
       if (!rendered) {
-        this.idleRaf = requestAnimationFrame(step)
+        this.idleRaf = requestAnimationFrame(runPathAccumulation)
         return
       }
       void gpu.renderer.frameDone.then(() => {
@@ -742,11 +765,132 @@ export class R2Viewport {
         }
         this.emitStatus()
         if (limit === 0 || gpu.renderer.accumulated < limit) {
-          this.idleRaf = requestAnimationFrame(step)
+          this.idleRaf = requestAnimationFrame(runPathAccumulation)
         }
       })
     }
-    this.idleRaf = requestAnimationFrame(step)
+
+    const stepAA = () => {
+      this.idleRaf = 0
+      if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
+      const gpu = this.gpu
+      const job = this.idleTarget
+      if (!gpu || !job) return
+      if (this._settings.stillAccumulation && gpu.renderer.ready("accumulation")) {
+        runPathAccumulation()
+        return
+      }
+      const k = aaIndex
+      const rendered = gpu.renderer.render(job.r2Cam, {
+        ...job.lighting,
+        width: job.sampleW,
+        height: job.sampleH,
+        tier: job.tier,
+        aaSample: k,
+        jitter: RGSS_4X[k],
+      })
+      if (!rendered) {
+        this.idleRaf = requestAnimationFrame(stepAA)
+        return
+      }
+      aaIndex++
+      void gpu.renderer.frameDone.then(() => {
+        if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
+        // 对称成对提交（k===1 为 2×AA，k===3 为 4×RGSS），保证像平面质心零偏移
+        if (k === 1 || k === RGSS_4X.length - 1) {
+          const frame = gpu.renderer.frame
+          if (frame) {
+            this.blitToDisplay(gpu, job.scene.environment, job.pixelW, job.pixelH, [
+              { view: frame.color.createView(), vx: job.vx, vy: job.vy, vw: job.vw, vh: job.vh },
+            ])
+          }
+        }
+        if (aaIndex < RGSS_4X.length) {
+          this.idleRaf = requestAnimationFrame(stepAA)
+        } else if (this._settings.stillAccumulation) {
+          this.idleRaf = requestAnimationFrame(runPathAccumulation)
+        } else {
+          this.emitStatus()
+        }
+      })
+    }
+
+    if (this._settings.stillAccumulation && !this.gpu.renderer.ready("accumulation")) {
+      void this.ensureTier("accumulation")
+    }
+    this.idleRaf = requestAnimationFrame(stepAA)
+  }
+
+  /** 多视口布局在镜头静止后自动补齐一次 4× RGSS 超采样合成。 */
+  private scheduleMultiViewIdleAA(
+    scene: R2SceneState,
+    lighting: LightingOptions,
+    activeTier: PreviewTier,
+    pixelW: number,
+    pixelH: number,
+    dpr: number,
+    scaleFactor: number,
+    views: R2ViewRect[],
+  ) {
+    if (this.disposed || this.photo || this.photoWaiting || this.headless) return
+    const gen = ++this.idleGen
+    this.idleTimer = window.setTimeout(() => {
+      this.idleTimer = 0
+      if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
+      void this.enqueue(async () => {
+        if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting || !this.gpu) return
+        const gpu = this.gpu
+        const { renderer } = gpu
+        const device = renderer.device
+        const tempTextures: GPUTexture[] = []
+        const blits: Array<{ view: GPUTextureView; vx: number; vy: number; vw: number; vh: number }> = []
+        try {
+          for (let i = 0; i < views.length; i++) {
+            if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
+            const v = views[i]
+            const vx = Math.max(0, Math.round(v.x * dpr))
+            const vy = Math.max(0, Math.round(v.y * dpr))
+            const vw = Math.max(1, Math.min(pixelW - vx, Math.round(v.w * dpr)))
+            const vh = Math.max(1, Math.min(pixelH - vy, Math.round(v.h * dpr)))
+            const scale = Math.min(scaleFactor, renderer.maxTextureSize / Math.max(vw, vh))
+            const sampleW = Math.max(1, Math.round(vw * scale))
+            const sampleH = Math.max(1, Math.round(vh * scale))
+            const r2Cam = astraCameraToR2(v.camera, v.w, v.h, v.space)
+            for (let k = 0; k < RGSS_4X.length; k++) {
+              if (this.disposed || gen !== this.idleGen || this.photo || this.photoWaiting) return
+              await renderer.render(r2Cam, {
+                ...lighting,
+                width: sampleW,
+                height: sampleH,
+                tier: activeTier,
+                aaSample: k,
+                jitter: RGSS_4X[k],
+                synchronize: true,
+              })
+            }
+            const frame = renderer.frame
+            if (!frame) continue
+            const copy = device.createTexture({
+              size: [frame.width, frame.height],
+              format: frame.color.format,
+              usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
+            })
+            tempTextures.push(copy)
+            const enc = device.createCommandEncoder()
+            enc.copyTextureToTexture({ texture: frame.color }, { texture: copy }, [frame.width, frame.height])
+            device.queue.submit([enc.finish()])
+            blits.push({ view: copy.createView(), vx, vy, vw, vh })
+          }
+          if (!this.disposed && gen === this.idleGen && !this.photo && !this.photoWaiting && blits.length === views.length) {
+            this.blitToDisplay(gpu, scene.environment, pixelW, pixelH, blits)
+            await device.queue.onSubmittedWorkDone()
+            this.emitStatus()
+          }
+        } finally {
+          for (const t of tempTextures) t.destroy()
+        }
+      })
+    }, 64)
   }
 
   async togglePhotoCapture(camera: Camera, cssWidth: number, cssHeight: number, title: string): Promise<void> {
@@ -844,8 +988,8 @@ export class R2Viewport {
       name,
       supersample,
       finishing: false,
-      pixelW: Math.max(1, Math.round(cssWidth * Math.min(devicePixelRatio, 2))),
-      pixelH: Math.max(1, Math.round(cssHeight * Math.min(devicePixelRatio, 2))),
+      pixelW: Math.max(1, Math.round(cssWidth * Math.min(devicePixelRatio, 3))),
+      pixelH: Math.max(1, Math.round(cssHeight * Math.min(devicePixelRatio, 3))),
     }
     this.emitStatus()
     this.pumpPhoto()
@@ -1084,9 +1228,10 @@ export class R2Viewport {
     const headlessTier = this.headless?.tier
     const headlessSamples = Math.max(1, Math.round(this.headless?.samples ?? 1))
 
-    // 热路径：单视口、非无头特殊档、场景/材质与目标着色档已就绪时，零 await 同步提交渲染与复制。
+    // 热路径：单视口、非无头渲染模式、场景/材质与目标着色档已就绪时，零 await 同步提交首帧并在静止时启动 4×RGSS。
     if (
       this.gpu &&
+      !this.headless &&
       !headlessTier &&
       headlessSamples === 1 &&
       this.currentScene === scene &&
@@ -1118,25 +1263,21 @@ export class R2Viewport {
             { view: frame.color.createView(), vx, vy, vw, vh },
           ])
         }
-        if (s.stillAccumulation) {
-          this.scheduleIdleAccumulation({
-            scene,
-            textureKey,
-            r2Cam,
-            lighting,
-            pixelW,
-            pixelH,
-            vx,
-            vy,
-            vw,
-            vh,
-            sampleW,
-            sampleH,
-            tier: activeTier,
-          })
-        } else {
-          this.emitStatus()
-        }
+        this.scheduleIdleRefinement({
+          scene,
+          textureKey,
+          r2Cam,
+          lighting,
+          pixelW,
+          pixelH,
+          vx,
+          vy,
+          vw,
+          vh,
+          sampleW,
+          sampleH,
+          tier: activeTier,
+        })
         return this.enqueue(async () => {
           await Promise.all([gpu.renderer.frameDone, gpu.renderer.device.queue.onSubmittedWorkDone()])
         })
@@ -1219,6 +1360,18 @@ export class R2Viewport {
                 synchronize: true,
               })
             }
+          } else if (this.headless) {
+            for (let k = 0; k < RGSS_4X.length; k++) {
+              await renderer.render(r2Cam, {
+                ...lighting,
+                width: sampleW,
+                height: sampleH,
+                tier: activeTier,
+                aaSample: k,
+                jitter: RGSS_4X[k],
+                synchronize: true,
+              })
+            }
           } else {
             await renderer.render(r2Cam, {
               ...lighting,
@@ -1232,7 +1385,7 @@ export class R2Viewport {
           if (!frame) continue
           if (views.length === 1) {
             blits.push({ view: frame.color.createView(), vx, vy, vw, vh })
-            if (s.stillAccumulation && !headlessTier) {
+            if (!this.headless) {
               singleIdle = {
                 scene,
                 textureKey,
@@ -1265,8 +1418,11 @@ export class R2Viewport {
 
         this.blitToDisplay(gpu, scene.environment, pixelW, pixelH, blits)
         await device.queue.onSubmittedWorkDone()
-        if (singleIdle) this.scheduleIdleAccumulation(singleIdle)
-        else this.emitStatus()
+        if (singleIdle) this.scheduleIdleRefinement(singleIdle)
+        else if (!this.headless && views.length > 1) {
+          this.scheduleMultiViewIdleAA(scene, lighting, activeTier, pixelW, pixelH, dpr, s.resolution, views)
+          this.emitStatus()
+        } else this.emitStatus()
       } finally {
         for (const t of tempTextures) t.destroy()
       }
@@ -1476,13 +1632,17 @@ export class R2Viewport {
       const lighting = buildLightingOptions(this.effectiveSettings(scene.environment), scene.environment, scene.bounds, 0)
       const r2Cam = astraCameraToR2(camera, width, height)
       const activeTier: PreviewTier = renderer.ready(this._settings.tier) ? this._settings.tier : this.shownTier
-      await renderer.render(r2Cam, {
-        ...lighting,
-        width,
-        height,
-        tier: activeTier,
-        synchronize: true,
-      })
+      for (let k = 0; k < RGSS_4X.length; k++) {
+        await renderer.render(r2Cam, {
+          ...lighting,
+          width,
+          height,
+          tier: activeTier,
+          aaSample: k,
+          jitter: RGSS_4X[k],
+          synchronize: true,
+        })
+      }
       const pixels = await renderer.pixels()
       if (!pixels.length || this.disposed) return undefined
       const offscreen = document.createElement("canvas")

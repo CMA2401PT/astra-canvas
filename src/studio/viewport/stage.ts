@@ -99,7 +99,7 @@ export class Stage {
     this.renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = T.PCFShadowMap
-    this.renderer.setPixelRatio(rendering ? 1 : Math.min(devicePixelRatio, 2))
+    this.renderer.setPixelRatio(rendering ? 1 : Math.min(devicePixelRatio, 3))
     this.renderer.setClearColor(0x122a50)
     this.renderer.domElement.addEventListener("webglcontextrestored", () => {
       this.painted = undefined
@@ -332,7 +332,7 @@ export class Stage {
     }
 
     if (scene.r2) {
-      const dpr = this.rendering ? 1 : Math.min(devicePixelRatio, 2)
+      const dpr = this.rendering ? 1 : Math.min(devicePixelRatio, 3)
       const key = JSON.stringify([
         "r2",
         scene.r2.id,
