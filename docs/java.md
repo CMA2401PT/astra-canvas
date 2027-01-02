@@ -74,15 +74,17 @@ AstraCanvas 把视觉创作与 Minecraft 方块选材解耦：填充函数只输
 
 要在 WorldEdit 中使用，把文件放进对应的 `schematics` 目录，用 `//schem load forms.schem` 加载。用 `//paste -n` 检查范围，再用 `//paste -a` 跳过空气。其他方块仍会覆盖目标位置，请先在测试区域确认。详见 [WorldEdit 剪贴板说明](https://worldedit.enginehub.org/en/latest/usage/clipboard/)。
 
-文件采用 [Sponge Schematic v3](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md) 的 GZip 大端 NBT。与本机 R3 资源对应的目标为 [Java 26.3](https://minecraft.wiki/w/Java_Edition_26.3)，`DataVersion=5023`。旧版本可能缺少部分方块。导出内容为方块和状态，不包含实体、生物群系、箱子物品、告示牌文字或完整存档。游戏中的重力、流水、植物存活和邻居更新可能改变造型。
+文件采用 [Sponge Schematic v3](https://github.com/SpongePowered/Schematic-Specification/blob/master/versions/schematic-3.md) 的 GZip 大端 NBT。与默认资源对应的目标为 [Java 26.3](https://minecraft.wiki/w/Java_Edition_26.3)，`DataVersion=5023`。旧版本可能缺少部分方块。导出内容为方块和状态，不包含实体、生物群系、箱子物品、告示牌文字或完整存档。游戏中的重力、流水、植物存活和邻居更新可能改变造型。
 
 大地图直接按 16³ 调色板分块（`SectionTile`）扫描并分段压缩空气与均匀块，零稀疏哈希表开销。文件格式要求每一边不超过 65,535 格，编码后的方块数据不超过 2,147,483,647 字节。即使文件压缩后很小，读取端仍可能按包围盒体积申请内存。建议先用单个建筑测试粘贴，再导入整座城市。
 
-导出后可以用 R3 直接打开 `.schem`，检查方块和朝向。
+导出后可以在工作台重新导入 `.schem`，检查方块和朝向。
 
 ## 资源和精度
 
-模型与体素创作不需要游戏资源。Java 预览、查找和导出使用配套的本地 R3 `render.zip` 和 `tables.zip`。将两个文件放入仓库下的 `.astra/java/`，或设置 `ASTRA_JAVA_ASSETS` 为存放它们的目录。服务按环境变量、`.astra/java/`、同级 `../bricks-r3/r3-world/assets/` 的顺序查找。更换资源后重启工作台。仓库与作品包均不附带这些压缩包。
+模型与体素创作不需要游戏资源。Java 预览、查找和导出需要同版本的方块表 `tables.zip` 与浏览器默认材质包 `default-materials.zip`。也可用包含 `browser-materials/default-materials.zip` 的配套 `render.zip` 代替独立材质包。
+
+将两份文件放入仓库下的 `.astra/java/`，或设置 `ASTRA_JAVA_ASSETS` 为存放它们的目录。服务优先使用环境变量指定的目录，同一目录中的独立材质包优先于合集。更换资源后重启工作台。仓库与作品包均不附带这些压缩包。
 
 这套资源将朝向、连接等状态归到 1,279 种可预览的方块名下。视图使用资源中的模型、纹理和透明区域。实际光照、着色、透明层的遮挡和部分连接与游戏可能有差异。当前不模拟方块更新、流体或红石，也不会自动补齐门的另一半。
 

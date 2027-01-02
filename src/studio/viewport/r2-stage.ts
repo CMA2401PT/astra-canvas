@@ -1,5 +1,6 @@
 /// <reference types="@webgpu/types" />
 import * as T from "three"
+import { createColorPass, type ColorFilter, type ColorPass } from "neomega-r2-color"
 import {
   cameraRay,
   createRenderer,
@@ -12,6 +13,7 @@ import {
   type Camera as R2Camera,
   type CaptureSession,
   type DataSource,
+  type FrameOutput,
   type LightingOptions,
   type PreviewTier,
   type Renderer,
@@ -511,6 +513,7 @@ export function sceneVerticalRange(bounds: T.Box3): VerticalRange {
 }
 
 interface GPUContext {
+  colors: ColorPass[]
   renderer: Renderer
   session: WorldSession
   source: AstraDataSource
@@ -576,6 +579,8 @@ export class R2Viewport {
   private readonly clock = new PreviewClock()
   private lastAnimationDraw = -Infinity
   private idleCaptures: CaptureSession[] = []
+  private previewTargets: IdleAccumTarget[] = []
+  private comparing = false
   private photo: ActivePhotoJob | null = null
   private photoWaiting = false
   private photoRaf = 0
@@ -591,6 +596,7 @@ export class R2Viewport {
 
   onStatusChange?: (status: R2RenderStatus) => void
   onRepaintNeeded?: () => void
+  onPreviewFrame?: (device: GPUDevice, frame: FrameOutput) => void
   onPhotoDownload?: (blob: Blob, name: string) => void
 
   get settings(): R2RenderSettings {
@@ -690,6 +696,44 @@ export class R2Viewport {
     this.emitStatus()
   }
 
+  setFilter(filter?: ColorFilter) {
+    this._settings = { ...this._settings, filter }
+  }
+
+  compareFilter(pressed: boolean) {
+    this.comparing = pressed
+    this.refreshFilter()
+  }
+
+  /** 每个同时显示的视口保留独立输出，避免多相机合成时覆盖前一个视口。 */
+  private graded(gpu: GPUContext, frame: FrameOutput, index = 0, preview = true) {
+    const device = gpu.renderer.device
+    if (preview && index === 0) this.onPreviewFrame?.(device, frame)
+    if (preview && this.comparing) return frame.color
+    while (gpu.colors.length <= index) gpu.colors.push(createColorPass(device))
+    return gpu.colors[index].apply(frame, this._settings.filter).color
+  }
+
+  /** 只重新合成已完成的 HDR 帧，调色和按住对比都保留原来的采样历史。 */
+  refreshFilter() {
+    const gpu = this.gpu
+    if (!gpu || this.disposed || this.isCapturing) return
+    const targets = this.previewTargets
+    const frames = targets.map((_, i) =>
+      targets.length === 1 ? gpu.renderer.frame : this.idleCaptures[i]?.frame,
+    )
+    if (!targets.length || frames.some(frame => !frame)) {
+      this._settingsVersion++
+      this.onRepaintNeeded?.()
+      return
+    }
+    const first = targets[0]
+    const blits = targets.map(({ vx, vy, vw, vh }, i) => ({
+      view: this.graded(gpu, frames[i]!, i).createView(), vx, vy, vw, vh,
+    }))
+    this.blitToDisplay(gpu, first.scene.environment, first.pixelW, first.pixelH, blits)
+  }
+
   private ensureTier(tier: Tier): Promise<void> {
     if (!this.gpu) return Promise.resolve()
     const renderer = this.gpu.renderer
@@ -724,6 +768,7 @@ export class R2Viewport {
     this.idleGen++
     for (const capture of this.idleCaptures) capture.dispose()
     this.idleCaptures = []
+    this.previewTargets = []
     if (this.idleRaf) {
       cancelAnimationFrame(this.idleRaf)
       this.idleRaf = 0
@@ -754,6 +799,7 @@ export class R2Viewport {
   private scheduleIdleRefinement(target: IdleAccumTarget) {
     if (this.disposed || this.photo || this.photoWaiting || this.headless) return
     if (!this.gpu) return
+    this.previewTargets = [target]
     if (!this._settings.stillAccumulation) {
       this.emitStatus()
       return
@@ -794,7 +840,7 @@ export class R2Viewport {
         const frame = gpu.renderer.frame
         if (frame) {
           this.blitToDisplay(gpu, job.scene.environment, job.pixelW, job.pixelH, [
-            { view: frame.color.createView(), vx: job.vx, vy: job.vy, vw: job.vw, vh: job.vh },
+            { view: this.graded(gpu, frame).createView(), vx: job.vx, vy: job.vy, vw: job.vw, vh: job.vh },
           ])
         }
         this.emitStatus()
@@ -810,6 +856,7 @@ export class R2Viewport {
   /** 多视口各用一份采样历史，避免切换相机时混入上一视口的颜色。 */
   private scheduleMultiViewAccumulation(targets: IdleAccumTarget[]) {
     if (!this._settings.stillAccumulation || !targets.length || this.headless || this.isCapturing) return
+    this.previewTargets = targets
     const gen = ++this.idleGen
     const step = () => {
       const gpu = this.gpu
@@ -827,7 +874,7 @@ export class R2Viewport {
         if (samples > displayed) {
           const first = targets[0]
           const blits = targets.map(({ vx, vy, vw, vh }, i) => ({
-            view: this.idleCaptures[i].frame!.color.createView(), vx, vy, vw, vh,
+            view: this.graded(gpu, this.idleCaptures[i].frame!, i).createView(), vx, vy, vw, vh,
           }))
           this.blitToDisplay(gpu, first.scene.environment, first.pixelW, first.pixelH, blits)
           displayed = samples
@@ -965,7 +1012,7 @@ export class R2Viewport {
       }
       if (job.capture.frame) {
         this.blitToDisplay(gpu, scene.environment, job.pixelW, job.pixelH, [
-          { view: job.capture.frame.color.createView(), vx: 0, vy: 0, vw: job.pixelW, vh: job.pixelH },
+          { view: this.graded(gpu, job.capture.frame).createView(), vx: 0, vy: 0, vw: job.pixelW, vh: job.pixelH },
         ])
       }
       this.emitStatus()
@@ -988,7 +1035,9 @@ export class R2Viewport {
     }
     try {
       if (download && job.capture.frame && this.gpu) {
-        const blob = await this.readTextureToPNG(this.gpu.renderer.device, job.capture.frame.color)
+        const color = this.graded(this.gpu, job.capture.frame, 0, false)
+        const canvas = await this.readTexture(this.gpu.renderer.device, color)
+        const blob = canvas && await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/png"))
         if (blob) this.onPhotoDownload?.(blob, job.name)
       }
     } catch (err) {
@@ -1005,7 +1054,7 @@ export class R2Viewport {
     }
   }
 
-  private async readTextureToPNG(device: GPUDevice, texture: GPUTexture): Promise<Blob | null> {
+  private async readTexture(device: GPUDevice, texture: GPUTexture) {
     const w = texture.width
     const h = texture.height
     const row = w * 4
@@ -1042,7 +1091,7 @@ export class R2Viewport {
     const ctx2d = offscreen.getContext("2d")
     if (!ctx2d) return null
     ctx2d.putImageData(new ImageData(new Uint8ClampedArray(packed.buffer, packed.byteOffset, packed.byteLength), w, h), 0, 0)
-    return new Promise((resolve) => offscreen.toBlob((blob) => resolve(blob), "image/png"))
+    return offscreen
   }
 
   private blitToDisplay(
@@ -1120,7 +1169,7 @@ export class R2Viewport {
 
       const source = new AstraDataSource()
       const session = new WorldSession(renderer, source, { registry: new ObjectRegistry() })
-      const bundle: GPUContext = { renderer, session, source, ctx, format, blitPipeline, blitSampler }
+      const bundle: GPUContext = { renderer, session, source, ctx, format, blitPipeline, blitSampler, colors: [] }
       this.gpu = bundle
       return bundle
     })().catch((e) => {
@@ -1188,6 +1237,9 @@ export class R2Viewport {
       return pose
     })
     this.lastRenderArgs = { scene, textureKey, canvasW, canvasH, dpr, views }
+    if (this.gpu && this.gpu.colors.length > views.length) {
+      for (const pass of this.gpu.colors.splice(views.length)) pass.dispose()
+    }
     this.cancelIdleAccumulation()
 
     const s = this.effectiveSettings(scene.environment)
@@ -1226,7 +1278,7 @@ export class R2Viewport {
         const frame = gpu.renderer.frame
         if (frame) {
           this.blitToDisplay(gpu, scene.environment, pixelW, pixelH, [
-            { view: frame.color.createView(), vx, vy, vw, vh },
+            { view: this.graded(gpu, frame).createView(), vx, vy, vw, vh },
           ])
         }
         this.scheduleIdleRefinement({
@@ -1337,20 +1389,21 @@ export class R2Viewport {
           }
           const frame = renderer.frame
           if (!frame) continue
-          if (!this.headless && s.stillAccumulation) {
+          if (!this.headless && (s.stillAccumulation || views.length === 1)) {
             targets.push({ scene, textureKey, r2Cam, lighting, pixelW, pixelH, vx, vy, vw, vh, sampleW, sampleH, tier: activeTier })
           }
+          const color = this.graded(gpu, frame, i, !this.headless)
           if (views.length === 1) {
-            blits.push({ view: frame.color.createView(), vx, vy, vw, vh })
+            blits.push({ view: color.createView(), vx, vy, vw, vh })
           } else {
             const copy = device.createTexture({
               size: [frame.width, frame.height],
-              format: frame.color.format,
+              format: color.format,
               usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.TEXTURE_BINDING,
             })
             tempTextures.push(copy)
             const enc = device.createCommandEncoder()
-            enc.copyTextureToTexture({ texture: frame.color }, { texture: copy }, [frame.width, frame.height])
+            enc.copyTextureToTexture({ texture: color }, { texture: copy }, [frame.width, frame.height])
             device.queue.submit([enc.finish()])
             blits.push({ view: copy.createView(), vx, vy, vw, vh })
           }
@@ -1570,16 +1623,10 @@ export class R2Viewport {
           synchronize: true,
         })
       }
-      const pixels = await renderer.pixels()
-      if (!pixels.length || this.disposed) return undefined
-      const offscreen = document.createElement("canvas")
-      offscreen.width = width
-      offscreen.height = height
-      const ctx2d = offscreen.getContext("2d")
-      if (!ctx2d) return undefined
-      const img = new ImageData(new Uint8ClampedArray(pixels.buffer, pixels.byteOffset, pixels.byteLength), width, height)
-      ctx2d.putImageData(img, 0, 0)
-      return offscreen.toDataURL(mime, quality)
+      if (!renderer.frame || this.disposed) return undefined
+      const color = this.graded(gpu, renderer.frame, 0, false)
+      const canvas = await this.readTexture(renderer.device, color)
+      return canvas?.toDataURL(mime, quality)
     })
   }
 
@@ -1593,6 +1640,7 @@ export class R2Viewport {
     this.photo?.capture.dispose()
     this.photo = null
     if (this.gpu) {
+      for (const pass of this.gpu.colors) pass.dispose()
       this.gpu.session.dispose()
       this.gpu.renderer.dispose()
       this.gpu = undefined

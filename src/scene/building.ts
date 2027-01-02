@@ -1,3 +1,4 @@
+import type { ColorFilter } from "./filter.ts"
 import { seedFor } from "../geometry/math.ts"
 import type { Bounds } from "../geometry/bounds.ts"
 import type { Camera, Common, Environment, Fills, Leaf, Palette, Transform, Project } from "./types.ts"
@@ -39,6 +40,7 @@ export interface Building {
   selection?: string
   cameras?: Camera[]
   environment?: Environment
+  filter?: ColorFilter
   /** Reusable designs offered in the editor's insertion menu. */
   parcel?: { min?: number; max?: number }
   catalog?: Record<string, Building>

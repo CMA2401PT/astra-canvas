@@ -1,3 +1,4 @@
+import type { ColorFilter } from "neomega-r2-color"
 import * as T from "three"
 import type { LightingOptions, PreviewTier } from "neomega-r2-core"
 import type { Project } from "../../scene/types.ts"
@@ -7,6 +8,7 @@ export type BackdropMode = "scene" | "sky" | "ink" | "paper" | "custom"
 export type FlySpeedSetting = "auto" | 16 | 32 | 64 | 128 | 256
 
 export interface R2RenderSettings {
+  filter?: ColorFilter
   tier: PreviewTier
   stillAccumulation: boolean
   maxSamples: number

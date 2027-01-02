@@ -3,6 +3,8 @@ import { test } from "node:test"
 import { readFile } from "node:fs/promises"
 import {
   defineBuilding,
+  FILTER_PRESETS,
+  defineFilter,
   place,
   lots,
   composeProject,
@@ -209,4 +211,14 @@ test("单文件、子树参数试验和无头求值不覆盖编辑文件", async
   assert.equal(trial.bounds.size[1], 20)
   assert.deepEqual(rasterize(trial.project).cells, rasterize(file.project).cells)
   assert.equal(await readFile(path, "utf8"), raw)
+})
+
+test("作品滤镜由修改层覆盖，组装时验证并隔离滤镜文档", () => {
+  const original = defineFilter("晨光", { basic: { temperature: 15 } })
+  const source = { ...city, filter: original }
+  assert.deepEqual(composeProject(source).project.scene.filter, original)
+  const scene = composeProject(source, { filter: FILTER_PRESETS[1] }).project.scene
+  assert.deepEqual(scene.filter, FILTER_PRESETS[1])
+  assert.notEqual(scene.filter, FILTER_PRESETS[1])
+  assert.throws(() => composeProject(source, { filter: { ...original, strength: 2 } }), /强度/)
 })

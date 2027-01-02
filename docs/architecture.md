@@ -83,7 +83,7 @@ flowchart LR
 | `src/geometry/` | 浏览器 & Node | 基础数学与变换（`math.ts`）、包围盒与支撑函数（`bounds.ts`）、曲线/三角化（`curves.ts`）、放样与 Bézier 曲面（`forms.ts`）、CSG（`csg.ts`）、OBJ/MTL 导入（`obj.ts`） |
 | `src/scene/` | 浏览器 & Node | 公开建模接口（`building.ts`）、作用域资产（`assets.ts`）、装配展开器（`assembly.ts`）、编辑层与笔触绑定（`document.ts`）、地块排布（`lots.ts`）、内置色样/填充（`builtins.ts`）、类型（`types.ts`） |
 | `src/voxel/` | 浏览器 & Node | 16³ XZY 调色板分块卷（`section.ts`）、几何图元碰撞与距离（`primitives.ts`）、扫描线与立柱快写光栅化（`raster.ts`）、16³ 游程分块合成与增量缓存（`chunks.ts`） |
-| `src/java/` | 核心浏览器安全；文件/导出仅 Node | R3 资源解析（`resources.ts`, `models.ts`）、色彩与属性工具（`color.ts`）、中文词典与目录检索（`labels.ts`, `catalog.ts`）、基于 `SectionTile` 的绑定与四向连接投影（`bindings.ts`, `files.ts`）、Sponge v3 导出（`schematic.ts`, `sponge.ts`） |
+| `src/java/` | 核心浏览器安全；文件/导出仅 Node | Java 方块表与浏览器材质包解析（`resources.ts`, `models.ts`）、色彩与属性工具（`color.ts`）、中文词典与目录检索（`labels.ts`, `catalog.ts`）、基于 `SectionTile` 的绑定与四向连接投影（`bindings.ts`, `files.ts`）、Sponge v3 导出（`schematic.ts`, `sponge.ts`） |
 | `src/workspace/` | `sources.ts` 通用；其余仅 Node | 路径与库配置（`paths.ts`）、文件系统原语（`fs.ts`）、esbuild 虚拟打包（`bundle.ts`）、文档加载与快照（`load.ts`）、目录扫描（`catalog.ts`）、打包与模型导入（`package.ts`） |
 | `src/server/` | Node | 静态资源构建（`client.ts`）、多标签页本地 HTTP 服务与导出线程（`server.ts`, `export-worker.ts`）、Playwright 无头出图（`render.ts`） |
 | `src/cli/` | Node | 子命令分发（`main.ts`）、求值报告（`evaluate.ts`）、方块检索与绑定（`java.ts`）、输出写入（`output.ts`）、`new` 模板（`starter/`） |

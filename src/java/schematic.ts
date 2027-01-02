@@ -15,7 +15,7 @@ import { readBindings } from "./files.ts"
 import { javaResources } from "./resources.ts"
 import { DATA_VERSION, encodeSchematic, volumeOf, type Schematic } from "./sponge.ts"
 
-// The fixed R3 state tables omit waterlogged. Restore the Java 26.3 default
+// The Java state tables omit waterlogged. Restore the Java 26.3 default
 // once per palette entry so readers need not guess missing properties.
 const wet = /_coral(?:_wall_fan|_fan)?$|^(conduit|sea_pickle)$/
 const dryFamilies =

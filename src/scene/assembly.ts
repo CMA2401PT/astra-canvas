@@ -1,3 +1,4 @@
+import { readFilter } from "./filter.ts"
 import { Assets, namespace } from "./assets.ts"
 import { connectRoads } from "./roads.ts"
 import { boundsOf, frameBounds, type Bounds } from "../geometry/bounds.ts"
@@ -84,6 +85,7 @@ class Assembler {
           seed: root.seed!,
           parts: [root],
           environment: source.environment,
+          filter: source.filter,
           cameras: structuredClone(source.cameras ?? []),
         },
       }
@@ -106,6 +108,8 @@ class Assembler {
     if (this.layer.added) scene.parts.push(...structuredClone(this.layer.added).map((p) => this.visitStatic(p)))
     this.checkPainted(project)
     if (this.linked) connectRoads(scene.parts, this.warnings)
+    const filter = this.layer.filter ?? scene.filter
+    if (filter !== undefined) scene.filter = readFilter(filter)
     if (this.layer.cameras) scene.cameras = structuredClone(this.layer.cameras)
     for (const id of this.changed.keys()) this.warnings.push("修改对应的部件已不存在 " + id)
 

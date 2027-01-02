@@ -98,6 +98,7 @@
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="light">光照</button>
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="atmosphere">大气</button>
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="quality">画质</button>
+        <button class="render-tab" role="tab" aria-selected="false" data-render-tab="filter">滤镜</button>
         <button class="render-tab" role="tab" aria-selected="false" data-render-tab="output">输出</button>
       </div>
       <div class="render-tab-body" id="render-panel-camera" role="tabpanel">
@@ -258,6 +259,10 @@
           </select>
         </label>
         <p class="render-note">采样分辨率控制视口清晰度。提高倍率会增加显卡负载。照片和导出的尺寸可在「输出」中单独设置。</p>
+      </div>
+      <div class="render-tab-body" id="render-panel-filter" role="tabpanel" hidden>
+        <button id="render-filter-save" title="将当前滤镜保存到修改层，命令行渲染时也会使用">保存滤镜到作品</button>
+        <div id="render-filter-editor"></div>
       </div>
       <div class="render-tab-body" id="render-panel-output" role="tabpanel" hidden>
         <label class="render-field">

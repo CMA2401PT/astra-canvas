@@ -14,6 +14,7 @@
   },
   "scripts": {
     "check": "tsc --noEmit",
+    "update:r2": "node tools/update-r2.mjs",
     "test": "node --test tests_ts/*.test.ts",
     "canvas": "node src/cli/main.ts",
     "start": "node src/cli/main.ts studio",
@@ -29,7 +30,8 @@
     "esbuild": "^0.28.2",
     "fflate": "^0.8.4",
     "lucide": "^1.96.0",
-    "neomega-r2-core": "file:../neomega-r2/r2-core",
+    "neomega-r2-color": "file:vendor/neomega-r2-color-0.1.0-312af8551f21.tgz",
+    "neomega-r2-core": "file:vendor/neomega-r2-core-0.1.0-efddc53ddaec.tgz",
     "playwright-core": "^1.66.1",
     "three": "^0.188.0",
     "three-bvh-csg": "^0.0.19",

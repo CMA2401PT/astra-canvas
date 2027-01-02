@@ -97,4 +97,19 @@ npm run check
 npm test
 ```
 
+### 作品调色
+
+在工作台打开「渲染设置 → 滤镜」即可调整预览，拍照和截图使用当前滤镜。「保存滤镜到作品」将滤镜写入修改层，下次打开和命令行渲染会自动使用。面板内「我的滤镜」只保存在本机。模型编辑的辅助线和标注保持原色。
+
+在作品脚本中也可将以下值传给 `defineBuilding` 的 `filter` 字段。已导出的滤镜 JSON 对象可以用 `readFilter` 读取。修改层中保存的滤镜优先于源文件。
+
+```ts
+import { defineFilter } from "astra-canvas"
+
+const filter = defineFilter("晨光", {
+  basic: { exposure: -0.2, temperature: 15 },
+  curves: { master: [[0, 0], [0.5, 0.57], [1, 1]] },
+})
+```
+
 完整架构与创作手册请查阅 **[`docs/README.md`](docs/README.md)**；离线三维漫游打包与 Minecraft 存档导出辅助工具位于 `tools/visit/` 与 `tools/minecraft/`。

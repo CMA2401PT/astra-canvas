@@ -139,3 +139,5 @@ export {
   subtree,
   type Layer,
 } from "./engine.ts"
+
+export { defineFilter, FILTER_PRESETS, readFilter, type ColorFilter, type FilterOptions } from "./scene/filter.ts"

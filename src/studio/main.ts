@@ -323,6 +323,9 @@ class StudioApp {
       this.source = next
       this.units = module.__astraUnits
       this.sync.accept(snapshot)
+      if (first || this.filterChanged(composed.project.scene.filter)) {
+        this.r2.setFilter(composed.project.scene.filter)
+      }
       this.doc = composed
       this.layer = layer
       if (this.rendering) this.solo = snapshot.solo
@@ -518,6 +521,11 @@ class StudioApp {
     return cameras?.length ? cameras : [frameBounds(this.doc.bounds)]
   }
 
+  // 只在作品的滤镜变化时覆盖预览，保留热更新和其他手修操作期间的临时调色。
+  private filterChanged(next: Layer["filter"]) {
+    return JSON.stringify(next) !== JSON.stringify(this.doc.project.scene.filter)
+  }
+
   private install(next: Layer, cameraOnly = false, syncCameras = false, saved = false) {
     if (cameraOnly) {
       // 首次移动相机前修改层可能没有 cameras，撤销时直接取预设。
@@ -525,7 +533,9 @@ class StudioApp {
       validateCameras(cameras)
       this.doc.project.scene.cameras = structuredClone(cameras)
     } else {
-      this.doc = composeProject(this.source!, next)
+      const composed = composeProject(this.source!, next)
+      if (this.filterChanged(composed.project.scene.filter)) this.r2.setFilter(composed.project.scene.filter)
+      this.doc = composed
       if (this.solo && !this.doc.index.has(this.solo)) {
         this.setSolo(undefined)
         syncCameras = true
@@ -1447,6 +1457,9 @@ class StudioApp {
       },
       onSpeedChange: (speed) => {
         if (this.stage) this.stage.flySpeed = speed
+      },
+      onSaveFilter: this.trial ? undefined : (filter) => {
+        this.commit((draft) => { draft.filter = filter })
       },
       onSettingsChanged: () => {
         if (this.stage) this.stage.draw()

@@ -78,7 +78,7 @@ test("相邻楼从共墙门洞或宽巷上方贯通，二层和高空连廊都�
   }
   assert(upper > 0 && party > 0)
   const doc = await loadDocument("@/shared/architecture/modern/city-block", { params: { count: 3, peak: 6 } })
-  if (existsSync(".astra/java/render.zip") || process.env.ASTRA_JAVA_ASSETS) {
+  if (existsSync(".astra/java/render.zip") || existsSync(".astra/java/default-materials.zip") || process.env.ASTRA_JAVA_ASSETS) {
     assert.equal((await exportSchematic(doc)).unbound, 0)
   }
   assert(!doc.sources.some((s) => s.endsWith(".schem")))

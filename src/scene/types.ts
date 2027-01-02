@@ -1,3 +1,4 @@
+import type { ColorFilter } from "./filter.ts"
 import type {
   Camera,
   Common,
@@ -92,6 +93,7 @@ export type Fills = Record<string, Fill>
 export type Environment = "studio" | "coast" | "ink"
 export interface Scene {
   environment?: Environment
+  filter?: ColorFilter
   selection?: string
   title: string
   seed: number

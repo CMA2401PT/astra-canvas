@@ -156,7 +156,7 @@ function modelFace(data: JavaModels, planes: Float32Array, r: number, offset: nu
   const f = refs[r + 2] * 28,
     n = planeNormal(refs[r]),
     d = planes[r + 1]
-  // R3 stores dual coordinates, not vertices. Solve U·p = a - U.w,
+  // The material pack stores dual coordinates, not vertices. Solve U·p = a - U.w,
   // V·p = b - V.w, N·p = d to recover each corner, preserving its winding.
   const basis = new T.Matrix3().set(q[f], q[f + 1], q[f + 2], q[f + 4], q[f + 5], q[f + 6], n.x, n.y, n.z)
   const reverse = basis.determinant() < 0

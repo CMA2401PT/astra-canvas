@@ -1,12 +1,12 @@
 import { readFile } from "node:fs/promises"
 import { existsSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate"
 import { linearToSrgb, SRGB_TO_LINEAR_LUT, srgbToLinear } from "./color.ts"
 import { app } from "../workspace/paths.ts"
 import { decodeModels, modelFiles, type JavaBlock, type JavaModels, type JavaPack } from "./models.ts"
 
-// R3 tables.zip, BNS2. Each SNM1 value points to a name tree and a leaf.
+// tables.zip, BNS2. Each SNM1 value points to a name tree and a leaf.
 // Edges are concatenated from root to leaf to recover the Java properties.
 function javaNames(bytes: Uint8Array, visit: (hash: number, id: string, props: string) => void) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
@@ -60,7 +60,7 @@ function stateKey(properties: string) {
 
 const encodeByte = (v: number) => Math.round(255 * linearToSrgb(v))
 
-// 部分 R3 资源包会给自带彩色的树叶叠加通用绿色滤镜，这里用原始像素还原。
+// 部分资源包会给自带彩色的树叶叠加通用绿色滤镜，这里用原始像素还原。
 function intrinsicLeaves({ headers, fast, info, surfaces }: JavaModels, model: number) {
   if (headers[model * 4] !== 3) return
   const size = info.side ** 2 * 4
@@ -156,24 +156,28 @@ function indexBlocks(models: JavaModels, states: Uint8Array, names: Uint8Array, 
 }
 
 function resourceFolder() {
-  const folders = [
-    process.env.ASTRA_JAVA_ASSETS,
-    join(app, ".astra/java"),
-    resolve(app, "../bricks-r3/r3-world/assets"),
-  ]
-  for (const folder of folders)
-    if (folder && existsSync(join(folder, "render.zip")) && existsSync(join(folder, "tables.zip"))) return folder
+  const folders = [process.env.ASTRA_JAVA_ASSETS, join(app, ".astra/java")]
+  for (const folder of folders) {
+    if (!folder || !existsSync(join(folder, "tables.zip"))) continue
+    if (existsSync(join(folder, "default-materials.zip")) || existsSync(join(folder, "render.zip"))) return folder
+  }
   throw Error(
-    "未找到 Java 资源。请将配套的 render.zip 与 tables.zip 放入 .astra/java，或设置 ASTRA_JAVA_ASSETS 指向资源目录。",
+    "未找到 Java 资源。请将配套的 default-materials.zip（或 render.zip）与 tables.zip 放入 .astra/java，或设置 ASTRA_JAVA_ASSETS 指向资源目录。",
   )
 }
 
-async function load(folder: string) {
-  const [render, tables] = await Promise.all(
-    ["render.zip", "tables.zip"].map((name) => readFile(join(folder, name))),
-  )
+async function readMaterials(folder: string) {
+  const standalone = join(folder, "default-materials.zip")
+  if (existsSync(standalone)) return readFile(standalone)
+  const bundle = await readFile(join(folder, "render.zip"))
   const packName = "browser-materials/default-materials.zip"
-  const material = unzipSync(render, { filter: (f) => f.name === packName })[packName]
+  const material = unzipSync(bundle, { filter: (f) => f.name === packName })[packName]
+  if (!material) throw Error("render.zip 缺少 " + packName)
+  return material
+}
+
+async function load(folder: string) {
+  const [material, tables] = await Promise.all([readMaterials(folder), readFile(join(folder, "tables.zip"))])
   const keep = new Set(
     [
       ...modelFiles,

@@ -1,3 +1,4 @@
+import type { ColorFilter } from "./filter.ts"
 import { faceTriangles, pathPoints } from "../geometry/curves.ts"
 import { roadPath } from "../geometry/road.ts"
 import { Line3, Triangle, Vector3 } from "three"
@@ -28,6 +29,7 @@ export interface Layer {
   imports?: string[]
   placements?: (Options & { id: string; design: string })[]
   cameras?: Camera[]
+  filter?: ColorFilter
   marks?: Mark[]
 }
 

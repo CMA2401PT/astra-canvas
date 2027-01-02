@@ -1,3 +1,5 @@
+import { FILTER_PRESETS, readFilter, type ColorFilter } from "neomega-r2-color"
+import { mountFilterEditor } from "neomega-r2-color/editor"
 import type { PreviewTier } from "neomega-r2-core"
 import { map3 } from "../../geometry/math.ts"
 import type { Camera, Project } from "../../scene/types.ts"
@@ -37,6 +39,7 @@ export interface RenderControlsHost {
   getViewportSize(): { width: number; height: number }
   onCameraChange(next: Camera, commit: boolean): void
   onSpeedChange(speed: FlySpeedSetting): void
+  onSaveFilter?(filter: ColorFilter): void
   onSettingsChanged(): void
 }
 
@@ -109,7 +112,23 @@ export function bindRenderControls(host: RenderControlsHost) {
     light: byId("render-panel-light"),
     atmosphere: byId("render-panel-atmosphere"),
     quality: byId("render-panel-quality"),
+    filter: byId("render-panel-filter"),
     output: byId("render-panel-output"),
+  }
+
+  const editor = mountFilterEditor(byId("render-filter-editor"), {
+    value: host.viewport.settings.filter,
+    onChange: filter => {
+      host.viewport.setFilter(filter)
+      host.viewport.refreshFilter()
+    },
+    onCompare: pressed => host.viewport.compareFilter(pressed),
+  })
+  const saveFilter = byId("render-filter-save")
+  saveFilter.hidden = !host.onSaveFilter
+  saveFilter.onclick = () => host.onSaveFilter?.(editor.value)
+  host.viewport.onPreviewFrame = (device, frame) => {
+    if (!panels.filter.hidden) editor.updatePreviews(device, frame)
   }
 
   let flowRaf = 0
@@ -123,6 +142,7 @@ export function bindRenderControls(host: RenderControlsHost) {
       ...patch,
       ...(markCustom ? { preset: "custom" as const } : {}),
     }
+    if (patch.filter !== undefined) next.filter = readFilter(patch.filter)
     host.viewport.setSettings(next)
     if ("speed" in patch) host.onSpeedChange(next.speed)
     syncUI()
@@ -256,6 +276,7 @@ export function bindRenderControls(host: RenderControlsHost) {
   function syncUI() {
     syncTimeFlow()
     const s = host.viewport.settings
+    if ((s.filter ?? FILTER_PRESETS[0]) !== editor.value) editor.setValue(s.filter)
     const isModel = host.getMode() === "model"
     bar.classList.toggle("model-mode", isModel)
     modeHint.hidden = !isModel
@@ -318,6 +339,7 @@ export function bindRenderControls(host: RenderControlsHost) {
     if (open) {
       if (!sheet.matches(":popover-open")) sheet.showPopover()
       syncUI()
+      if (!panels.filter.hidden) host.viewport.refreshFilter()
     } else if (sheet.matches(":popover-open")) {
       sheet.hidePopover()
     }
@@ -390,6 +412,7 @@ export function bindRenderControls(host: RenderControlsHost) {
       for (const t of tabs) t.setAttribute("aria-selected", String(t === tab))
       for (const [k, panel] of Object.entries(panels)) panel.hidden = k !== id
       if (id === "camera") syncCameraUI()
+      if (id === "filter") host.viewport.refreshFilter()
     }
   }
 
@@ -556,6 +579,8 @@ export function bindRenderControls(host: RenderControlsHost) {
     dispose: () => {
       if (flowRaf) cancelAnimationFrame(flowRaf)
       flowRaf = 0
+      host.viewport.onPreviewFrame = undefined
+      editor.dispose()
     },
   }
 }

@@ -5,7 +5,7 @@ import type { Point } from "../scene/types.ts"
 // Sponge v3 wraps a named Schematic in an unnamed root. All tag and block
 // names below are ASCII. The optional source position survives cropping without
 // moving a pasted building away from the user.
-export const DATA_VERSION = 5023 // Java 26.3, the block registry in the R3 resource pack.
+export const DATA_VERSION = 5023 // Java 26.3, the block registry in the default resource pack.
 const MAX_DATA = 0x7fffffff
 
 export interface Schematic {
